@@ -87,7 +87,7 @@ class NativeSmoke:
     @staticmethod
     def nodes(root: ET.Element, value: str):
         return [n for n in root.iter("node")
-                if n.get("content-desc") == value or n.get("text") == value]
+                if n.get("content-desc", "").casefold() == value.casefold() or n.get("text", "").casefold() == value.casefold()]
 
     def wait_for(self, value: str, name: str, timeout: float = 18) -> ET.Element:
         deadline = time.monotonic() + timeout
@@ -134,6 +134,9 @@ class NativeSmoke:
         x1, y1, x2, y2 = numbers
         self.shell("input", "tap", str((x1+x2)//2), str((y1+y2)//2))
         time.sleep(0.5)
+        # TV cards take the first touch as focus; use the real OK key to activate.
+        if target.get("class") == "android.widget.FrameLayout" and target.get("focusable") == "true" and target.get("focused") != "true":
+            self.key("KEYCODE_DPAD_CENTER")
 
     def resumed(self):
         activities = self.shell("dumpsys", "activity", "activities")
