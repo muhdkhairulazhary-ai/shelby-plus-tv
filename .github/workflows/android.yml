@@ -1,0 +1,73 @@
+name: Shelby+ TV APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17.0.21+9'
+      - name: Android SDK with verified archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/shelby-sdk/platforms" "$RUNNER_TEMP/shelby-sdk/build-tools"
+          curl -fL --retry 3 https://dl.google.com/android/repository/platform-34-ext7_r03.zip -o "$RUNNER_TEMP/platform.zip"
+          curl -fL --retry 3 https://dl.google.com/android/repository/build-tools_r34-linux.zip -o "$RUNNER_TEMP/tools.zip"
+          echo "1f2e9478d6a7601425ceaa553311dc43191f103d  $RUNNER_TEMP/platform.zip" | sha1sum --check
+          echo "d6d58e0c6925a9e4d9a541e84cd1f405c2f9d2a9  $RUNNER_TEMP/tools.zip" | sha1sum --check
+          unzip -q "$RUNNER_TEMP/platform.zip" -d "$RUNNER_TEMP/shelby-sdk/platforms"
+          unzip -q "$RUNNER_TEMP/tools.zip" -d "$RUNNER_TEMP/shelby-sdk/build-tools"
+          mv "$RUNNER_TEMP/shelby-sdk/build-tools/android-14" "$RUNNER_TEMP/shelby-sdk/build-tools/34.0.0"
+          echo "ANDROID_HOME=$RUNNER_TEMP/shelby-sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$RUNNER_TEMP/shelby-sdk" >> "$GITHUB_ENV"
+      - name: Optional stable prototype signing key
+        env:
+          KEY: ${{ secrets.SHELBY_DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEY" ]; then
+            mkdir -p "$HOME/.android"
+            printf '%s' "$KEY" | base64 --decode > "$HOME/.android/debug.keystore"
+            chmod 600 "$HOME/.android/debug.keystore"
+          else
+            echo '::warning::No stable signing secret: this run generates a new debug key. Keep the APK; do not assume later APKs can update it.'
+          fi
+      - name: Android tests, APK and lint (all required)
+        run: bash ./gradlew --no-daemon --console=plain testDebugUnitTest assembleDebug lintDebug
+      - name: Panel JavaScript syntax
+        run: node --check app/src/main/assets/app.js
+      - name: Package prototype and provenance
+        run: |
+          set -euo pipefail
+          mkdir -p delivery
+          cp app/build/outputs/apk/debug/app-debug.apk delivery/shelby-plus-tv-0.1.0-debug.apk
+          cp README.md docs/AIRAPK-MS.md delivery/
+          (cd delivery && sha256sum shelby-plus-tv-0.1.0-debug.apk > SHA256SUMS.txt)
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs delivery/shelby-plus-tv-0.1.0-debug.apk > delivery/signature.txt
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging delivery/shelby-plus-tv-0.1.0-debug.apk > delivery/package.txt
+          printf 'Commit: %s\nRun: %s/%s/actions/runs/%s\n' "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > delivery/BUILD.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: shelby-plus-tv-0.1.0
+          path: delivery/
+          retention-days: 30
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: shelby-test-reports
+          path: |
+            app/build/reports/
+            app/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 30
