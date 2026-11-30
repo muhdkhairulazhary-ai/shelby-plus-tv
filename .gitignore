@@ -4,3 +4,6 @@ local.properties
 *.keystore
 *.jks
 .idea/
+
+__pycache__/
+*.pyc

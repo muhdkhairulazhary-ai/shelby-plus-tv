@@ -1,0 +1,25 @@
+package dev.shelbyplus.launcher;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import org.json.JSONArray;
+import java.util.ArrayList;
+import java.util.List;
+
+final class LauncherPreferences {
+    private final SharedPreferences preferences;
+    LauncherPreferences(Context context) { preferences=context.getSharedPreferences("launcher",Context.MODE_PRIVATE); }
+    boolean wallpaper(){return preferences.getBoolean("wallpaper",true);}
+    boolean clock24(){return preferences.getBoolean("clock24",false);}
+    boolean reducedMotion(){return preferences.getBoolean("reducedMotion",false);}
+    String wallpaperUri(){return preferences.getString("wallpaperUri","");}
+    void wallpaperUri(String uri){preferences.edit().putString("wallpaperUri",uri).putBoolean("wallpaper",true).apply();}
+    void toggle(String name){preferences.edit().putBoolean(name,!preferences.getBoolean(name,name.equals("wallpaper"))).apply();}
+    List<String> pins(){
+        List<String> out=new ArrayList<>();
+        try{JSONArray array=new JSONArray(preferences.getString("pins","[]"));for(int i=0;i<array.length();i++){String pkg=array.optString(i);if(!pkg.isEmpty()&&!out.contains(pkg))out.add(pkg);}}catch(Exception ignored){}
+        return out;
+    }
+    boolean hasPins(){return preferences.contains("pins");}
+    void pins(List<String> pins){JSONArray array=new JSONArray();for(String pin:pins)array.put(pin);preferences.edit().putString("pins",array.toString()).apply();}
+}

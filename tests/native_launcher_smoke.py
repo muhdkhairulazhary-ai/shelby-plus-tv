@@ -1,0 +1,288 @@
+#!/usr/bin/env python3
+"""Exercise the real launcher APK on an explicitly selected Android emulator.
+
+No browser redraws, fabricated streaming apps, physical-TV connections, Home
+assignment, package disabling or system debloat. Screenshots are Android native
+``screencap`` files pulled through adb. The optional prayer-zone step uses the
+normal native dialog and a real JAKIM network request; offline is reported.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+PACKAGE = "dev.shelbyplus.launcher"
+COMPONENT = PACKAGE + "/.MainActivity"
+
+
+class NativeSmoke:
+    def __init__(self, args: argparse.Namespace):
+        self.args = args
+        self.out = Path(args.output).resolve()
+        self.out.mkdir(parents=True, exist_ok=True)
+        self.report: dict = {"package": PACKAGE, "component": COMPONENT,
+                             "device": "Android emulator; not PRISM+ hardware",
+                             "screenshots": "native Android screencap; no UI mockup",
+                             "checks": [], "focus": [], "prayer": {"attempted": False}}
+        self.adb = [args.adb, "-s", args.serial]
+        self.counter = 0
+
+    def run(self, *parts: str, timeout: int = 25, check: bool = True) -> str:
+        result = subprocess.run(self.adb + list(parts), capture_output=True,
+                                text=True, timeout=timeout)
+        if check and result.returncode:
+            raise RuntimeError(f"adb {' '.join(parts[:3])}: {result.stderr.strip() or result.stdout.strip()}")
+        return result.stdout.strip()
+
+    def shell(self, *parts: str, **kwargs) -> str:
+        return self.run("shell", *parts, **kwargs)
+
+    def key(self, code: str, pause: float = 0.35):
+        self.shell("input", "keyevent", code)
+        time.sleep(pause)
+
+    def guard(self):
+        # Both guards are checked BEFORE install, log clearing, input or any other
+        # mutation, and every adb invocation retains this explicit serial.
+        if not re.fullmatch(r"emulator-[0-9]+", self.args.serial):
+            raise RuntimeError("Refusing non-emulator serial; use emulator-NNNN explicitly")
+        if self.run("get-state") != "device":
+            raise RuntimeError("Emulator is not ready")
+        if self.shell("getprop", "ro.kernel.qemu") != "1":
+            raise RuntimeError("Refusing device without ro.kernel.qemu=1")
+        self.report.update({"serial": self.args.serial,
+                            "model": self.shell("getprop", "ro.product.model"),
+                            "api": self.shell("getprop", "ro.build.version.sdk"),
+                            "timezone": self.shell("getprop", "persist.sys.timezone"),
+                            "screenSize": self.shell("wm", "size"),
+                            "density": self.shell("wm", "density")})
+        if "android.software.leanback" not in self.shell("pm", "list", "features"):
+            raise RuntimeError("The selected emulator is not an Android TV/leanback image")
+
+    def home_handler(self) -> str:
+        return self.shell("cmd", "package", "resolve-activity", "--brief", "--user", "0",
+                          "-a", "android.intent.action.MAIN", "-c", "android.intent.category.HOME")
+
+    def hierarchy(self, name: str = "state") -> ET.Element:
+        self.counter += 1
+        remote = f"/sdcard/shelby-native-{self.counter}.xml"
+        self.shell("uiautomator", "dump", "--compressed", remote, timeout=30)
+        local = self.out / f"{self.counter:02d}-{name}.xml"
+        self.run("pull", remote, str(local))
+        raw = local.read_text(encoding="utf-8")
+        start = raw.find("<?xml")
+        if start < 0:
+            start = raw.find("<hierarchy")
+        return ET.fromstring(raw[start:])
+
+    @staticmethod
+    def nodes(root: ET.Element, value: str):
+        return [n for n in root.iter("node")
+                if n.get("content-desc") == value or n.get("text") == value]
+
+    def wait_for(self, value: str, name: str, timeout: float = 18) -> ET.Element:
+        deadline = time.monotonic() + timeout
+        while True:
+            root = self.hierarchy(name)
+            if self.nodes(root, value):
+                return root
+            if time.monotonic() >= deadline:
+                raise AssertionError(f"Native UI element not found: {value}")
+            time.sleep(0.5)
+
+    def focus(self, root: ET.Element, stage: str) -> str:
+        focused = [n for n in root.iter("node") if n.get("focused") == "true"]
+        if not focused:
+            raise AssertionError(f"No focusable element is focused at {stage}")
+        node = focused[0]
+        label = node.get("content-desc") or node.get("text") or node.get("class") or "unknown"
+        self.report["focus"].append({"stage": stage, "label": label, "bounds": node.get("bounds")})
+        return label
+
+    def screenshot(self, stage: str):
+        remote = f"/sdcard/shelby-native-{stage}.png"
+        self.shell("screencap", "-p", remote)
+        local = self.out / f"{stage}.png"
+        self.run("pull", remote, str(local))
+        if local.read_bytes()[:8] != b"\x89PNG\r\n\x1a\n":
+            raise AssertionError(f"Invalid Android screenshot: {local}")
+
+    def tap_node(self, root: ET.Element, value: str | None = None,
+                 class_name: str | None = None):
+        matches = self.nodes(root, value) if value else [n for n in root.iter("node") if n.get("class") == class_name]
+        if not matches:
+            raise AssertionError(f"No native target: {value or class_name}")
+        parents = {child: parent for parent in root.iter() for child in parent}
+        target = matches[0]
+        # Resolve a text child to its actual clickable native row, not a fixed
+        # screen coordinate. The UI screenshot and hierarchy remain evidence.
+        while target.get("clickable") != "true" and target in parents:
+            target = parents[target]
+        bounds = target.get("bounds") or matches[0].get("bounds", "")
+        numbers = list(map(int, re.findall(r"[0-9]+", bounds)))
+        if len(numbers) != 4:
+            raise AssertionError(f"Invalid target bounds: {bounds}")
+        x1, y1, x2, y2 = numbers
+        self.shell("input", "tap", str((x1+x2)//2), str((y1+y2)//2))
+        time.sleep(0.5)
+
+    def resumed(self):
+        activities = self.shell("dumpsys", "activity", "activities")
+        (self.out / "activities.txt").write_text(activities, encoding="utf-8")
+        visible = [line for line in activities.splitlines()
+                   if "mResumedActivity" in line or "topResumedActivity" in line]
+        if not any(PACKAGE + "/" in line for line in visible):
+            raise AssertionError("Launcher is not the resumed native activity")
+
+    def configure_prayer(self):
+        zone = self.args.zone.upper()
+        self.report["prayer"] = {"attempted": True, "zone": zone,
+                                 "source": "live native settings -> JAKIM; no injected timetable"}
+        try:
+            self.key("KEYCODE_MENU")
+            root = self.wait_for("Zon waktu solat", "zone-settings")
+            self.tap_node(root, "Zon waktu solat")
+            root = self.wait_for("Simpan zon", "zone-dialog")
+            field = next((n for n in root.iter("node") if n.get("class") == "android.widget.EditText"), None)
+            if field is None:
+                raise AssertionError("Native zone EditText missing")
+            old = field.get("text", "")
+            self.tap_node(root, class_name="android.widget.EditText")
+            self.key("KEYCODE_MOVE_END", 0.1)
+            for _ in old:
+                self.key("KEYCODE_DEL", 0.04)
+            self.shell("input", "text", zone)
+            root = self.hierarchy("zone-entered")
+            self.tap_node(root, "Simpan zon")
+            deadline = time.monotonic() + 48
+            live = False
+            while time.monotonic() < deadline:
+                root = self.hierarchy("zone-fetch")
+                texts = [n.get("text", "") for n in root.iter("node")]
+                if any("SOLAT SETERUSNYA" in text and zone in text for text in texts):
+                    live = True
+                    break
+                if self.nodes(root, "Waktu solat. Tekan OK untuk memilih zon.") and not self.nodes(root, "Simpan zon"):
+                    break
+                time.sleep(1)
+            self.report["prayer"]["liveTimetableVisible"] = live
+            self.screenshot("home-prayer-zone")
+            if self.args.require_live_prayer and not live:
+                raise AssertionError("Live JAKIM timetable did not become visible")
+        except Exception as exc:
+            self.report["prayer"]["error"] = str(exc)
+            if self.args.require_live_prayer:
+                raise
+            # Preserve an honest failure and return to the app, without fake
+            # data or a preference-file injection to make a screenshot look ready.
+            for _ in range(2):
+                self.key("KEYCODE_BACK", 0.2)
+            self.shell("am", "start", "-W", "-n", COMPONENT)
+
+    def execute(self):
+        self.guard()
+        self.report["homeBeforeInstall"] = self.home_handler()
+        if self.args.apk:
+            apk = Path(self.args.apk).resolve()
+            self.report["apk"] = {"name": apk.name, "bytes": apk.stat().st_size,
+                                   "sha256": hashlib.sha256(apk.read_bytes()).hexdigest()}
+            installed = self.run("install", "-r", str(apk), timeout=120)
+            if "Success" not in installed:
+                raise AssertionError(f"APK install did not succeed: {installed}")
+        package_dump = self.shell("dumpsys", "package", PACKAGE)
+        (self.out / "package.txt").write_text(package_dump, encoding="utf-8")
+        if "versionName=0.2.0" not in package_dump:
+            raise AssertionError("Installed launcher version is not 0.2.0")
+        self.report["homeBeforeLaunch"] = self.home_handler()
+        self.run("logcat", "-c")
+        self.key("KEYCODE_WAKEUP", 0.1)
+        started = self.shell("am", "start", "-W", "-n", COMPONENT, timeout=40)
+        (self.out / "start.txt").write_text(started, encoding="utf-8")
+        root = self.wait_for("Semua aplikasi", "home-ready", timeout=25)
+        time.sleep(1.5)
+        root = self.hierarchy("home-loaded")
+        self.focus(root, "home-initial")
+        self.resumed()
+        initial_pid = self.shell("pidof", PACKAGE)
+        if not initial_pid:
+            raise AssertionError("Native launcher process is absent")
+        self.screenshot("home")
+        for index, key in enumerate(["KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"]):
+            self.key(key)
+            self.focus(self.hierarchy("dock-navigation"), f"dock-{index}")
+        self.screenshot("dock-focused")
+        self.key("KEYCODE_DPAD_DOWN")
+        root = self.wait_for("Kembali ke Home", "all-apps")
+        self.focus(root, "grid-initial")
+        self.screenshot("all-apps")
+        for index, key in enumerate(["KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_UP"]):
+            self.key(key)
+            self.focus(self.hierarchy("grid-navigation"), f"grid-{index}")
+        self.key("KEYCODE_BACK")
+        root = self.wait_for("Waktu solat. Tekan OK untuk memilih zon.", "home-return")
+        if self.nodes(root, "Kembali ke Home"):
+            raise AssertionError("BACK did not close the all-apps grid")
+        self.focus(root, "home-restored")
+        self.key("KEYCODE_MENU")
+        self.wait_for("Jadikan ruang ini anda.", "settings")
+        self.screenshot("settings")
+        self.key("KEYCODE_BACK")
+        if self.args.zone:
+            self.configure_prayer()
+        self.resumed()
+        if self.shell("pidof", PACKAGE) != initial_pid:
+            raise AssertionError("Launcher process restarted during native smoke")
+        self.report["homeAfterRun"] = self.home_handler()
+        if self.report["homeAfterRun"] != self.report["homeBeforeLaunch"]:
+            raise AssertionError("Home handler changed while launcher UI was tested")
+        crashes = self.run("logcat", "-d", "-b", "crash")
+        (self.out / "crash-log.txt").write_text(crashes, encoding="utf-8")
+        if PACKAGE in crashes and "FATAL EXCEPTION" in crashes:
+            raise AssertionError("Native launcher crash was recorded")
+        self.report["checks"] = ["exact APK install", "native activity resumed",
+                                  "D-pad dock/grid traversal", "grid BACK", "settings MENU/BACK",
+                                  "native screencap files", "process stable", "Home handler unchanged",
+                                  "no launcher crash"]
+        self.report["status"] = "passed"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--serial", required=True, help="Explicit emulator serial, e.g. emulator-5554")
+    parser.add_argument("--adb", default=os.environ.get("ADB", "adb"))
+    parser.add_argument("--apk", help="Exact APK file to install and test")
+    parser.add_argument("--output", default="native-preview")
+    parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
+    parser.add_argument("--require-live-prayer", action="store_true")
+    args = parser.parse_args()
+    smoke = NativeSmoke(args)
+    try:
+        smoke.execute()
+    except Exception as exc:
+        smoke.report["status"] = "failed"
+        smoke.report["error"] = str(exc)
+        # Evidence collection stays on the already-validated emulator only.
+        if smoke.report.get("serial"):
+            try:
+                smoke.screenshot("failure")
+                (smoke.out / "logcat.txt").write_text(smoke.run("logcat", "-d", "-t", "500"), encoding="utf-8")
+            except Exception as evidence_error:
+                smoke.report["evidenceError"] = str(evidence_error)
+        print(f"Native launcher smoke FAILED: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        (smoke.out / "native-report.json").write_text(json.dumps(smoke.report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print("Native launcher smoke passed; screenshots are from the Android emulator APK.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

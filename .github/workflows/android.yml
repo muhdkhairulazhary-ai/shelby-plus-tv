@@ -1,7 +1,5 @@
-name: Shelby+ TV APK
+name: Legacy family prototype 0.1.0
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -43,7 +41,7 @@ jobs:
             echo '::warning::No stable signing secret: this run generates a new debug key. Keep the APK; do not assume later APKs can update it.'
           fi
       - name: Android tests, APK and lint (all required)
-        run: bash ./gradlew --no-daemon --console=plain testDebugUnitTest assembleDebug lintDebug
+        run: bash ./gradlew --no-daemon --console=plain :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
       - name: Panel JavaScript syntax
         run: node --check app/src/main/assets/app.js
       - name: Package prototype and provenance

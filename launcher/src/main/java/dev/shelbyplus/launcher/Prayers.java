@@ -1,0 +1,103 @@
+package dev.shelbyplus.launcher;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
+import org.json.*;
+import javax.net.ssl.HttpsURLConnection;
+import java.net.URL;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.time.*;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** Opt-in JAKIM cache. No service, alarm, location access, fabricated fallback or ADB. */
+public final class Prayers {
+    public record Time(String key,String label,long epochMillis,String display) {}
+    public record Snapshot(String zone,String dateLabel,String hijriLabel,String nextLabel,long nextEpochMillis,List<Time> times,String error) {}
+    private record Cache(String zone,List<PrayerTimes.Day> days,long fetchedAt,String error) {}
+    private static final Object LOCK=new Object();
+    private static final Handler MAIN=new Handler(Looper.getMainLooper());
+    private static final ExecutorService IO=Executors.newSingleThreadExecutor();
+    private static Cache cache;
+    private static boolean fetching;
+    private static long lastAttempt;
+    private static final Locale MALAY=new Locale("ms","MY");
+    private static SharedPreferences prefs(Context c){return c.getApplicationContext().getSharedPreferences("prayer_times",Context.MODE_PRIVATE);}
+    private static Cache load(Context c){
+        synchronized(LOCK){
+            if(cache!=null)return cache;
+            SharedPreferences p=prefs(c);String zone=p.getString("zone","");
+            try{cache=new Cache(zone,parse(new JSONObject(p.getString("json","{}"))),p.getLong("updated",0),"");}
+            catch(Exception e){cache=new Cache(zone,Collections.emptyList(),0,zone.isEmpty()?"":"Jadual tersimpan tidak tersedia. Kemas kini zon waktu solat.");}
+            return cache;
+        }
+    }
+    public static Snapshot snapshot(Context c){
+        Cache saved=load(c);long now=System.currentTimeMillis();PrayerTimes.Day today=PrayerTimes.today(saved.days(),now);
+        PrayerTimes.Event next=today==null?null:PrayerTimes.next(saved.days(),now);
+        List<Time> times=new ArrayList<>();if(today!=null)for(PrayerTimes.Event event:PrayerTimes.events(today))times.add(new Time(event.key(),event.label(),event.epochMillis(),event.display()));
+        String date=PrayerTimes.localDate(now).format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy",MALAY));
+        String error=saved.error();if(error.isEmpty()&&!saved.zone().isEmpty()&&today==null)error="Jadual hari ini belum tersedia. Kemas kini apabila internet tersedia.";
+        if(error.isEmpty()&&today!=null&&next==null)error="Jadual hari seterusnya belum tersedia; waktu tidak dianggarkan.";
+        return new Snapshot(saved.zone(),date,today==null?"":hijri(today.hijri()),next==null?"":next.label(),next==null?0:next.epochMillis(),Collections.unmodifiableList(times),error);
+    }
+    public static void setZone(Context c,String zone,Runnable complete){
+        final String candidate=zone==null?"":zone.trim().toUpperCase(Locale.ROOT);
+        if(!candidate.matches("(JHR|KDH|KTN|MLK|NGS|PHG|PRK|PLS|PNG|SBH|SWK|SGR|TRG|WLY)[0-9]{2}")){
+            fail(c,"Kod zon tidak sah. Gunakan kod e-Solat lokasi TV anda.");done(complete);return;
+        }
+        fetch(c,candidate,complete);
+    }
+    public static void refresh(Context c,Runnable complete){String zone=load(c).zone();if(zone.isEmpty()){done(complete);return;}fetch(c,zone,complete);}
+    public static void ensureFresh(Context c,Runnable complete){
+        Cache saved=load(c);if(saved.zone().isEmpty())return;
+        long now=System.currentTimeMillis();
+        if(PrayerTimes.today(saved.days(),now)!=null&&PrayerTimes.localDate(saved.fetchedAt()).equals(PrayerTimes.localDate(now)))return;
+        synchronized(LOCK){if(fetching||now-lastAttempt<15*60_000L)return;}
+        fetch(c,saved.zone(),complete);
+    }
+    private static void fetch(Context c,String zone,Runnable complete){
+        Context app=c.getApplicationContext();load(app);
+        synchronized(LOCK){if(fetching){done(complete);return;}fetching=true;lastAttempt=System.currentTimeMillis();}
+        IO.execute(()->{
+            HttpsURLConnection connection=null;
+            try{
+                connection=(HttpsURLConnection)new URL("https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat&period=month&zone="+zone).openConnection();
+                connection.setConnectTimeout(10_000);connection.setReadTimeout(10_000);connection.setRequestProperty("User-Agent","ShelbyPlusLauncher/0.2 (JAKIM timetable)");
+                if(connection.getResponseCode()!=200)throw new IOException("e-Solat tidak tersedia. Jadual sah yang tersimpan dikekalkan.");
+                ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+                try(InputStream in=connection.getInputStream()){byte[] buffer=new byte[4096];int count;while((count=in.read(buffer))!=-1){bytes.write(buffer,0,count);if(bytes.size()>256*1024)throw new IOException("Jawapan jadual terlalu besar");}}
+                JSONObject json=new JSONObject(bytes.toString(StandardCharsets.UTF_8.name()));
+                if(!zone.equals(json.optString("zone")))throw new IOException("e-Solat tidak memberikan zon yang diminta");
+                List<PrayerTimes.Day> days=parse(json);
+                if(PrayerTimes.today(days,System.currentTimeMillis())==null)throw new IOException("Jadual hari ini belum tersedia daripada e-Solat");
+                long now=System.currentTimeMillis();
+                if(!prefs(app).edit().putString("zone",zone).putString("json",json.toString()).putLong("updated",now).commit())throw new IOException("Jadual tidak dapat disimpan");
+                synchronized(LOCK){cache=new Cache(zone,days,now,"");}
+            }catch(Exception e){fail(app,e.getMessage()==null?"Tidak dapat memuatkan jadual JAKIM. Cuba semula apabila internet tersedia.":e.getMessage());}
+            finally{if(connection!=null)connection.disconnect();synchronized(LOCK){fetching=false;}done(complete);}
+        });
+    }
+    private static void fail(Context c,String error){synchronized(LOCK){Cache old=load(c);cache=new Cache(old.zone(),old.days(),old.fetchedAt(),error);}}
+    private static void done(Runnable callback){if(callback!=null)MAIN.post(callback);}
+    private static List<PrayerTimes.Day> parse(JSONObject json)throws JSONException{
+        JSONArray rows=json.optJSONArray("prayerTime");if(rows==null||rows.length()<1||rows.length()>366)throw new JSONException("Jadual e-Solat tidak sah");
+        List<PrayerTimes.Day> days=new ArrayList<>();Set<LocalDate> seen=new HashSet<>();
+        for(int i=0;i<rows.length();i++){
+            JSONObject row=rows.getJSONObject(i);LocalDate date=PrayerTimes.parseDate(row.getString("date"));if(!seen.add(date))throw new JSONException("Tarikh jadual berulang");
+            Map<String,LocalTime> times=new LinkedHashMap<>();LocalTime previous=null;
+            for(String key:PrayerTimes.KEYS){LocalTime time=PrayerTimes.parseTime(row.getString(key));if(previous!=null&&!time.isAfter(previous))throw new JSONException("Turutan waktu solat tidak sah");times.put(key,time);previous=time;}
+            days.add(new PrayerTimes.Day(date,row.optString("hijri",""),times));
+        }
+        days.sort(Comparator.comparing(PrayerTimes.Day::date));return Collections.unmodifiableList(days);
+    }
+    private static String hijri(String raw){
+        String[] months={"Muharam","Safar","Rabiulawal","Rabiulakhir","Jamadilawal","Jamadilakhir","Rejab","Syaaban","Ramadan","Syawal","Zulkaedah","Zulhijah"};
+        try{String[] pieces=raw.split("-");int y=Integer.parseInt(pieces[0]),m=Integer.parseInt(pieces[1]),d=Integer.parseInt(pieces[2]);if(pieces.length!=3||m<1||m>12||d<1||d>30||y<1)return "";return d+" "+months[m-1]+" "+y;}catch(RuntimeException e){return "";}
+    }
+}
