@@ -24,7 +24,8 @@ Accessibility service, pelayan web, port 8765 atau ADB dalaman dalam launcher in
 ## UI dan penggunaan
 
 - Wallpaper asal dengan lapisan gelap untuk mengekalkan kebolehbacaan.
-- Jam besar, format 12/24 jam, tarikh dan status rangkaian.
+- Jam besar, format 12/24 jam, tarikh dan status rangkaian. Jam dan jadual
+  solat dalam aplikasi menggunakan Asia/Kuala_Lumpur; jam sistem TV tidak diubah.
 - Widget waktu solat JAKIM, zon pilihan sendiri, jadual tersimpan dan kiraan
   ke solat seterusnya apabila data sah tersedia. Tiada waktu contoh dipaparkan
   sebagai data sebenar.

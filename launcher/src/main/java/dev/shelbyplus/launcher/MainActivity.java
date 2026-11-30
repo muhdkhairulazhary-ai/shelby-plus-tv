@@ -123,7 +123,7 @@ public final class MainActivity extends Activity {
 
         LinearLayout right=vertical();right.setGravity(Gravity.CENTER_VERTICAL|Gravity.RIGHT);right.setPadding(dp(24),0,0,0);hero.addView(right,new LinearLayout.LayoutParams(0,-1,1));
         heroIcon=new ImageView(this);heroIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);LinearLayout.LayoutParams iconParams=new LinearLayout.LayoutParams(dp(compact?42:58),dp(compact?42:58));iconParams.gravity=Gravity.RIGHT;iconParams.bottomMargin=dp(13);right.addView(heroIcon,iconParams);
-        TextView heroLabel=label("RUANG ANDA");right.addView(heroLabel);spacer(right,7);heroName=text("Selamat pulang.",compact?24:34,WHITE);heroName.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));heroName.setGravity(Gravity.RIGHT);heroName.setMaxLines(2);right.addView(heroName);spacer(right,7);heroHint=text("Pilih sesuatu yang anda suka.",compact?12:14,MUTED);heroHint.setGravity(Gravity.RIGHT);right.addView(heroHint);
+        TextView heroLabel=label("RUANG ANDA");heroLabel.setGravity(Gravity.RIGHT);right.addView(heroLabel);spacer(right,7);heroName=text("Selamat pulang.",compact?24:34,WHITE);heroName.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));heroName.setGravity(Gravity.RIGHT);heroName.setMaxLines(2);right.addView(heroName);spacer(right,7);heroHint=text("Pilih sesuatu yang anda suka.",compact?12:14,MUTED);heroHint.setGravity(Gravity.RIGHT);right.addView(heroHint);
 
         prayerStrip=new PrayerStrip(this);prayerStrip.setId(View.generateViewId());prayerStrip.setFocusable(true);prayerStrip.setContentDescription("Waktu solat. Tekan OK untuk memilih zon.");prayerStrip.setOnClickListener(v->showZoneDialog());home.addView(prayerStrip,new LinearLayout.LayoutParams(-1,dp(compact?66:82)));
         LinearLayout section=horizontal();section.setClipChildren(false);home.addView(section,new LinearLayout.LayoutParams(-1,dp(compact?34:44)));
@@ -142,7 +142,7 @@ public final class MainActivity extends Activity {
     private void setTextChanged(TextView view,CharSequence value){if(!android.text.TextUtils.equals(view.getText(),value))view.setText(value);}
     private void updateClockAndPrayer(){
         if(clock==null)return;
-        ZonedDateTime now=ZonedDateTime.now();setTextChanged(clock,now.format(DateTimeFormatter.ofPattern(preferences.clock24()?"HH:mm":"h:mm",Locale.ROOT)));setTextChanged(meridiem,preferences.clock24()?"":now.format(DateTimeFormatter.ofPattern("a",Locale.ENGLISH)));
+        ZonedDateTime now=ZonedDateTime.now(PrayerTimes.ZONE);setTextChanged(clock,now.format(DateTimeFormatter.ofPattern(preferences.clock24()?"HH:mm":"h:mm",Locale.ROOT)));setTextChanged(meridiem,preferences.clock24()?"":now.format(DateTimeFormatter.ofPattern("a",Locale.ENGLISH)));
         String dateText=now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy",MALAY));
         Prayers.Snapshot snapshot=Prayers.snapshot(this);if(snapshot.hijriLabel()!=null&&!snapshot.hijriLabel().isEmpty())dateText+="   ·   "+snapshot.hijriLabel();setTextChanged(date,dateText);
         boolean ready=snapshot.nextEpochMillis()>0&&snapshot.times()!=null&&!snapshot.times().isEmpty();

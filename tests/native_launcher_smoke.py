@@ -178,6 +178,7 @@ class NativeSmoke:
                     break
                 time.sleep(1)
             self.report["prayer"]["liveTimetableVisible"] = live
+            time.sleep(4)  # Let the real Android confirmation toast finish.
             self.screenshot("home-prayer-zone")
             if self.args.require_live_prayer and not live:
                 raise AssertionError("Live JAKIM timetable did not become visible")
