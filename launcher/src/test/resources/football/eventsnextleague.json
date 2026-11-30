@@ -1,0 +1,16 @@
+{
+  "events": [
+    {
+      "idLeague": "4792",
+      "idEvent": "2546194",
+      "strHomeTeam": "Kelantan Red Warrior",
+      "strAwayTeam": "Negeri Sembilan",
+      "intHomeScore": null,
+      "intAwayScore": null,
+      "strStatus": "NS",
+      "dateEvent": "2026-12-04",
+      "strTime": "13:00:00",
+      "strTimestamp": "2026-12-04T13:00:00"
+    }
+  ]
+}

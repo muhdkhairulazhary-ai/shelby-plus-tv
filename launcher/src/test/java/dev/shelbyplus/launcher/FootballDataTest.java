@@ -70,4 +70,31 @@ public class FootballDataTest {
         FootballData.Match m=FootballData.parse(FootballData.League.EPL,sample("eng.1")).get(0);
         assertFalse(m.live(m.kickoff()+60_000,m.kickoff()+60_000));assertEquals("Jadual belum dikemas kini",m.status(m.kickoff()+60_000,m.kickoff()+60_000));
     }
+    private JSONObject database(String kind)throws Exception{
+        try(java.io.InputStream in=getClass().getResourceAsStream("/football/"+kind+".json")){return new JSONObject(new String(in.readAllBytes(),StandardCharsets.UTF_8));}
+    }
+    @Test public void malaysiaFreeProviderCurrentResultsAndNextFixture()throws Exception{
+        FootballData.Match past=FootballData.parseMalaysia(database("eventspastleague")).get(0),next=FootballData.parseMalaysia(database("eventsnextleague")).get(0);
+        assertTrue(past.completed());assertEquals("1 – 1",past.score());assertTrue(FootballData.date(past.kickoff()).startsWith("29 Nov"));
+        assertEquals("vs",next.score());assertEquals("21:00",FootballData.time(next.kickoff()));assertTrue(FootballData.date(next.kickoff()).startsWith("4 Dis"));
+    }
+    @Test public void malaysiaWrongLeagueRejected()throws Exception{
+        JSONObject json=database("eventspastleague");json.getJSONArray("events").getJSONObject(0).put("idLeague","4328");
+        assertThrows(IllegalArgumentException.class,()->FootballData.parseMalaysia(json));
+    }
+    @Test public void freeDatabaseProgressIsNeverLiveFeed()throws Exception{
+        JSONObject json=database("eventspastleague");json.getJSONArray("events").getJSONObject(0).put("strStatus","HT");
+        FootballData.Match m=FootballData.parseMalaysia(json).get(0);long now=m.kickoff()+45*60_000;
+        assertFalse(m.live(now,now));assertEquals("Berlangsung · kemas kini berkala",m.status(now,now));
+        assertTrue(m.status(now+180_000,now).startsWith("Skor tersimpan"));
+    }
+    @Test public void malaysiaUnavailableTimeIsNotInvented()throws Exception{
+        JSONObject json=database("eventsnextleague");json.getJSONArray("events").getJSONObject(0).put("strTimestamp",JSONObject.NULL).put("strTime",JSONObject.NULL);
+        FootballData.Match m=FootballData.parseMalaysia(json).get(0);assertFalse(m.timeConfirmed());assertTrue(m.status(m.kickoff()-1,m.kickoff()-1).startsWith("Masa belum disahkan"));
+    }
+    @Test public void providerEmptyListIsDifferentFromInvalidResponse()throws Exception{
+        assertTrue(FootballData.parseMalaysia(new JSONObject("{\"events\":null}")).isEmpty());
+        assertThrows(IllegalArgumentException.class,()->FootballData.parseMalaysia(new JSONObject("{\"events\":{}}")));
+    }
+
 }

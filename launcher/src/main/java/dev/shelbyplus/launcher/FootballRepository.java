@@ -46,12 +46,19 @@ final class FootballRepository {
             Map<FootballData.League,FootballData.Snapshot> updates=new EnumMap<>(FootballData.League.class);
             for(FootballData.League league:FootballData.League.values()){
                 try{
-                    String base="https://site.api.espn.com/apis/site/v2/sports/soccer/"+league.slug+"/scoreboard";
-                    String date=Instant.now().atZone(FootballData.ZONE).toLocalDate().format(DateTimeFormatter.BASIC_ISO_DATE);
-                    // A dated request checks TODAY explicitly; default may return an old/next matchday.
-                    String previous=Instant.now().atZone(FootballData.ZONE).toLocalDate().minusDays(1).format(DateTimeFormatter.BASIC_ISO_DATE);
-                    JSONObject today=fetch(base+"?dates="+date),recent=fetch(base+"?dates="+previous),nearby=fetch(base);
-                    JSONObject cache=new JSONObject().put("today",today).put("recent",recent).put("nearby",nearby).put("fetchedAt",System.currentTimeMillis());
+                    JSONObject cache;
+                    if(league==FootballData.League.MALAYSIA){
+                        // Public free V1 key 123 is documented by TheSportsDB; not a private credential.
+                        String base="https://www.thesportsdb.com/api/v1/json/123/";
+                        JSONObject past=fetch(base+"eventspastleague.php?id=4792"),next=fetch(base+"eventsnextleague.php?id=4792");
+                        cache=new JSONObject().put("past",past).put("next",next).put("fetchedAt",System.currentTimeMillis());
+                    }else{
+                        String base="https://site.api.espn.com/apis/site/v2/sports/soccer/"+league.slug+"/scoreboard";
+                        java.time.LocalDate day=Instant.now().atZone(FootballData.ZONE).toLocalDate();
+                        String date=day.format(DateTimeFormatter.BASIC_ISO_DATE),previous=day.minusDays(1).format(DateTimeFormatter.BASIC_ISO_DATE);
+                        JSONObject today=fetch(base+"?dates="+date),recent=fetch(base+"?dates="+previous),nearby=fetch(base);
+                        cache=new JSONObject().put("today",today).put("recent",recent).put("nearby",nearby).put("fetchedAt",System.currentTimeMillis());
+                    }
                     List<FootballData.Match> matches=decode(league,cache);long fetched=cache.getLong("fetchedAt");
                     prefs.edit().putString(league.slug,cache.toString()).apply();
                     updates.put(league,new FootballData.Snapshot(matches,fetched,"",false));
@@ -68,6 +75,7 @@ final class FootballRepository {
         });
     }
     private static List<FootballData.Match> decode(FootballData.League league,JSONObject json)throws Exception{
+        if(league==FootballData.League.MALAYSIA)return FootballData.merge(FootballData.parseMalaysia(json.getJSONObject("past")),FootballData.parseMalaysia(json.getJSONObject("next")));
         List<FootballData.Match> recent=json.has("recent")?FootballData.parse(league,json.getJSONObject("recent")):Collections.emptyList();
         return FootballData.merge(FootballData.merge(recent,FootballData.parse(league,json.getJSONObject("nearby"))),FootballData.parse(league,json.getJSONObject("today")));
     }

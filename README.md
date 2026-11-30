@@ -30,7 +30,8 @@ Accessibility service, pelayan web, port 8765 atau ADB dalaman dalam launcher in
   ke solat seterusnya apabila data sah tersedia. Tiada waktu contoh dipaparkan
   sebagai data sebenar.
 - Dua kad bola sepak minimal: EPL dan Liga Super Malaysia; OK membuka butiran,
-  keputusan, jadual, masa semakan dan pilihan kemas kini. Rekod lama diberi
+  keputusan, jadual, masa semakan dan pilihan kemas kini. EPL menggunakan ESPN;
+  Liga Super Malaysia menggunakan TheSportsDB percuma secara berkala. Rekod lama diberi
   label tarikh, bukan digambarkan sebagai keputusan semasa.
 - Dock aplikasi dengan ikon/banner sebenar daripada PackageManager TV.
 - Semua aplikasi dalam grid; tahan OK untuk pin, buang pin, alih susunan atau

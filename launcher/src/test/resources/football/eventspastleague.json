@@ -1,0 +1,16 @@
+{
+  "events": [
+    {
+      "idLeague": "4792",
+      "idEvent": "2631189",
+      "strHomeTeam": "Star City",
+      "strAwayTeam": "Kuala Lumpur City",
+      "intHomeScore": "1",
+      "intAwayScore": "1",
+      "strStatus": "FT",
+      "dateEvent": "2026-11-29",
+      "strTime": "13:00:00",
+      "strTimestamp": "2026-11-29T13:00:00"
+    }
+  ]
+}

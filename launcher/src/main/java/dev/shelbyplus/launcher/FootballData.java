@@ -15,11 +15,12 @@ final class FootballData {
         EPL("eng.1","EPL"), MALAYSIA("mys.1","Liga Super Malaysia");
         final String slug,title;
         League(String slug,String title){this.slug=slug;this.title=title;}
+        String source(){return this==EPL?"ESPN":"TheSportsDB";}
     }
     record Match(String id,long kickoff,String home,String away,String homeScore,String awayScore,
                  String penalties,String state,String type,String detail,boolean completed,boolean timeConfirmed) {
         boolean special(){return type.contains("POSTPON")||type.contains("CANCEL")||type.contains("SUSPEND")||type.contains("ABANDON")||type.contains("DELAY");}
-        boolean live(long now,long fetched){return state.equals("in")&&!special()&&now>=fetched&&now-fetched<120_000&&now>=kickoff-15*60_000L&&now-kickoff<6*3_600_000L;}
+        boolean live(long now,long fetched){return state.equals("in")&&!type.equals("STATUS_PERIODIC_PROGRESS")&&!special()&&now>=fetched&&now-fetched<120_000&&now>=kickoff-15*60_000L&&now-kickoff<6*3_600_000L;}
         String score(){return !special()&&(state.equals("in")||completed)&&!homeScore.isEmpty()&&!awayScore.isEmpty()?homeScore+" – "+awayScore+penalties:"vs";}
         String status(long now,long fetched){
             if(type.contains("POSTPON"))return "Ditunda";
@@ -27,8 +28,9 @@ final class FootballData {
             if(type.contains("ABANDON"))return "Dihentikan";
             if(type.contains("SUSPEND"))return "Digantung";
             if(type.contains("DELAY"))return "Tertangguh";
+            if(state.equals("in")&&type.equals("STATUS_PERIODIC_PROGRESS"))return now>=fetched&&fetched>0&&now-fetched<120_000?"Berlangsung · kemas kini berkala":"Skor tersimpan · belum disahkan semula";
             if(state.equals("in"))return live(now,fetched)?"LANGSUNG · "+detail:"Skor tersimpan · belum disahkan semula";
-            if(completed)return now-kickoff>48*3_600_000L?"Rekod lama · "+date(kickoff):"Tamat · "+date(kickoff);
+            if(completed)return now-kickoff>48*3_600_000L?"Rekod lama · "+date(kickoff):"Tamat"+(detail.equals("PEN")?" (penalti)":detail.equals("AET")?" (masa tambahan)":"")+" · "+date(kickoff);
             if(!state.equals("pre"))return "Status belum tersedia";
             if(kickoff<now)return "Jadual belum dikemas kini";
             return timeConfirmed?"Akan datang · "+date(kickoff)+" · "+time(kickoff):"Masa belum disahkan · "+date(kickoff);
@@ -64,6 +66,38 @@ final class FootballData {
                     type.optString("name"),clean(type.optString("shortDetail",status.optString("displayClock")),36),type.optBoolean("completed"),c.optBoolean("timeValid",false)));
         }catch(Exception ignored){ /* Skip malformed events, never substitute teams or scores. */ }
         if(events.length()>0&&result.isEmpty())throw new IllegalArgumentException("Rekod perlawanan tidak sah");
+        return Collections.unmodifiableList(result);
+    }
+    static List<Match> parseMalaysia(JSONObject json)throws Exception{
+        if(!json.has("events"))throw new IllegalArgumentException("Senarai sumber tiada");
+        JSONArray events=json.optJSONArray("events");if(events==null){if(json.isNull("events"))return Collections.emptyList();throw new IllegalArgumentException("Senarai tidak sah");}
+        if(events.length()>150)throw new IllegalArgumentException("Senarai terlalu besar");
+        List<Match> result=new ArrayList<>();
+        for(int i=0;i<events.length();i++)try{
+            JSONObject e=events.getJSONObject(i);if(!"4792".equals(e.getString("idLeague")))continue;
+            String id=e.getString("idEvent");if(!id.matches("[0-9]{1,20}"))continue;
+            String home=clean(e.optString("strHomeTeam"),60),away=clean(e.optString("strAwayTeam"),60);if(home.isEmpty()||away.isEmpty())continue;
+            String timestamp=e.optString("strTimestamp"),time=e.optString("strTime");boolean confirmed=!timestamp.isEmpty()||!time.isEmpty();
+            long kickoff;
+            if(!timestamp.isEmpty()){
+                try{kickoff=java.time.OffsetDateTime.parse(timestamp).toInstant().toEpochMilli();}
+                catch(java.time.DateTimeException noOffset){kickoff=java.time.LocalDateTime.parse(timestamp).toInstant(java.time.ZoneOffset.UTC).toEpochMilli();}
+            }else{kickoff=java.time.LocalDate.parse(e.getString("dateEvent")).atTime(time.isEmpty()?java.time.LocalTime.MIDNIGHT:java.time.LocalTime.parse(time)).toInstant(java.time.ZoneOffset.UTC).toEpochMilli();}
+            String status=e.optString("strStatus").toUpperCase(Locale.ROOT),type,state;boolean completed=false;
+            switch(status){
+                case "FT":case "AET":case "PEN":type="STATUS_FULL_TIME";state="post";completed=true;break;
+                case "PST":case "POSTPONED":type="STATUS_POSTPONED";state="pre";break;
+                case "CANC":case "CANCELLED":case "CANCELED":type="STATUS_CANCELED";state="post";break;
+                case "SUSP":type="STATUS_SUSPENDED";state="in";break;
+                case "ABD":type="STATUS_ABANDONED";state="post";break;
+                case "1H":case "HT":case "2H":case "ET":case "LIVE":type="STATUS_PERIODIC_PROGRESS";state="in";break;
+                case "NS":case "NOT STARTED":type="STATUS_SCHEDULED";state="pre";break;
+                default:type="STATUS_UNKNOWN";state="post";
+            }
+            // V1 is a periodically updated database; never promote its status to live feed.
+            result.add(new Match(id,kickoff,home,away,score(e.optString("intHomeScore")),score(e.optString("intAwayScore")),"",state,type,status,completed,confirmed));
+        }catch(Exception ignored){}
+        if(events.length()>0&&result.isEmpty())throw new IllegalArgumentException("Rekod Liga Super tidak sah");
         return Collections.unmodifiableList(result);
     }
     private static String name(JSONObject competitor)throws Exception{

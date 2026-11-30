@@ -217,7 +217,7 @@ class NativeSmoke:
         self.screenshot("football-malaysia")
         texts = [n.get("text", "") for n in root.iter("node")]
         self.report["football"] = {
-            "source": "native panel -> ESPN HTTPS; no score injection",
+            "source": "native panel -> ESPN / TheSportsDB HTTPS; no score injection",
             "malaysiaVisible": any("Liga Super Malaysia" in t for t in texts),
             "dataCheckLabelVisible": any("Disemak" in t for t in texts),
             "historicalWarningVisible": any("Rekod lama" in t or "rekod lama" in t for t in texts),

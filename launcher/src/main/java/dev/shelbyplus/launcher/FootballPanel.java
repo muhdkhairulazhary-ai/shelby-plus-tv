@@ -31,7 +31,7 @@ final class FootballPanel {
             Card card=new Card();card.setOnClickListener(v->show(league));cards.put(league,card);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(compact?83:99));p.bottomMargin=dp(7);home.addView(card,p);
         }
-        TextView source=text("ESPN  ·  Waktu Malaysia  ·  OK untuk butiran",compact?9:10,MUTED);home.addView(source);
+        TextView source=text("Waktu Malaysia  ·  OK untuk butiran",compact?9:10,MUTED);home.addView(source);
         render();
     }
     View homeView(){return home;}
@@ -64,7 +64,7 @@ final class FootballPanel {
         TextView close=button("Tutup",()->details.dismiss());LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-2,dp(38));cp.leftMargin=dp(8);controls.addView(close,cp);box.addView(controls);
         space(box,10);detailNote=text("",11,MUTED);detailNote.setLineSpacing(dp(3),1);box.addView(detailNote);space(box,12);
         ScrollView scroll=new ScrollView(activity);scroll.setFillViewport(false);detailRows=vertical();scroll.addView(detailRows);box.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        space(box,8);box.addView(text("Sumber: ESPN · Masa MYT · Liputan dan ketepatan masa bergantung pada sumber.",10,MUTED));
+        space(box,8);box.addView(text("ESPN / TheSportsDB · Masa MYT · Kemas kini mengikut liputan sumber.",10,MUTED));
         details.setContentView(box);details.setOnDismissListener(d->{details=null;detailRows=null;detailNote=null;cards.get(selected).requestFocus();});
         details.show();Window w=details.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout(dp(compact?790:930),dp(compact?465:560));}
         renderDetails();controls.getChildAt(league.ordinal()).requestFocus();
@@ -72,11 +72,12 @@ final class FootballPanel {
     private void renderDetails(){
         if(detailRows==null)return;
         FootballData.Snapshot s=repository.snapshot(selected);long now=System.currentTimeMillis();
-        String note=selected.title+" · "+s.checked();
+        String note=selected.title+" · "+selected.source()+" · "+s.checked();
         if(s.loading())note+=" · Menyemak…";
         else if(!s.error().isEmpty())note+="\n"+s.error()+". Paparan tersimpan; cuba semula apabila internet tersedia.";
         else if(s.stale(now))note+="\nData tersimpan; belum disahkan semula.";
         FootballData.Match featured=s.featured(now);
+        if(selected==FootballData.League.MALAYSIA)note+="\nKemas kini berkala. Sumber percuma boleh mengehadkan senarai perlawanan.";
         if(featured!=null&&featured.completed()&&now-featured.kickoff()>48*3_600_000L)note+="\nData terkini belum tersedia. Rekod lama ditunjukkan bersama tarikh asal.";
         int focusedRow=-1;for(int i=0;i<detailRows.getChildCount();i++)if(detailRows.getChildAt(i).hasFocus())focusedRow=i;
         detailNote.setText(note);detailRows.removeAllViews();
