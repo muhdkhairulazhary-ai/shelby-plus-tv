@@ -61,7 +61,7 @@ jobs:
           heap-size: 256M
           emulator-boot-timeout: 600
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -timezone Asia/Kuala_Lumpur
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -dns-server 8.8.8.8 -timezone Asia/Kuala_Lumpur
           script: python3 tests/native_launcher_smoke.py --serial emulator-5554 --apk delivery/shelby-plus-launcher-0.3.0-preview.apk --output native-preview --zone WLY01
       - name: Native screenshots and reports
         if: always()

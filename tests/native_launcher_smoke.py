@@ -110,7 +110,14 @@ class NativeSmoke:
 
     def screenshot(self, stage: str):
         remote = f"/sdcard/shelby-native-{stage}.png"
-        self.shell("screencap", "-p", remote)
+        # Headless SwiftShader occasionally stalls a capture despite responsive UI.
+        # Retry only the capture timeout, after verifying the app remains resumed.
+        try:
+            self.shell("screencap", "-p", remote, timeout=45)
+        except subprocess.TimeoutExpired:
+            self.resumed()
+            time.sleep(1)
+            self.shell("screencap", "-p", remote, timeout=45)
         local = self.out / f"{stage}.png"
         self.run("pull", remote, str(local))
         if local.read_bytes()[:8] != b"\x89PNG\r\n\x1a\n":
