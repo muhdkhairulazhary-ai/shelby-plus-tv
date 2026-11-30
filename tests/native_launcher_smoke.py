@@ -74,7 +74,8 @@ class NativeSmoke:
     def hierarchy(self, name: str = "state") -> ET.Element:
         self.counter += 1
         remote = f"/sdcard/shelby-native-{self.counter}.xml"
-        self.shell("uiautomator", "dump", "--compressed", remote, timeout=30)
+        output = self.shell("uiautomator", "dump", "--compressed", remote, timeout=30)
+        (self.out / f"{self.counter:02d}-dump-log.txt").write_text(output)
         local = self.out / f"{self.counter:02d}-{name}.xml"
         self.run("pull", remote, str(local))
         raw = local.read_text(encoding="utf-8")

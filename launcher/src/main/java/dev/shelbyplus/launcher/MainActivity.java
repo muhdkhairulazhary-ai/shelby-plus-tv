@@ -119,7 +119,7 @@ public final class MainActivity extends Activity {
         spacer(left,compact?6:10);date=text("",compact?12:14,MUTED);date.setMaxLines(1);left.addView(date);spacer(left,compact?13:22);
         prayerEyebrow=label("SOLAT SETERUSNYA");left.addView(prayerEyebrow);spacer(left,compact?5:7);
         LinearLayout nextLine=horizontal();nextName=text("Pilih zon waktu solat",compact?20:28,WHITE);nextName.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));nextLine.addView(nextName);
-        countdown=text("",compact?23:31,ACCENT);countdown.setTypeface(Typeface.create("sans-serif-light",Typeface.NORMAL));LinearLayout.LayoutParams countParams=new LinearLayout.LayoutParams(-2,-2);countParams.leftMargin=dp(15);nextLine.addView(countdown,countParams);left.addView(nextLine);
+        countdown=text("",compact?23:31,ACCENT);countdown.setTypeface(Typeface.create("sans-serif-light",Typeface.NORMAL));countdown.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);LinearLayout.LayoutParams countParams=new LinearLayout.LayoutParams(-2,-2);countParams.leftMargin=dp(15);nextLine.addView(countdown,countParams);left.addView(nextLine);
 
         LinearLayout right=vertical();right.setGravity(Gravity.CENTER_VERTICAL|Gravity.RIGHT);right.setPadding(dp(24),0,0,0);hero.addView(right,new LinearLayout.LayoutParams(0,-1,1));
         heroIcon=new ImageView(this);heroIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);LinearLayout.LayoutParams iconParams=new LinearLayout.LayoutParams(dp(compact?42:58),dp(compact?42:58));iconParams.gravity=Gravity.RIGHT;iconParams.bottomMargin=dp(13);right.addView(heroIcon,iconParams);
@@ -139,19 +139,20 @@ public final class MainActivity extends Activity {
         GlassCard button=new GlassCard(this,dp(15));button.setContentDescription(description);Glyph glyph=new Glyph(this,icon);button.addView(glyph,new FrameLayout.LayoutParams(dp(20),dp(20),Gravity.CENTER));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(compact?36:42),dp(compact?32:38));p.leftMargin=dp(8);button.setLayoutParams(p);button.setOnClickListener(v->action.run());button.setFocusAction(()->setHero(null,description,icon.equals("settings")?"Wallpaper, jam dan waktu solat":icon.equals("grid")?"Terokai aplikasi TV anda":"Tekan OK untuk teruskan"));button.setId(View.generateViewId());return button;
     }
+    private void setTextChanged(TextView view,CharSequence value){if(!android.text.TextUtils.equals(view.getText(),value))view.setText(value);}
     private void updateClockAndPrayer(){
         if(clock==null)return;
-        ZonedDateTime now=ZonedDateTime.now();clock.setText(now.format(DateTimeFormatter.ofPattern(preferences.clock24()?"HH:mm":"h:mm",Locale.ROOT)));meridiem.setText(preferences.clock24()?"":now.format(DateTimeFormatter.ofPattern("a",Locale.ENGLISH)));
+        ZonedDateTime now=ZonedDateTime.now();setTextChanged(clock,now.format(DateTimeFormatter.ofPattern(preferences.clock24()?"HH:mm":"h:mm",Locale.ROOT)));setTextChanged(meridiem,preferences.clock24()?"":now.format(DateTimeFormatter.ofPattern("a",Locale.ENGLISH)));
         String dateText=now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy",MALAY));
-        Prayers.Snapshot snapshot=Prayers.snapshot(this);if(snapshot.hijriLabel()!=null&&!snapshot.hijriLabel().isEmpty())dateText+="   ·   "+snapshot.hijriLabel();date.setText(dateText);
+        Prayers.Snapshot snapshot=Prayers.snapshot(this);if(snapshot.hijriLabel()!=null&&!snapshot.hijriLabel().isEmpty())dateText+="   ·   "+snapshot.hijriLabel();setTextChanged(date,dateText);
         boolean ready=snapshot.nextEpochMillis()>0&&snapshot.times()!=null&&!snapshot.times().isEmpty();
         if(ready){
-            prayerEyebrow.setText("SOLAT SETERUSNYA  /  "+snapshot.zone());nextName.setText(snapshot.nextLabel());
-            long seconds=Math.max(0,(snapshot.nextEpochMillis()-System.currentTimeMillis())/1000);String value=String.format(Locale.ROOT,"%d:%02d:%02d",seconds/3600,(seconds/60)%60,seconds%60);countdown.setText(value);
-        }else{boolean hasToday=snapshot.times()!=null&&!snapshot.times().isEmpty();prayerEyebrow.setText(hasToday?"SOLAT SETERUSNYA  /  "+snapshot.zone():"WAKTU SOLAT MALAYSIA");nextName.setText(snapshot.zone().isEmpty()?"Pilih zon waktu solat":hasToday?"Waktu seterusnya belum tersedia":"Jadual belum tersedia");countdown.setText("");}
+            setTextChanged(prayerEyebrow,"SOLAT SETERUSNYA  /  "+snapshot.zone());setTextChanged(nextName,snapshot.nextLabel());
+            long seconds=Math.max(0,(snapshot.nextEpochMillis()-System.currentTimeMillis())/1000);String value=String.format(Locale.ROOT,"%d:%02d:%02d",seconds/3600,(seconds/60)%60,seconds%60);setTextChanged(countdown,value);
+        }else{boolean hasToday=snapshot.times()!=null&&!snapshot.times().isEmpty();setTextChanged(prayerEyebrow,hasToday?"SOLAT SETERUSNYA  /  "+snapshot.zone():"WAKTU SOLAT MALAYSIA");setTextChanged(nextName,snapshot.zone().isEmpty()?"Pilih zon waktu solat":hasToday?"Waktu seterusnya belum tersedia":"Jadual belum tersedia");setTextChanged(countdown,"");}
         prayerStrip.snapshot=snapshot;prayerStrip.invalidate();
         ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);NetworkCapabilities capabilities=cm.getNetworkCapabilities(cm.getActiveNetwork());
-        String status=capabilities==null?"LUAR TALIAN":capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)?"ETHERNET":capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)?"WI-FI":"RANGKAIAN";network.setText(status);
+        String status=capabilities==null?"LUAR TALIAN":capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)?"ETHERNET":capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)?"WI-FI":"RANGKAIAN";setTextChanged(network,status);
     }
 
     private void loadApps(){
@@ -174,7 +175,7 @@ public final class MainActivity extends Activity {
     }
     private void addDock(View card){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);if(!dockViews.isEmpty())p.leftMargin=dp(10);dock.addView(card,p);dockViews.add(card);}
     private GlassCard shortcut(String icon,String title,String subtitle,Runnable action){
-        GlassCard card=new GlassCard(this,dp(15));LinearLayout content=vertical();content.setGravity(Gravity.CENTER);Glyph glyph=new Glyph(this,icon);content.addView(glyph,new LinearLayout.LayoutParams(dp(compact?23:28),dp(compact?23:28)));spacer(content,8);TextView t=text(title,compact?12:14,WHITE);t.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));content.addView(t);spacer(content,4);content.addView(text(subtitle,compact?9:10,MUTED));card.addView(content,new FrameLayout.LayoutParams(-1,-1));card.setContentDescription(title);card.setOnClickListener(v->action.run());card.setFocusAction(()->setHero(null,title,subtitle));return card;
+        GlassCard card=new GlassCard(this,dp(15));LinearLayout content=vertical();content.setGravity(Gravity.CENTER);Glyph glyph=new Glyph(this,icon);content.addView(glyph,new LinearLayout.LayoutParams(dp(compact?23:28),dp(compact?23:28)));spacer(content,8);TextView t=text(title,compact?12:14,WHITE);t.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));t.setGravity(Gravity.CENTER);content.addView(t);spacer(content,4);TextView sub=text(subtitle,compact?9:10,MUTED);sub.setGravity(Gravity.CENTER);content.addView(sub);card.addView(content,new FrameLayout.LayoutParams(-1,-1));card.setContentDescription(title);card.setOnClickListener(v->action.run());card.setFocusAction(()->setHero(null,title,subtitle));return card;
     }
     private View appTile(AppsCatalog.App app,boolean grid){
         GlassCard card=new GlassCard(this,dp(15));card.setContentDescription(app.name());
