@@ -1,0 +1,49 @@
+{
+  "leagues": [
+    {
+      "slug": "eng.1"
+    }
+  ],
+  "events": [
+    {
+      "id": "401879221",
+      "date": "2026-12-01T20:00Z",
+      "competitions": [
+        {
+          "timeValid": true,
+          "status": {
+            "clock": 0.0,
+            "displayClock": "0'",
+            "type": {
+              "id": "1",
+              "name": "STATUS_SCHEDULED",
+              "state": "pre",
+              "completed": false,
+              "description": "Scheduled",
+              "detail": "Tue, December 1st at 3:00 PM EST",
+              "shortDetail": "Scheduled"
+            }
+          },
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "shortDisplayName": "Coventry",
+                "displayName": "Coventry City"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "shortDisplayName": "Ipswich",
+                "displayName": "Ipswich Town"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -192,6 +192,44 @@ class NativeSmoke:
                 self.key("KEYCODE_BACK", 0.2)
             self.shell("am", "start", "-W", "-n", COMPONENT)
 
+    def football_checks(self):
+        # Reach sports from the actual dock using the remote; do not inject data.
+        self.key("KEYCODE_DPAD_UP")  # Prayer strip.
+        self.key("KEYCODE_DPAD_UP")  # Malaysia card.
+        root = self.hierarchy("football-malaysia-focus")
+        if not self.focus(root, "football-malaysia").startswith("Liga Super Malaysia."):
+            raise AssertionError("D-pad UP did not reach Malaysia sports card")
+        self.key("KEYCODE_DPAD_UP")
+        root = self.hierarchy("football-epl-focus")
+        if not self.focus(root, "football-epl").startswith("EPL."):
+            raise AssertionError("D-pad UP did not reach EPL sports card")
+        self.key("KEYCODE_DPAD_CENTER")
+        root = self.wait_for("Bola sepak", "football-details")
+        deadline = time.monotonic() + 50
+        while not any("Disemak" in n.get("text", "") for n in root.iter("node")) and time.monotonic() < deadline:
+            time.sleep(1)
+            root = self.hierarchy("football-fetch")
+        if not any("Disemak" in n.get("text", "") for n in root.iter("node")):
+            raise AssertionError("Native EPL source data did not load; no fixtures were injected")
+        self.screenshot("football-epl")
+        self.tap_node(root, "Liga Super Malaysia")
+        root = self.hierarchy("football-malaysia-details")
+        self.screenshot("football-malaysia")
+        texts = [n.get("text", "") for n in root.iter("node")]
+        self.report["football"] = {
+            "source": "native panel -> ESPN HTTPS; no score injection",
+            "malaysiaVisible": any("Liga Super Malaysia" in t for t in texts),
+            "dataCheckLabelVisible": any("Disemak" in t for t in texts),
+            "historicalWarningVisible": any("Rekod lama" in t or "rekod lama" in t for t in texts),
+        }
+        if not self.report["football"]["dataCheckLabelVisible"]:
+            raise AssertionError("Native Malaysia source data did not load")
+        self.key("KEYCODE_BACK")
+        root = self.wait_for("BOLA SEPAK", "football-back")
+        if self.nodes(root, "Tutup"):
+            raise AssertionError("BACK did not close football details")
+        self.screenshot("home-football")
+
     def execute(self):
         self.guard()
         self.report["homeBeforeInstall"] = self.home_handler()
@@ -204,8 +242,8 @@ class NativeSmoke:
                 raise AssertionError(f"APK install did not succeed: {installed}")
         package_dump = self.shell("dumpsys", "package", PACKAGE)
         (self.out / "package.txt").write_text(package_dump, encoding="utf-8")
-        if "versionName=0.2.0" not in package_dump:
-            raise AssertionError("Installed launcher version is not 0.2.0")
+        if "versionName=0.3.0" not in package_dump:
+            raise AssertionError("Installed launcher version is not 0.3.0")
         self.report["homeBeforeLaunch"] = self.home_handler()
         self.run("logcat", "-c")
         self.key("KEYCODE_WAKEUP", 0.1)
@@ -236,6 +274,7 @@ class NativeSmoke:
         if self.nodes(root, "Kembali ke Home"):
             raise AssertionError("BACK did not close the all-apps grid")
         self.focus(root, "home-restored")
+        self.football_checks()
         self.key("KEYCODE_MENU")
         self.wait_for("Jadikan ruang ini anda.", "settings")
         self.screenshot("settings")
@@ -253,7 +292,7 @@ class NativeSmoke:
         if PACKAGE in crashes and "FATAL EXCEPTION" in crashes:
             raise AssertionError("Native launcher crash was recorded")
         self.report["checks"] = ["exact APK install", "native activity resumed",
-                                  "D-pad dock/grid traversal", "grid BACK", "settings MENU/BACK",
+                                  "D-pad dock/grid traversal", "grid BACK", "football cards/tabs/BACK", "settings MENU/BACK",
                                   "native screencap files", "process stable", "Home handler unchanged",
                                   "no launcher crash"]
         self.report["status"] = "passed"

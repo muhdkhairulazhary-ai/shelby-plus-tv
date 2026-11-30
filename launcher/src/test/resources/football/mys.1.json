@@ -1,0 +1,91 @@
+{
+  "leagues": [
+    {
+      "slug": "mys.1"
+    }
+  ],
+  "events": [
+    {
+      "id": "752626",
+      "date": "2026-05-17T12:15Z",
+      "competitions": [
+        {
+          "timeValid": true,
+          "status": {
+            "clock": 5400.0,
+            "displayClock": "90'",
+            "period": 2,
+            "type": {
+              "id": "28",
+              "name": "STATUS_FULL_TIME",
+              "state": "post",
+              "completed": true,
+              "description": "Full Time",
+              "detail": "FT",
+              "shortDetail": "FT"
+            }
+          },
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "1",
+              "team": {
+                "shortDisplayName": "Kuching",
+                "displayName": "Kuching City"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "shortDisplayName": "Kuala Lumpur",
+                "displayName": "Kuala Lumpur City FC"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "752625",
+      "date": "2026-05-17T12:15Z",
+      "competitions": [
+        {
+          "timeValid": true,
+          "status": {
+            "clock": 5400.0,
+            "displayClock": "90'",
+            "period": 2,
+            "type": {
+              "id": "28",
+              "name": "STATUS_FULL_TIME",
+              "state": "post",
+              "completed": true,
+              "description": "Full Time",
+              "detail": "FT",
+              "shortDetail": "FT"
+            }
+          },
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "6",
+              "team": {
+                "shortDisplayName": "Selangor",
+                "displayName": "Selangor FC"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "shortDisplayName": "PDRM",
+                "displayName": "PDRM FC"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

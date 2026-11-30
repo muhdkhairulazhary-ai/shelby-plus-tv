@@ -63,8 +63,8 @@ public final class MainActivity extends Activity {
     private Backdrop backdrop;
     private FrameLayout root;
     private LinearLayout home,dock;
-    private TextView clock,meridiem,date,nextName,countdown,prayerEyebrow,heroName,heroHint,network;
-    private ImageView heroIcon;
+    private TextView clock,meridiem,date,nextName,countdown,prayerEyebrow,footerHint,network;
+    private FootballPanel football;
     private PrayerStrip prayerStrip;
     private final List<AppsCatalog.App> apps=new ArrayList<>();
     private final List<View> dockViews=new ArrayList<>();
@@ -75,7 +75,7 @@ public final class MainActivity extends Activity {
     private long nextDataRefresh;
     private Bitmap wallpaper;
     private final BroadcastReceiver packageChanges=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){loadApps();}};
-    private final Runnable tick=new Runnable(){@Override public void run(){updateClockAndPrayer();if(android.os.SystemClock.elapsedRealtime()>=nextDataRefresh){nextDataRefresh=android.os.SystemClock.elapsedRealtime()+60_000;Prayers.ensureFresh(MainActivity.this,MainActivity.this::updateClockAndPrayer);}if(resumed)handler.postDelayed(this,1000);}};
+    private final Runnable tick=new Runnable(){@Override public void run(){updateClockAndPrayer();if(android.os.SystemClock.elapsedRealtime()>=nextDataRefresh){nextDataRefresh=android.os.SystemClock.elapsedRealtime()+60_000;Prayers.ensureFresh(MainActivity.this,MainActivity.this::updateClockAndPrayer);football.refresh();}if(resumed)handler.postDelayed(this,1000);}};
 
     @Override public void onCreate(Bundle saved){
         super.onCreate(saved);
@@ -86,12 +86,12 @@ public final class MainActivity extends Activity {
         IntentFilter filter=new IntentFilter();filter.addAction(Intent.ACTION_PACKAGE_ADDED);filter.addAction(Intent.ACTION_PACKAGE_REMOVED);filter.addAction(Intent.ACTION_PACKAGE_CHANGED);filter.addDataScheme("package");
         if(android.os.Build.VERSION.SDK_INT>=33)registerReceiver(packageChanges,filter,Context.RECEIVER_EXPORTED);else registerReceiver(packageChanges,filter);
     }
-    @Override protected void onResume(){super.onResume();resumed=true;handler.removeCallbacks(tick);handler.post(tick);Prayers.ensureFresh(this,this::updateClockAndPrayer);}
+    @Override protected void onResume(){super.onResume();resumed=true;handler.removeCallbacks(tick);handler.post(tick);Prayers.ensureFresh(this,this::updateClockAndPrayer);football.refresh();}
     @Override protected void onPause(){resumed=false;handler.removeCallbacks(tick);super.onPause();}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);if(appGrid!=null)closeGrid();if(!dockViews.isEmpty())dockViews.get(Math.min(1,dockViews.size()-1)).requestFocus();}
     @Override public void onBackPressed(){if(appGrid!=null)closeGrid();else if(!dockViews.isEmpty())dockViews.get(0).requestFocus();}
     @Override public boolean onKeyDown(int code,KeyEvent event){if(code==KeyEvent.KEYCODE_MENU){showSettings();return true;}return super.onKeyDown(code,event);}
-    @Override protected void onDestroy(){resumed=false;handler.removeCallbacksAndMessages(null);unregisterReceiver(packageChanges);work.shutdownNow();super.onDestroy();}
+    @Override protected void onDestroy(){resumed=false;handler.removeCallbacksAndMessages(null);unregisterReceiver(packageChanges);work.shutdownNow();football.close();super.onDestroy();}
 
     private int dp(float value){return Math.round(value*getResources().getDisplayMetrics().density);}
     private TextView text(String value,float size,int color){TextView view=new TextView(this);view.setText(value);view.setTextSize(size);view.setTextColor(color);view.setFontFeatureSettings("tnum");view.setIncludeFontPadding(false);return view;}
@@ -121,9 +121,8 @@ public final class MainActivity extends Activity {
         LinearLayout nextLine=horizontal();nextName=text("Pilih zon waktu solat",compact?20:28,WHITE);nextName.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));nextLine.addView(nextName);
         countdown=text("",compact?23:31,ACCENT);countdown.setTypeface(Typeface.create("sans-serif-light",Typeface.NORMAL));countdown.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);LinearLayout.LayoutParams countParams=new LinearLayout.LayoutParams(-2,-2);countParams.leftMargin=dp(15);nextLine.addView(countdown,countParams);left.addView(nextLine);
 
-        LinearLayout right=vertical();right.setGravity(Gravity.CENTER_VERTICAL|Gravity.RIGHT);right.setPadding(dp(24),0,0,0);hero.addView(right,new LinearLayout.LayoutParams(0,-1,1));
-        heroIcon=new ImageView(this);heroIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);LinearLayout.LayoutParams iconParams=new LinearLayout.LayoutParams(dp(compact?42:58),dp(compact?42:58));iconParams.gravity=Gravity.RIGHT;iconParams.bottomMargin=dp(13);right.addView(heroIcon,iconParams);
-        TextView heroLabel=label("RUANG ANDA");heroLabel.setGravity(Gravity.RIGHT);right.addView(heroLabel);spacer(right,7);heroName=text("Selamat pulang.",compact?24:34,WHITE);heroName.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));heroName.setGravity(Gravity.RIGHT);heroName.setMaxLines(2);right.addView(heroName);spacer(right,7);heroHint=text("Pilih sesuatu yang anda suka.",compact?12:14,MUTED);heroHint.setGravity(Gravity.RIGHT);right.addView(heroHint);
+        LinearLayout right=vertical();right.setGravity(Gravity.CENTER_VERTICAL);right.setPadding(dp(24),0,0,0);right.setClipChildren(false);hero.addView(right,new LinearLayout.LayoutParams(0,-1,1));
+        football=new FootballPanel(this,compact);right.addView(football.homeView(),new LinearLayout.LayoutParams(-1,-1));
 
         prayerStrip=new PrayerStrip(this);prayerStrip.setId(View.generateViewId());prayerStrip.setFocusable(true);prayerStrip.setContentDescription("Waktu solat. Tekan OK untuk memilih zon.");prayerStrip.setOnClickListener(v->showZoneDialog());home.addView(prayerStrip,new LinearLayout.LayoutParams(-1,dp(compact?66:82)));
         LinearLayout section=horizontal();section.setClipChildren(false);home.addView(section,new LinearLayout.LayoutParams(-1,dp(compact?34:44)));
@@ -131,7 +130,7 @@ public final class MainActivity extends Activity {
         TextView openAll=text("Semua aplikasi   ›",compact?11:12,MUTED);openAll.setPadding(dp(12),dp(8),dp(8),dp(8));openAll.setOnClickListener(v->showGrid());section.addView(openAll);
         dock=horizontal();dock.setClipChildren(false);dock.setClipToPadding(false);home.addView(dock,new LinearLayout.LayoutParams(-1,dp(compact?96:124)));
         LinearLayout footer=horizontal();LinearLayout.LayoutParams footParams=new LinearLayout.LayoutParams(-1,dp(compact?20:28));footParams.topMargin=dp(6);home.addView(footer,footParams);
-        TextView hint=text("↓  Semua aplikasi     ·     Tahan OK untuk susun",compact?9:10,MUTED);footer.addView(hint,new LinearLayout.LayoutParams(0,-2,1));TextView version=label("SHELBY+  /  0.2");version.setTextSize(compact?8:9);footer.addView(version);
+        footerHint=text("↓  Semua aplikasi     ·     Tahan OK untuk susun",compact?9:10,MUTED);footerHint.setMaxLines(1);footerHint.setEllipsize(android.text.TextUtils.TruncateAt.END);footer.addView(footerHint,new LinearLayout.LayoutParams(0,-2,1));TextView version=label("SHELBY+  /  0.3");version.setTextSize(compact?8:9);footer.addView(version);
         drawDock();updateClockAndPrayer();
     }
 
@@ -168,9 +167,9 @@ public final class MainActivity extends Activity {
             View view=dockViews.get(i);view.setNextFocusLeftId(dockViews.get(Math.max(0,i-1)).getId());view.setNextFocusRightId(dockViews.get(Math.min(dockViews.size()-1,i+1)).getId());view.setNextFocusUpId(prayerStrip.getId());
             view.setOnKeyListener((v,key,event)->{if(key==KeyEvent.KEYCODE_DPAD_DOWN&&event.getAction()==KeyEvent.ACTION_DOWN){showGrid();return true;}return false;});
         }
-        prayerStrip.setNextFocusUpId(settingsButton.getId());if(!dockViews.isEmpty())prayerStrip.setNextFocusDownId(dockViews.get(0).getId());
+        football.navigation(settingsButton,prayerStrip);prayerStrip.setNextFocusUpId(football.last().getId());if(!dockViews.isEmpty())prayerStrip.setNextFocusDownId(dockViews.get(0).getId());
         View[] headerButtons={inputsButton,allAppsButton,settingsButton};
-        for(int i=0;i<headerButtons.length;i++){View header=headerButtons[i];header.setNextFocusDownId(prayerStrip.getId());header.setNextFocusLeftId(headerButtons[Math.max(0,i-1)].getId());header.setNextFocusRightId(headerButtons[Math.min(headerButtons.length-1,i+1)].getId());header.setNextFocusUpId(header.getId());}
+        for(int i=0;i<headerButtons.length;i++){View header=headerButtons[i];header.setNextFocusDownId(football.first().getId());header.setNextFocusLeftId(headerButtons[Math.max(0,i-1)].getId());header.setNextFocusRightId(headerButtons[Math.min(headerButtons.length-1,i+1)].getId());header.setNextFocusUpId(header.getId());}
         if(!dockViews.isEmpty()){lastDockFocus=dockViews.get(Math.min(1,dockViews.size()-1));lastDockFocus.requestFocus();}
     }
     private void addDock(View card){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);if(!dockViews.isEmpty())p.leftMargin=dp(10);dock.addView(card,p);dockViews.add(card);}
@@ -188,7 +187,7 @@ public final class MainActivity extends Activity {
         card.setOnLongClickListener(v->{appOptions(app);return true;});card.setFocusAction(()->setHero(app,app.name(),"Tekan OK untuk buka"));return card;
     }
     private void setHero(AppsCatalog.App app,String name,String hint){
-        if(heroName==null)return;heroName.setText(name);heroHint.setText(hint);heroIcon.setImageBitmap(app==null?null:app.icon());heroIcon.setVisibility(app==null?View.INVISIBLE:View.VISIBLE);
+        if(footerHint!=null)setTextChanged(footerHint,name+"  ·  "+hint+"  ·  ↓ Semua aplikasi");
     }
 
     private void showGrid(){
@@ -228,7 +227,7 @@ public final class MainActivity extends Activity {
         addSetting(box,"Pilih gambar sendiri","Daripada storan atau USB",()->{dialog.dismiss();pickWallpaper();});
         addSetting(box,"Gerakan ringkas",preferences.reducedMotion()?"Aktif":"Animasi lembut",()->{preferences.toggle("reducedMotion");dialog.dismiss();showSettings();});
         addSetting(box,"Tetapan TV","Rangkaian, audio dan peranti",()->{dialog.dismiss();safeIntent(new Intent(Settings.ACTION_SETTINGS),"Tetapan TV tidak tersedia");});
-        spacer(box,14);TextView footer=text("Shelby+ Launcher  ·  0.2.0",11,MUTED);footer.setLineSpacing(dp(3),1);box.addView(footer);
+        spacer(box,14);TextView footer=text("Shelby+ Launcher  ·  0.3.0",11,MUTED);footer.setLineSpacing(dp(3),1);box.addView(footer);
         ScrollView scroll=new ScrollView(this);scroll.addView(box);dialog.setContentView(scroll);Window window=dialog.getWindow();if(window!=null){window.setBackgroundDrawableResource(android.R.color.transparent);window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);WindowManager.LayoutParams params=window.getAttributes();params.dimAmount=.62f;window.setAttributes(params);window.setGravity(Gravity.RIGHT);window.setLayout(dp(compact?370:420),-1);}dialog.show();if(window!=null)window.setLayout(dp(compact?370:420),-1);
     }
     private void addSetting(LinearLayout box,String title,String subtitle,Runnable action){

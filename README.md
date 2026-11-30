@@ -11,7 +11,7 @@ kepada TV pengguna.
 |---|---|
 | applicationId | dev.shelbyplus.launcher |
 | Aktiviti | dev.shelbyplus.launcher.MainActivity |
-| Versi | 0.2.0 / code 2 |
+| Versi | 0.3.0 / code 3 |
 | Modul | :launcher |
 | Minimum Android | 8 / API 26 |
 | compileSdk / targetSdk | 34 / 34 |
@@ -29,6 +29,9 @@ Accessibility service, pelayan web, port 8765 atau ADB dalaman dalam launcher in
 - Widget waktu solat JAKIM, zon pilihan sendiri, jadual tersimpan dan kiraan
   ke solat seterusnya apabila data sah tersedia. Tiada waktu contoh dipaparkan
   sebagai data sebenar.
+- Dua kad bola sepak minimal: EPL dan Liga Super Malaysia; OK membuka butiran,
+  keputusan, jadual, masa semakan dan pilihan kemas kini. Rekod lama diberi
+  label tarikh, bukan digambarkan sebagai keputusan semasa.
 - Dock aplikasi dengan ikon/banner sebenar daripada PackageManager TV.
 - Semua aplikasi dalam grid; tahan OK untuk pin, buang pin, alih susunan atau
   membuka maklumat aplikasi. Maksimum lima app dipin bersama pintasan input.
@@ -38,6 +41,8 @@ Accessibility service, pelayan web, port 8765 atau ADB dalaman dalam launcher in
 - Input TV dan tetapan menggunakan API/intent Android standard dengan fallback
   apabila firmware tidak menyediakannya.
 
+Butiran liputan bola dan selang kemas kini: [panel bola](docs/FOOTBALL-MS.md).
+
 Sumber waktu: [e-Solat JAKIM](https://www.e-solat.gov.my/).
 Wallpaper asal dijana untuk projek ini; foto ruang tamu pengguna tidak dibundel.
 Ikon/banner aplikasi pihak lain dibaca pada peranti, bukan digabungkan ke APK.
@@ -46,7 +51,7 @@ Ikon/banner aplikasi pihak lain dibaca pada peranti, bukan digabungkan ke APK.
 
 JDK penuh 17, Gradle 8.9, AGP 8.5.2, Android SDK platform 34 dan build-tools
 34.0.0. Wrapper Gradle menggunakan checksum SHA-256 tetap. Tiada kebergantungan
-runtime pihak ketiga. Ujian JVM menggunakan JUnit 4.13.2.
+runtime pihak ketiga. Ujian JVM menggunakan JUnit 4.13.2 dan org.json 20240303 (ujian sahaja).
 
 Semakan sumber dan debug untuk pengesahan sahaja:
 
