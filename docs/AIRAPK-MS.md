@@ -116,7 +116,7 @@ TV mati. Satu telefon aktif sahaja dalam prototaip ini.
 5. Buka aplikasi melalui Shelby: jawab tiga soalan; ia sepatutnya membuka aplikasi.
 6. Selepas 1 minit aplikasi berada di hadapan, gate sepatutnya muncul. Uji juga
    membuka aplikasi itu melalui Google TV asal. Jika Accessibility tidak aktif,
-   laluan luar Shelby tidak dilindungi—jangan anggap kawalan berjaya.
+   laluan luar Shelby tidak dilindungi dan masa tidak dihitung—jangan anggap kawalan berjaya.
 7. Di TV, minta tambahan masa. Di Safari, luluskan +15 minit. Tekan Semak semula
    di TV. Kunci manual/waktu rehat tetap mengatasi masa tambahan.
 8. Uji kunci manual, pertukaran profil, Home, HDMI, streaming, suara remote dan

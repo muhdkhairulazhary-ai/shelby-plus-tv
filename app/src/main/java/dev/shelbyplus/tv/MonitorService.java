@@ -18,7 +18,7 @@ public final class MonitorService extends AccessibilityService {
         long now=SystemClock.elapsedRealtime();Store s=Store.get(this);
         PowerManager power=(PowerManager)getSystemService(POWER_SERVICE);
         if(last>0&&power.isInteractive()&&!foreground.equals(getPackageName()))s.count(foreground,now-last);
-        last=now;if(now-saved>=5000){s.save();saved=now;}
+        last=now;if(now-saved>=5000){s.saveUsage();saved=now;}
     }
     private void enforce(){
         if(foreground.isEmpty()||foreground.equals(getPackageName()))return;
@@ -31,5 +31,5 @@ public final class MonitorService extends AccessibilityService {
         service.handler.post(()->{try{service.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}catch(RuntimeException e){android.util.Log.w("Shelby","Paparan tidak dibenarkan",e);}});return true;
     }
     @Override public void onInterrupt(){}
-    @Override public void onDestroy(){handler.removeCallbacksAndMessages(null);Store.get(this).save();if(current==this)current=null;super.onDestroy();}
+    @Override public void onDestroy(){handler.removeCallbacksAndMessages(null);Store.get(this).saveUsage();if(current==this)current=null;super.onDestroy();}
 }

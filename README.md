@@ -36,8 +36,9 @@ dalaman, pemadaman cache aplikasi lain atau pertukaran Home secara automatik.
 
 ## Batas yang perlu diketahui
 
-- Accessibility mesti dihidupkan oleh ibu bapa pada TV untuk mengawal aplikasi
-  yang dibuka di luar Shelby. Tanpanya, kawalan hanya pada aplikasi dibuka melalui Shelby.
+- Accessibility mesti dihidupkan oleh ibu bapa pada TV untuk mengira masa dan
+  mengawal aplikasi yang dibuka di luar Shelby. Tanpanya, kuiz/kunci manual hanya
+  terpakai apabila dibuka melalui Shelby; pengiraan dan had masa harian tidak aktif.
   Service menerima nama pakej melalui window events; **tidak** meminta kandungan skrin.
 - Ini bukan Device Owner/kiosk. Tetapan sistem, force-stop/uninstall, menutup
   Accessibility atau mengubah masa TV boleh memintas kawalan. Masa selepas proses

@@ -12,6 +12,7 @@ final class Apps {
         Intent query=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
         for(ResolveInfo r:c.getPackageManager().queryIntentActivities(query,0)) {
             String p=r.activityInfo.packageName;
+            if(java.util.Arrays.asList("android","com.android.settings","com.android.tv.settings","com.google.android.tv.settings","com.google.android.apps.tv.launcherx","com.google.android.tvlauncher").contains(p)||p.contains("permissioncontroller"))continue;
             if(p.equals(c.getPackageName())||!seen.add(p))continue;
             out.add(new App(p,r.loadLabel(c.getPackageManager()).toString()));
         }

@@ -15,6 +15,7 @@ final class Store {
     final Passes passes=new Passes();
     private int pinFailures;
     private long pinRetryAt;
+    private boolean usageDirty;
     private Store(Context c) {
         context=c; prefs=c.getSharedPreferences("family",Context.MODE_PRIVATE);
         try { data=new JSONObject(prefs.getString("data","{}")); }
@@ -31,7 +32,8 @@ final class Store {
     synchronized String text(String k) { return data.optString(k,""); }
     synchronized boolean flag(String k) { return data.optBoolean(k,false); }
     synchronized JSONArray array(String k) { return data.optJSONArray(k); }
-    synchronized void save() { if(!prefs.edit().putString("data",data.toString()).commit()) throw new IllegalStateException("Tidak dapat simpan data"); }
+    synchronized void save() { if(!prefs.edit().putString("data",data.toString()).commit()) throw new IllegalStateException("Tidak dapat simpan data"); usageDirty=false; }
+    synchronized void saveUsage() { if(usageDirty)save(); }
     synchronized JSONObject profile() {
         JSONArray a=data.optJSONArray("profiles");
         for(int i=0;i<a.length();i++) { JSONObject p=a.optJSONObject(i); if(p.optString("id").equals(text("active"))) { rollDay(p);return p; } }
@@ -54,7 +56,7 @@ final class Store {
     synchronized boolean needsQuiz(String pkg) { return rule(pkg).optBoolean("enabled")&&rule(pkg).optBoolean("quiz",true)&&!passes.has(passKey(pkg),android.os.SystemClock.elapsedRealtime()); }
     synchronized void count(String pkg,long elapsedMs) {
         if(!rule(pkg).optBoolean("enabled"))return;
-        JSONObject p=profile();try{p.put("usedMs",p.optLong("usedMs")+Math.max(0,Math.min(5_000,elapsedMs)));}catch(JSONException e){throw new IllegalStateException(e);}
+        JSONObject p=profile();try{p.put("usedMs",p.optLong("usedMs")+Math.max(0,Math.min(5_000,elapsedMs)));usageDirty=true;}catch(JSONException e){throw new IllegalStateException(e);}
         passes.active(passKey(pkg),android.os.SystemClock.elapsedRealtime());
     }
     synchronized void configure(JSONObject j) throws JSONException {
