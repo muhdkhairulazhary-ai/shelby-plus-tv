@@ -2,15 +2,15 @@ name: Launcher native UI preview
 on:
   workflow_dispatch:
     inputs:
-      apk_release_tag:
-        description: Draft release tag containing the exact signed preview APK
+      apk_ref:
+        description: Git ref containing the exact signed APK under validation/
         required: true
-        default: launcher-v0.2.0-preview.1
+        default: preview-artifacts
       expected_sha256:
         description: Expected SHA-256 of the signed APK
         required: true
 permissions:
-  contents: write # Reading a draft release requires push-capable access; no publishing step.
+  contents: read
 jobs:
   native-preview:
     runs-on: ubuntu-24.04
@@ -23,20 +23,22 @@ jobs:
         with:
           distribution: temurin
           java-version: '17.0.21+9'
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: platforms;android-34 build-tools;34.0.0
       - name: SDK and source checks
         run: |
-          sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
           bash ./gradlew --no-daemon :launcher:testReleaseUnitTest :launcher:assembleRelease :launcher:lintRelease
       - name: Download the exact signed APK for native testing
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          APK_TAG: ${{ inputs.apk_release_tag }}
+          APK_REF: ${{ inputs.apk_ref }}
           APK_SHA: ${{ inputs.expected_sha256 }}
         run: |
           set -euo pipefail
           [[ "$APK_SHA" =~ ^[0-9a-f]{64}$ ]]
           mkdir -p delivery
-          gh release download "$APK_TAG" --repo "$GITHUB_REPOSITORY" --pattern shelby-plus-launcher-0.2.0-preview.apk --dir delivery
+          gh api "repos/$GITHUB_REPOSITORY/contents/validation/shelby-plus-launcher-0.2.0-preview.apk?ref=$APK_REF" -H "Accept: application/vnd.github.raw+json" > delivery/shelby-plus-launcher-0.2.0-preview.apk
           echo "$APK_SHA  delivery/shelby-plus-launcher-0.2.0-preview.apk" | sha256sum --check
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs delivery/shelby-plus-launcher-0.2.0-preview.apk > delivery/signature.txt
           "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging delivery/shelby-plus-launcher-0.2.0-preview.apk > delivery/package.txt
@@ -68,6 +70,7 @@ jobs:
           name: shelby-launcher-native-preview
           path: |
             native-preview/
+            delivery/shelby-plus-launcher-0.2.0-preview.apk
             delivery/signature.txt
             delivery/package.txt
             launcher/build/reports/
