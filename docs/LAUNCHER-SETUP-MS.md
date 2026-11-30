@@ -48,6 +48,18 @@ am start -W -n dev.shelbyplus.launcher/.MainActivity
 Menekan Home masih boleh membuka Google TV asal semasa ujian ini. Itu dijangka.
 Tidak perlu tutup Shelby+ Remote untuk launcher baharu kerana tiada HTTP server.
 
+## Bola sepak (0.3.0)
+
+Kad EPL dan Liga Super Malaysia berada di sebelah jam. Dari dock, tekan UP
+untuk ke waktu solat, UP sekali lagi ke Liga Super Malaysia, dan UP ke EPL.
+Tekan OK untuk butiran; butang di atas menukar liga, Kemas kini menyemak semula,
+dan BACK menutup butiran. Semua masa mula dipaparkan dalam MYT.
+
+Kemas kini memerlukan internet pada TV, tanpa sambungan ADB berterusan atau
+panel iPhone. EPL menggunakan ESPN; Liga Super Malaysia menggunakan TheSportsDB
+percuma secara berkala. Senarai percuma boleh terhad dan bukan jadual semusim.
+Lihat [batas liputan dan data tersimpan](FOOTBALL-MS.md).
+
 ## Selepas UI dan ujian TV diterima
 
 Pemilihan sebagai Home ialah langkah berasingan selepas anda puas hati dengan UI

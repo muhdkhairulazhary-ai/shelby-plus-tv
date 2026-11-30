@@ -21,6 +21,8 @@ Pakej berasingan membolehkan ujian tanpa uninstall atau kehilangan data
 prototaip keluarga yang sudah dipasang. Tiada profil anak, kuiz, had masa,
 Accessibility service, pelayan web, port 8765 atau ADB dalaman dalam launcher ini.
 
+[Screenshot APK 0.3.0, muat turun dan laporan ujian](docs/LAUNCHER-0.3.0-RESULTS.md).
+
 ## UI dan penggunaan
 
 - Wallpaper asal dengan lapisan gelap untuk mengekalkan kebolehbacaan.

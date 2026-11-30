@@ -1,0 +1,109 @@
+{
+  "package": "dev.shelbyplus.launcher",
+  "component": "dev.shelbyplus.launcher/.MainActivity",
+  "device": "Android emulator; not PRISM+ hardware",
+  "screenshots": "native Android screencap; no UI mockup",
+  "checks": [
+    "exact APK install",
+    "native activity resumed",
+    "D-pad dock/grid traversal",
+    "grid BACK",
+    "football cards/tabs/BACK",
+    "settings MENU/BACK",
+    "native screencap files",
+    "process stable",
+    "Home handler unchanged",
+    "no launcher crash"
+  ],
+  "focus": [
+    {
+      "stage": "home-initial",
+      "label": "YouTube",
+      "bounds": "[520,808][957,1000]"
+    },
+    {
+      "stage": "dock-0",
+      "label": "Input TV",
+      "bounds": "[84,808][514,1000]"
+    },
+    {
+      "stage": "dock-1",
+      "label": "YouTube",
+      "bounds": "[520,808][957,1000]"
+    },
+    {
+      "stage": "dock-2",
+      "label": "Play Store",
+      "bounds": "[963,808][1400,1000]"
+    },
+    {
+      "stage": "grid-initial",
+      "label": "Play Store",
+      "bounds": "[96,231][435,433]"
+    },
+    {
+      "stage": "grid-0",
+      "label": "Settings",
+      "bounds": "[443,231][782,433]"
+    },
+    {
+      "stage": "grid-1",
+      "label": "Play Store",
+      "bounds": "[96,231][435,433]"
+    },
+    {
+      "stage": "grid-2",
+      "label": "Play Store",
+      "bounds": "[96,231][435,433]"
+    },
+    {
+      "stage": "grid-3",
+      "label": "Kembali ke Home",
+      "bounds": "[1763,71][1836,137]"
+    },
+    {
+      "stage": "home-restored",
+      "label": "YouTube",
+      "bounds": "[520,808][957,1000]"
+    },
+    {
+      "stage": "football-malaysia",
+      "label": "Liga Super Malaysia. Kelantan Red Warrior  /  Negeri Sembilan. vs. Akan datang · 4 Dis 2026 · 21:00. Disemak 1 Dis 2026 · 06:45 MYT. Tekan OK untuk butiran.",
+      "bounds": "[1154,362][1835,528]"
+    },
+    {
+      "stage": "football-epl",
+      "label": "EPL. Coventry  /  Ipswich. vs. Akan datang · 2 Dis 2026 · 04:00. Disemak 1 Dis 2026 · 06:45 MYT. Tekan OK untuk butiran.",
+      "bounds": "[1154,182][1835,348]"
+    }
+  ],
+  "prayer": {
+    "attempted": true,
+    "zone": "WLY01",
+    "source": "live native settings -> JAKIM; no injected timetable",
+    "liveTimetableVisible": true
+  },
+  "serial": "emulator-5554",
+  "model": "AOSP TV on x86",
+  "api": "30",
+  "timezone": "GMT",
+  "screenSize": "Physical size: 1920x1080",
+  "density": "Physical density: 320",
+  "homeBeforeInstall": "priority=2 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true\ncom.google.android.tvlauncher/.MainActivity",
+  "apk": {
+    "name": "shelby-plus-launcher-0.3.0-preview.apk",
+    "bytes": 1910600,
+    "sha256": "159b32d49a2bac5709c46afb0c50d2171400142ac45fb0ad714792604a3afe70"
+  },
+  "homeBeforeLaunch": "priority=2 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true\ncom.google.android.tvlauncher/.MainActivity",
+  "football": {
+    "source": "native panel -> ESPN / TheSportsDB HTTPS; no score injection",
+    "malaysiaVisible": true,
+    "resultScoreVisible": true,
+    "periodicUpdateLabelVisible": true,
+    "dataCheckLabelVisible": true,
+    "historicalWarningVisible": false
+  },
+  "homeAfterRun": "priority=2 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true\ncom.google.android.tvlauncher/.MainActivity",
+  "status": "passed"
+}
