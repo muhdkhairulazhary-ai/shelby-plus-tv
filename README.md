@@ -68,7 +68,7 @@ awam. Binaan debug rawak daripada CI bukan saluran kemas kini.
 
 Workflow preview menggunakan emulator Android TV dan ADB emulator sahaja.
 Sasaran ujian ialah APK bertandatangan yang sama dengan fail untuk disemak,
-diambil daripada draft release dengan SHA-256 yang dijangka. Screenshot ialah
+diambil daripada ref pengesahan dengan SHA-256 yang dijangka. Screenshot ialah
 screencap Android daripada APK yang berjalan, bukannya ilustrasi HTML.
 
 Emulator tidak mengesahkan remote fizikal, HDMI, streaming, suspend atau firmware
