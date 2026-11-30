@@ -7,3 +7,6 @@ local.properties
 
 __pycache__/
 *.pyc
+
+launcher-password.txt
+shelby-launcher-key-backup-PRIVATE.zip
