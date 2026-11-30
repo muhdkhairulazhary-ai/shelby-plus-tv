@@ -219,17 +219,27 @@ class NativeSmoke:
         if not any("Disemak" in n.get("text", "") for n in root.iter("node")):
             raise AssertionError("Native EPL source data did not load; no fixtures were injected")
         self.screenshot("football-epl")
-        self.tap_node(root, "Liga Super Malaysia")
-        root = self.hierarchy("football-malaysia-details")
+        self.key("KEYCODE_DPAD_RIGHT")
+        self.key("KEYCODE_DPAD_CENTER")
+        deadline = time.monotonic() + 18
+        while True:
+            root = self.hierarchy("football-malaysia-details")
+            if any(n.get("text", "").startswith("Liga Super Malaysia · TheSportsDB · Disemak") for n in root.iter("node")):
+                break
+            if time.monotonic() >= deadline:
+                raise AssertionError("Remote OK did not switch the actual detail content to Malaysia")
+            time.sleep(0.5)
         self.screenshot("football-malaysia")
         texts = [n.get("text", "") for n in root.iter("node")]
         self.report["football"] = {
             "source": "native panel -> ESPN / TheSportsDB HTTPS; no score injection",
-            "malaysiaVisible": any("Liga Super Malaysia" in t for t in texts),
+            "malaysiaVisible": any(t.startswith("Liga Super Malaysia · TheSportsDB · Disemak") for t in texts),
+            "resultScoreVisible": any(re.fullmatch(r"[0-9]+ – [0-9]+", t) for t in texts),
+            "periodicUpdateLabelVisible": any("Kemas kini berkala" in t for t in texts),
             "dataCheckLabelVisible": any("Disemak" in t for t in texts),
             "historicalWarningVisible": any("Rekod lama" in t or "rekod lama" in t for t in texts),
         }
-        if not self.report["football"]["dataCheckLabelVisible"]:
+        if not (self.report["football"]["dataCheckLabelVisible"] and self.report["football"]["malaysiaVisible"] and self.report["football"]["periodicUpdateLabelVisible"]):
             raise AssertionError("Native Malaysia source data did not load")
         self.key("KEYCODE_BACK")
         root = self.wait_for("BOLA SEPAK", "football-back")
