@@ -132,6 +132,7 @@ public final class MainActivity extends Activity {
         TextView heading=text("Aplikasi anda",compact?14:16,WHITE);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));section.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
         TextView openAll=text("Semua aplikasi   ›",compact?11:12,MUTED);openAll.setPadding(dp(12),dp(8),dp(8),dp(8));openAll.setOnClickListener(v->showGrid());section.addView(openAll);
         dockScroll=new HorizontalScrollView(this);dockScroll.setHorizontalScrollBarEnabled(false);dockScroll.setFillViewport(false);dockScroll.setFocusable(false);dockScroll.setClipToPadding(false);
+        dockScroll.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->v.setClipBounds(new android.graphics.Rect(0,0,r-l,b-t)));
         dock=horizontal();dock.setPadding(dp(7),dp(7),dp(7),dp(7));dock.setClipChildren(false);dock.setClipToPadding(false);
         dockScroll.addView(dock,new HorizontalScrollView.LayoutParams(-2,-1));home.addView(dockScroll,new LinearLayout.LayoutParams(-1,dp(compact?104:132)));
         LinearLayout footer=horizontal();LinearLayout.LayoutParams footParams=new LinearLayout.LayoutParams(-1,dp(compact?20:28));footParams.topMargin=dp(6);home.addView(footer,footParams);
@@ -179,8 +180,11 @@ public final class MainActivity extends Activity {
         work.execute(()->{List<AppsCatalog.App> loaded=AppsCatalog.load(this);handler.post(()->{if(isFinishing()||isDestroyed())return;loading=false;apps.clear();apps.addAll(loaded);drawDock();if(appGrid!=null){closeGrid();showGrid();}});});
     }
     private void drawDock(){
-        if(dock==null)return;dock.removeAllViews();dockViews.clear();dockApps=AppsCatalog.dock(apps,preferences.pins(),preferences.hasPins());
-        View input=shortcut("inputs","Input TV","HDMI & sumber",this::openInputs);addDock(input);
+        if(dock==null)return;
+        View previous=getCurrentFocus();boolean restoreDockFocus=previous==null||previous.getParent()==dock;
+        Object restoreTag=previous!=null&&previous.getParent()==dock?previous.getTag():lastDockFocus==null?null:lastDockFocus.getTag();
+        dock.removeAllViews();dockViews.clear();dockApps=AppsCatalog.dock(apps,preferences.pins(),preferences.hasPins());
+        View input=shortcut("inputs","Input TV","HDMI & sumber",this::openInputs);input.setTag("__input");addDock(input);
         for(AppsCatalog.App app:dockApps)addDock(appTile(app,false));
         if(dockApps.isEmpty())addDock(shortcut("grid",loading?"Memuatkan aplikasi…":"Aplikasi anda","Buka semua aplikasi",this::showGrid));
         for(int i=0;i<dockViews.size();i++){
@@ -196,14 +200,18 @@ public final class MainActivity extends Activity {
         football.navigation(settingsButton,prayerStrip);prayerStrip.setNextFocusUpId(football.last().getId());if(!dockViews.isEmpty())prayerStrip.setNextFocusDownId(dockViews.get(0).getId());
         View[] headerButtons={inputsButton,allAppsButton,settingsButton};
         for(int i=0;i<headerButtons.length;i++){View header=headerButtons[i];header.setNextFocusDownId(football.first().getId());header.setNextFocusLeftId(headerButtons[Math.max(0,i-1)].getId());header.setNextFocusRightId(headerButtons[Math.min(headerButtons.length-1,i+1)].getId());header.setNextFocusUpId(header.getId());}
-        if(!dockViews.isEmpty()){lastDockFocus=dockViews.get(Math.min(1,dockViews.size()-1));lastDockFocus.requestFocus();}
+        if(!dockViews.isEmpty()){
+            lastDockFocus=dockViews.get(Math.min(1,dockViews.size()-1));
+            if(restoreTag!=null)for(View card:dockViews)if(restoreTag.equals(card.getTag())){lastDockFocus=card;break;}
+            if(restoreDockFocus){lastDockFocus.requestFocus();revealDockCard(lastDockFocus);}
+        }
     }
     private void addDock(View card){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(compact?160:210),-1);if(!dockViews.isEmpty())p.leftMargin=dp(10);dock.addView(card,p);dockViews.add(card);}
     private GlassCard shortcut(String icon,String title,String subtitle,Runnable action){
         GlassCard card=new GlassCard(this,dp(15));LinearLayout content=vertical();content.setGravity(Gravity.CENTER);Glyph glyph=new Glyph(this,icon);content.addView(glyph,new LinearLayout.LayoutParams(dp(compact?23:28),dp(compact?23:28)));spacer(content,8);TextView t=text(title,compact?12:14,WHITE);t.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));t.setGravity(Gravity.CENTER);content.addView(t);spacer(content,4);TextView sub=text(subtitle,compact?9:10,MUTED);sub.setGravity(Gravity.CENTER);content.addView(sub);card.addView(content,new FrameLayout.LayoutParams(-1,-1));card.setContentDescription(title);card.setOnClickListener(v->action.run());card.setFocusAction(()->setHero(null,title,subtitle));return card;
     }
     private View appTile(AppsCatalog.App app,boolean grid){
-        GlassCard card=new GlassCard(this,dp(15));card.setContentDescription(app.name());
+        GlassCard card=new GlassCard(this,dp(15));card.setTag(app.pkg());card.setContentDescription(app.name());
         if(!grid&&app.banner()!=null){ImageView art=new ImageView(this);art.setImageBitmap(app.banner());art.setScaleType(ImageView.ScaleType.CENTER_CROP);card.addView(art,new FrameLayout.LayoutParams(-1,-1));View shade=new View(this);shade.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x00000000,0xB0071219}));card.addView(shade,new FrameLayout.LayoutParams(-1,-1));}
         else{
             ImageView icon=new ImageView(this);icon.setImageBitmap(app.icon());icon.setScaleType(ImageView.ScaleType.FIT_CENTER);FrameLayout.LayoutParams iconParams=new FrameLayout.LayoutParams(dp(grid?42:compact?36:50),dp(grid?42:compact?36:50),Gravity.CENTER_HORIZONTAL|Gravity.TOP);iconParams.topMargin=dp(grid?16:compact?12:18);card.addView(icon,iconParams);

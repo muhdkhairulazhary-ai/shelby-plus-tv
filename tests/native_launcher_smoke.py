@@ -289,11 +289,20 @@ class NativeSmoke:
                 raise AssertionError("Focused dock card is horizontally clipped")
             if y2>screen_height*.95+3 or x1<screen_width*.05-3 or x2>screen_width*.95+3:
                 raise AssertionError("Focused dock card escaped the default 5% safe area")
+            if label in visited and label!=visited[-1]:
+                raise AssertionError("Dock focus jumped backwards during right traversal")
             visited.append(label)
             if label=="Ujian Dock 08":break
         if len(set(visited))<=5 or label!="Ujian Dock 08":
             raise AssertionError("Right traversal did not reveal all eight installed regression apps")
         self.screenshot("dock-last-app")
+        # A real package-replacement broadcast must not reset the selected card.
+        fixture=sorted(Path(self.args.fixture_dir).rglob("*-debug.apk"))[0]
+        self.run("install","-r",str(fixture),timeout=120)
+        time.sleep(2)
+        root=self.hierarchy("dock-package-refresh")
+        if self.focus(root,"dock-after-package-refresh")!="Ujian Dock 08":
+            raise AssertionError("Catalog refresh reset the selected app")
         for index in range(18):
             self.key("KEYCODE_DPAD_LEFT",0.35)
             root=self.hierarchy("dock-scroll-left")
@@ -301,7 +310,7 @@ class NativeSmoke:
             if label=="Input TV":break
         if label!="Input TV":raise AssertionError("Left traversal did not return to the first card")
         self.screenshot("dock-first-app")
-        self.report["dockScroll"]={"installedTestApps":8,"testAppPrefix":"dev.shelbyplus.dockfixture.","rightVisited":visited,"lastAppReached":True,"returnedToFirst":True,"focusedCardInsideSafeArea":True}
+        self.report["dockScroll"]={"installedTestApps":8,"testAppPrefix":"dev.shelbyplus.dockfixture.","rightVisited":visited,"lastAppReached":True,"returnedToFirst":True,"focusedCardInsideSafeArea":True,"focusPreservedOnPackageRefresh":True}
         self.key("KEYCODE_DPAD_RIGHT")
 
     def execute(self):
