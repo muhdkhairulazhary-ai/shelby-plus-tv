@@ -32,6 +32,10 @@ final class FootballPanel {
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(compact?83:99));p.bottomMargin=dp(7);home.addView(card,p);
         }
         TextView source=text("Waktu Malaysia  ·  OK untuk butiran",compact?9:10,MUTED);home.addView(source);
+        home.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+            int available=(b-t)-dp(44),height=Math.max(dp(64),Math.min(dp(compact?83:99),available/2));
+            for(Card card:cards.values()){card.status.setMaxLines(height<dp(78)?1:2);android.view.ViewGroup.LayoutParams params=card.getLayoutParams();if(params.height!=height){params.height=height;card.setLayoutParams(params);}}
+        });
         render();
     }
     View homeView(){return home;}

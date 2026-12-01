@@ -4,3 +4,6 @@ rootProject.name = 'ShelbyPlusTV'
 include ':app'
 
 include ':launcher'
+
+// Emulator regression fixtures; never bundled in the launcher APK.
+include ':dockfixtures'

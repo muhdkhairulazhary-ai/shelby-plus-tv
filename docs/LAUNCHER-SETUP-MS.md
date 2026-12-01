@@ -37,7 +37,11 @@ pm path dev.shelbyplus.launcher
 am start -W -n dev.shelbyplus.launcher/.MainActivity
 ```
 
-5. Uji Up/Down/Left/Right/OK/Back dengan remote sebenar. Cuba dock, semua aplikasi,
+5. Uji Up/Down/Left/Right/OK/Back dengan remote sebenar. Pada 0.3.1, baris bawah
+   boleh diskrol kiri/kanan sehingga aplikasi terakhir; tiada had lima aplikasi.
+   Jika tepi masih terpotong, buka Tetapan Shelby → Ruang tepi skrin → 7%.
+   Tetapan ini hanya mengubah ruang UI launcher, bukan tetapan sistem TV.
+   Cuba dock, semua aplikasi,
    tetapan, pin aplikasi dan wallpaper. Pastikan teks, fokus dan kad tidak terpotong.
 6. Pilih zon solat sebenar TV dalam tetapan launcher. Jadual datang daripada
    e-Solat JAKIM. Sebelum zon dipilih atau jika jadual tidak tersedia, launcher
@@ -89,3 +93,7 @@ Binaan yang diserahkan menggunakan kunci launcher kekal yang disimpan di luar
 git. Jangan gantikan dengan APK CI yang bertandatangan debug rawak. Keystore dan
 kata laluan tidak dimuat naik sebagai artifak/release awam; simpan sandaran
 peribadi supaya kemas kini kemudian boleh menggunakan kunci yang sama.
+
+Kemas kini 0.3.0 → 0.3.1: pasang APK baharu di atas versi lama menggunakan
+kunci yang sama. Jangan uninstall atau clear data; zon JHR02, wallpaper dan
+pilihan terdahulu dikekalkan.

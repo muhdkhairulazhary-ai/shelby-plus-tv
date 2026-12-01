@@ -11,7 +11,7 @@ kepada TV pengguna.
 |---|---|
 | applicationId | dev.shelbyplus.launcher |
 | Aktiviti | dev.shelbyplus.launcher.MainActivity |
-| Versi | 0.3.0 / code 3 |
+| Versi | 0.3.1 / code 4 |
 | Modul | :launcher |
 | Minimum Android | 8 / API 26 |
 | compileSdk / targetSdk | 34 / 34 |
@@ -35,10 +35,13 @@ Accessibility service, pelayan web, port 8765 atau ADB dalaman dalam launcher in
   keputusan, jadual, masa semakan dan pilihan kemas kini. EPL menggunakan ESPN;
   Liga Super Malaysia menggunakan TheSportsDB percuma secara berkala. Rekod lama diberi
   label tarikh, bukan digambarkan sebagai keputusan semasa.
-- Dock aplikasi dengan ikon/banner sebenar daripada PackageManager TV.
+- Baris aplikasi boleh diskrol kiri/kanan dengan D-pad; semua aplikasi TV
+  yang boleh dibuka kekal dicapai, tanpa had lima aplikasi atau kad dimampatkan.
+  Kad menggunakan ikon/banner sebenar daripada PackageManager TV.
 - Semua aplikasi dalam grid; tahan OK untuk pin, buang pin, alih susunan atau
-  membuka maklumat aplikasi. Maksimum lima app dipin bersama pintasan input.
-- Fokus D-pad yang jelas dan animasi ringkas pilihan.
+  membuka maklumat aplikasi. Pin mengutamakan susunan; aplikasi lain masih ada di baris.
+- Fokus D-pad yang jelas dan animasi ringkas pilihan. Ruang tepi 5% secara
+  lalai, dengan pilihan 3%/5%/7% dalam Tetapan Shelby bagi paparan yang terpotong.
 - Tetapan wallpaper sendiri melalui pemilih fail Android apabila TV
   menyediakannya; pilihan latar minimal dan fallback jika fail tak dapat dibaca.
 - Input TV dan tetapan menggunakan API/intent Android standard dengan fallback

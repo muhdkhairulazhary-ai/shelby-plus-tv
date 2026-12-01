@@ -247,9 +247,71 @@ class NativeSmoke:
             raise AssertionError("BACK did not close football details")
         self.screenshot("home-football")
 
+    def safe_area_checks(self):
+        for percent,choice in [(7,"7% — lebih ruang tepi"),(5,"5% — biasa")]:
+            self.key("KEYCODE_MENU")
+            root=self.wait_for("Ruang tepi skrin","safe-area-settings")
+            self.tap_node(root,"Ruang tepi skrin")
+            root=self.wait_for(choice,"safe-area-options")
+            self.tap_node(root,choice)
+            root=self.hierarchy("safe-area-selected")
+            if self.nodes(root,choice):
+                self.key("KEYCODE_DPAD_CENTER")
+            self.shell("am","start","-W","-n",COMPONENT)
+            self.key("KEYCODE_DPAD_LEFT",0.5)
+            root=self.hierarchy("safe-area-home")
+            label=self.focus(root,f"safe-area-{percent}")
+            if label!="Input TV":raise AssertionError("Safe-area test could not focus the first dock card")
+            node=next(n for n in root.iter("node") if n.get("focused")=="true")
+            x1,y1,x2,y2=map(int,re.findall(r"[0-9]+",node.get("bounds")))
+            width,height=map(int,re.findall(r"[0-9]+",self.report["screenSize"])[-2:])
+            if x1<width*percent/100-3 or x1>width*percent/100+22 or y2>height*(1-percent/100)+3:
+                raise AssertionError("Focused card is outside the configured screen margins")
+            self.screenshot(f"safe-area-{percent}")
+        self.report["safeArea"]={"defaultPercent":5,"sevenPercentNativeSettingVerified":True,"restoredPercent":5,"changesTVSystemSettings":False}
+
+    def dock_scroll_checks(self):
+        # Real installed test APKs, not invented PackageManager entries or app banners.
+        visited=[]
+        root=self.hierarchy("dock-scroll-start")
+        label=self.focus(root,"dock-scroll-start")
+        visited.append(label)
+        density_text=self.shell("wm","density")
+        density=int(re.findall(r"[0-9]+",density_text)[-1])/160
+        screen_width,screen_height=map(int,re.findall(r"[0-9]+",self.report["screenSize"])[-2:])
+        for index in range(18):
+            self.key("KEYCODE_DPAD_RIGHT",0.5)
+            root=self.hierarchy("dock-scroll-right")
+            label=self.focus(root,f"dock-right-{index}")
+            node=next(n for n in root.iter("node") if n.get("focused")=="true")
+            x1,y1,x2,y2=map(int,re.findall(r"[0-9]+",node.get("bounds")))
+            if x2-x1 < 160*density*.96:
+                raise AssertionError("Focused dock card is horizontally clipped")
+            if y2>screen_height*.95+3 or x1<screen_width*.05-3 or x2>screen_width*.95+3:
+                raise AssertionError("Focused dock card escaped the default 5% safe area")
+            visited.append(label)
+            if label=="Ujian Dock 08":break
+        if len(set(visited))<=5 or label!="Ujian Dock 08":
+            raise AssertionError("Right traversal did not reveal all eight installed regression apps")
+        self.screenshot("dock-last-app")
+        for index in range(18):
+            self.key("KEYCODE_DPAD_LEFT",0.35)
+            root=self.hierarchy("dock-scroll-left")
+            label=self.focus(root,f"dock-left-{index}")
+            if label=="Input TV":break
+        if label!="Input TV":raise AssertionError("Left traversal did not return to the first card")
+        self.screenshot("dock-first-app")
+        self.report["dockScroll"]={"installedTestApps":8,"testAppPrefix":"dev.shelbyplus.dockfixture.","rightVisited":visited,"lastAppReached":True,"returnedToFirst":True,"focusedCardInsideSafeArea":True}
+        self.key("KEYCODE_DPAD_RIGHT")
+
     def execute(self):
         self.guard()
         self.report["homeBeforeInstall"] = self.home_handler()
+        if self.args.fixture_dir:
+            fixture_apks=sorted(Path(self.args.fixture_dir).rglob("*-debug.apk"))
+            if len(fixture_apks)!=8:raise AssertionError("Expected exactly eight test-only dock fixture APKs")
+            for fixture in fixture_apks:
+                if "Success" not in self.run("install","-r",str(fixture),timeout=120):raise AssertionError("Emulator fixture install failed")
         if self.args.apk:
             apk = Path(self.args.apk).resolve()
             self.report["apk"] = {"name": apk.name, "bytes": apk.stat().st_size,
@@ -259,8 +321,8 @@ class NativeSmoke:
                 raise AssertionError(f"APK install did not succeed: {installed}")
         package_dump = self.shell("dumpsys", "package", PACKAGE)
         (self.out / "package.txt").write_text(package_dump, encoding="utf-8")
-        if "versionName=0.3.0" not in package_dump:
-            raise AssertionError("Installed launcher version is not 0.3.0")
+        if "versionName=0.3.1" not in package_dump:
+            raise AssertionError("Installed launcher version is not 0.3.1")
         self.report["homeBeforeLaunch"] = self.home_handler()
         self.run("logcat", "-c")
         self.key("KEYCODE_WAKEUP", 0.1)
@@ -275,6 +337,7 @@ class NativeSmoke:
         if not initial_pid:
             raise AssertionError("Native launcher process is absent")
         self.screenshot("home")
+        if self.args.fixture_dir:self.dock_scroll_checks()
         for index, key in enumerate(["KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"]):
             self.key(key)
             self.focus(self.hierarchy("dock-navigation"), f"dock-{index}")
@@ -296,6 +359,7 @@ class NativeSmoke:
         self.wait_for("Jadikan ruang ini anda.", "settings")
         self.screenshot("settings")
         self.key("KEYCODE_BACK")
+        self.safe_area_checks()
         if self.args.zone:
             self.configure_prayer()
         self.resumed()
@@ -309,7 +373,7 @@ class NativeSmoke:
         if PACKAGE in crashes and "FATAL EXCEPTION" in crashes:
             raise AssertionError("Native launcher crash was recorded")
         self.report["checks"] = ["exact APK install", "native activity resumed",
-                                  "D-pad dock/grid traversal", "grid BACK", "football cards/tabs/BACK", "settings MENU/BACK",
+                                  "D-pad dock/grid traversal", "horizontal dock beyond five apps", "grid BACK", "football cards/tabs/BACK", "settings MENU/BACK",
                                   "native screencap files", "process stable", "Home handler unchanged",
                                   "no launcher crash"]
         self.report["status"] = "passed"
@@ -320,6 +384,7 @@ def main() -> int:
     parser.add_argument("--serial", required=True, help="Explicit emulator serial, e.g. emulator-5554")
     parser.add_argument("--adb", default=os.environ.get("ADB", "adb"))
     parser.add_argument("--apk", help="Exact APK file to install and test")
+    parser.add_argument("--fixture-dir", help="Emulator-only regression APKs; never delivered to TV users")
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")

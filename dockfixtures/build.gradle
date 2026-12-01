@@ -1,0 +1,18 @@
+// Test-only launchable APKs for proving that the Home row scrolls past five apps.
+plugins { id 'com.android.application' }
+android {
+    namespace 'dev.shelbyplus.dockfixture'
+    compileSdk 34
+    defaultConfig { applicationId 'dev.shelbyplus.dockfixture'; minSdk 26; targetSdk 34; versionCode 1; versionName 'test-only' }
+    flavorDimensions 'tile'
+    productFlavors {
+        (1..8).each { n ->
+            def number = String.format('%02d', n)
+            create("dock${number}") {
+                dimension 'tile'
+                applicationIdSuffix ".dock${number}"
+                manifestPlaceholders = [fixtureLabel: "Ujian Dock ${number}"]
+            }
+        }
+    }
+}

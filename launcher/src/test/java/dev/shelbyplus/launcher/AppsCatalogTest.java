@@ -16,20 +16,20 @@ public final class AppsCatalogTest {
     }
     @Test public void explicitOrderWinsOverPreferredOrder(){
         List<AppsCatalog.App> installed=Arrays.asList(app("com.netflix.ninja"),app("com.google.android.youtube.tv"),app("local.player"));
-        assertEquals(Arrays.asList("local.player","com.netflix.ninja"),names(AppsCatalog.dock(installed,Arrays.asList("local.player","com.netflix.ninja"),true)));
+        assertEquals(Arrays.asList("local.player","com.netflix.ninja","com.google.android.youtube.tv"),names(AppsCatalog.dock(installed,Arrays.asList("local.player","com.netflix.ninja"),true)));
     }
     @Test public void removedAndDuplicatePinsDoNotCreateTiles(){
         List<AppsCatalog.App> installed=Arrays.asList(app("local.player"));
         assertEquals(Arrays.asList("local.player"),names(AppsCatalog.dock(installed,Arrays.asList("removed.app","local.player","local.player"),true)));
     }
-    @Test public void dockHasAtMostFiveApps(){
+    @Test public void everyInstalledAppRemainsReachableBeyondFive(){
         List<AppsCatalog.App> installed=new ArrayList<>();List<String> pins=new ArrayList<>();
         for(int n=0;n<8;n++){installed.add(app("installed."+n));pins.add("installed."+n);}
-        assertEquals(5,AppsCatalog.dock(installed,pins,true).size());
-        assertEquals(5,AppsCatalog.dock(installed,new ArrayList<>(),false).size());
+        assertEquals(8,AppsCatalog.dock(installed,pins,true).size());
+        assertEquals(8,AppsCatalog.dock(installed,new ArrayList<>(),false).size());
     }
-    @Test public void explicitEmptyDockStaysEmpty(){
-        assertTrue(AppsCatalog.dock(Arrays.asList(app("com.google.android.youtube.tv")),new ArrayList<>(),true).isEmpty());
+    @Test public void emptyPinListDoesNotHideInstalledApps(){
+        assertEquals(1,AppsCatalog.dock(Arrays.asList(app("com.google.android.youtube.tv")),new ArrayList<>(),true).size());
     }
     @Test public void fallbackFillsFromInstalledAppsAndEmptyDeviceIsHonest(){
         List<AppsCatalog.App> installed=Arrays.asList(app("installed.one"),app("installed.two"));

@@ -9,6 +9,8 @@ import java.util.List;
 final class LauncherPreferences {
     private final SharedPreferences preferences;
     LauncherPreferences(Context context) { preferences=context.getSharedPreferences("launcher",Context.MODE_PRIVATE); }
+    int screenMargin(){return preferences.getInt("screenMargin",5);}
+    void screenMargin(int percent){if(percent!=3&&percent!=5&&percent!=7)throw new IllegalArgumentException("Unsupported screen margin");preferences.edit().putInt("screenMargin",percent).apply();}
     boolean wallpaper(){return preferences.getBoolean("wallpaper",true);}
     boolean clock24(){return preferences.getBoolean("clock24",false);}
     boolean reducedMotion(){return preferences.getBoolean("reducedMotion",false);}

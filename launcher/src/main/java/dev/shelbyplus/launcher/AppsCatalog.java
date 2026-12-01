@@ -43,11 +43,14 @@ final class AppsCatalog {
         if(launch==null)return false;
         try{context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));return true;}catch(RuntimeException e){return false;}
     }
+    /** Pinned/preferred apps lead; every other launchable TV app remains reachable. */
     static List<App> dock(List<App> apps,List<String> pins,boolean explicitlySet){
         List<App> out=new ArrayList<>();
-        if(explicitlySet){for(String pin:pins)for(App app:apps)if(app.pkg.equals(pin)&&out.size()<5&&!out.contains(app))out.add(app);return out;}
-        String[] preferred={"com.google.android.youtube.tv","com.netflix.ninja","com.amazon.amazonvideo.livingroom","com.disney.disneyplus","com.google.android.videos"};
-        for(String pkg:preferred)for(App app:apps)if(app.pkg.equals(pkg)&&!out.contains(app)&&out.size()<5)out.add(app);
-        for(App app:apps)if(out.size()<5&&!out.contains(app))out.add(app);return out;
+        if(explicitlySet){for(String pin:pins)for(App app:apps)if(app.pkg.equals(pin)&&!out.contains(app))out.add(app);}
+        else{
+            String[] preferred={"com.google.android.youtube.tv","com.netflix.ninja","com.amazon.amazonvideo.livingroom","com.disney.disneyplus","com.google.android.videos"};
+            for(String pkg:preferred)for(App app:apps)if(app.pkg.equals(pkg)&&!out.contains(app))out.add(app);
+        }
+        for(App app:apps)if(!out.contains(app))out.add(app);return out;
     }
 }

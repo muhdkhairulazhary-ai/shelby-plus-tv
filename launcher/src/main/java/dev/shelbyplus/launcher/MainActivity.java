@@ -40,6 +40,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.GridLayout;
 import android.widget.ImageView;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -63,6 +64,7 @@ public final class MainActivity extends Activity {
     private Backdrop backdrop;
     private FrameLayout root;
     private LinearLayout home,dock;
+    private HorizontalScrollView dockScroll;
     private TextView clock,meridiem,date,nextName,countdown,prayerEyebrow,footerHint,network;
     private FootballPanel football;
     private PrayerStrip prayerStrip;
@@ -103,6 +105,7 @@ public final class MainActivity extends Activity {
     private void buildHome(){
         backdrop=new Backdrop(this);root=backdrop;setContentView(root);
         home=vertical();home.setPadding(dp(compact?42:56),dp(compact?20:30),dp(compact?42:56),dp(compact?14:22));home.setClipChildren(false);root.addView(home,new FrameLayout.LayoutParams(-1,-1));
+        root.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->applySafeArea(r-l,b-t));
         LinearLayout top=horizontal();top.setClipChildren(false);home.addView(top,new LinearLayout.LayoutParams(-1,dp(compact?34:42)));
         LinearLayout wordmark=horizontal();TextView name=text("SHELBY",17,WHITE);name.setLetterSpacing(.20f);name.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));wordmark.addView(name);
         TextView plus=text("+",25,ACCENT);LinearLayout.LayoutParams plusParams=new LinearLayout.LayoutParams(-2,-2);plusParams.leftMargin=dp(3);plusParams.bottomMargin=dp(2);wordmark.addView(plus,plusParams);top.addView(wordmark);
@@ -126,14 +129,31 @@ public final class MainActivity extends Activity {
 
         prayerStrip=new PrayerStrip(this);prayerStrip.setId(View.generateViewId());prayerStrip.setFocusable(true);prayerStrip.setContentDescription("Waktu solat. Tekan OK untuk memilih zon.");prayerStrip.setOnClickListener(v->showZoneDialog());home.addView(prayerStrip,new LinearLayout.LayoutParams(-1,dp(compact?66:82)));
         LinearLayout section=horizontal();section.setClipChildren(false);home.addView(section,new LinearLayout.LayoutParams(-1,dp(compact?34:44)));
-        TextView heading=text("Pilihan anda",compact?14:16,WHITE);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));section.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+        TextView heading=text("Aplikasi anda",compact?14:16,WHITE);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));section.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
         TextView openAll=text("Semua aplikasi   ›",compact?11:12,MUTED);openAll.setPadding(dp(12),dp(8),dp(8),dp(8));openAll.setOnClickListener(v->showGrid());section.addView(openAll);
-        dock=horizontal();dock.setClipChildren(false);dock.setClipToPadding(false);home.addView(dock,new LinearLayout.LayoutParams(-1,dp(compact?96:124)));
+        dockScroll=new HorizontalScrollView(this);dockScroll.setHorizontalScrollBarEnabled(false);dockScroll.setFillViewport(false);dockScroll.setFocusable(false);dockScroll.setClipToPadding(false);
+        dock=horizontal();dock.setPadding(dp(7),dp(7),dp(7),dp(7));dock.setClipChildren(false);dock.setClipToPadding(false);
+        dockScroll.addView(dock,new HorizontalScrollView.LayoutParams(-2,-1));home.addView(dockScroll,new LinearLayout.LayoutParams(-1,dp(compact?104:132)));
         LinearLayout footer=horizontal();LinearLayout.LayoutParams footParams=new LinearLayout.LayoutParams(-1,dp(compact?20:28));footParams.topMargin=dp(6);home.addView(footer,footParams);
-        footerHint=text("↓  Semua aplikasi     ·     Tahan OK untuk susun",compact?9:10,MUTED);footerHint.setMaxLines(1);footerHint.setEllipsize(android.text.TextUtils.TruncateAt.END);footer.addView(footerHint,new LinearLayout.LayoutParams(0,-2,1));TextView version=label("SHELBY+  /  0.3");version.setTextSize(compact?8:9);footer.addView(version);
+        footerHint=text("↓  Semua aplikasi     ·     Tahan OK untuk susun",compact?9:10,MUTED);footerHint.setMaxLines(1);footerHint.setEllipsize(android.text.TextUtils.TruncateAt.END);footer.addView(footerHint,new LinearLayout.LayoutParams(0,-2,1));TextView version=label("SHELBY+  /  0.3.1");version.setTextSize(compact?8:9);footer.addView(version);
         drawDock();updateClockAndPrayer();
     }
 
+    private void applySafeArea(int width,int height){
+        if(home==null||width<=0||height<=0)return;int margin=preferences.screenMargin();
+        int horizontal=width*margin/100,vertical=height*margin/100;
+        if(home.getPaddingLeft()!=horizontal||home.getPaddingTop()!=vertical)home.setPadding(horizontal,vertical,horizontal,vertical);
+    }
+    private void revealDockCard(View card){
+        if(dockScroll==null||card.getParent()!=dock)return;
+        dockScroll.post(()->{if(!card.isAttachedToWindow()||card.getParent()!=dock)return;
+            int padding=dp(7),left=card.getLeft()-padding,right=card.getRight()+padding;
+            int current=dockScroll.getScrollX(),width=dockScroll.getWidth(),target=current;
+            if(left<current)target=left;else if(right>current+width)target=right-width;
+            target=Math.max(0,Math.min(target,Math.max(0,dock.getWidth()-width)));
+            if(preferences.reducedMotion())dockScroll.scrollTo(target,0);else dockScroll.smoothScrollTo(target,0);
+        });
+    }
     private View iconButton(String icon,String description,Runnable action){
         GlassCard button=new GlassCard(this,dp(15));button.setContentDescription(description);Glyph glyph=new Glyph(this,icon);button.addView(glyph,new FrameLayout.LayoutParams(dp(20),dp(20),Gravity.CENTER));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(compact?36:42),dp(compact?32:38));p.leftMargin=dp(8);button.setLayoutParams(p);button.setOnClickListener(v->action.run());button.setFocusAction(()->setHero(null,description,icon.equals("settings")?"Wallpaper, jam dan waktu solat":icon.equals("grid")?"Terokai aplikasi TV anda":"Tekan OK untuk teruskan"));button.setId(View.generateViewId());return button;
@@ -165,14 +185,20 @@ public final class MainActivity extends Activity {
         if(dockApps.isEmpty())addDock(shortcut("grid",loading?"Memuatkan aplikasi…":"Aplikasi anda","Buka semua aplikasi",this::showGrid));
         for(int i=0;i<dockViews.size();i++){
             View view=dockViews.get(i);view.setNextFocusLeftId(dockViews.get(Math.max(0,i-1)).getId());view.setNextFocusRightId(dockViews.get(Math.min(dockViews.size()-1,i+1)).getId());view.setNextFocusUpId(prayerStrip.getId());
-            view.setOnKeyListener((v,key,event)->{if(key==KeyEvent.KEYCODE_DPAD_DOWN&&event.getAction()==KeyEvent.ACTION_DOWN){showGrid();return true;}return false;});
+            final int index=i;
+            view.setOnKeyListener((v,key,event)->{
+                if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;
+                if(key==KeyEvent.KEYCODE_DPAD_DOWN){showGrid();return true;}
+                if(key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT){int next=Math.max(0,Math.min(dockViews.size()-1,index+(key==KeyEvent.KEYCODE_DPAD_RIGHT?1:-1)));dockViews.get(next).requestFocus();revealDockCard(dockViews.get(next));return true;}
+                return false;
+            });
         }
         football.navigation(settingsButton,prayerStrip);prayerStrip.setNextFocusUpId(football.last().getId());if(!dockViews.isEmpty())prayerStrip.setNextFocusDownId(dockViews.get(0).getId());
         View[] headerButtons={inputsButton,allAppsButton,settingsButton};
         for(int i=0;i<headerButtons.length;i++){View header=headerButtons[i];header.setNextFocusDownId(football.first().getId());header.setNextFocusLeftId(headerButtons[Math.max(0,i-1)].getId());header.setNextFocusRightId(headerButtons[Math.min(headerButtons.length-1,i+1)].getId());header.setNextFocusUpId(header.getId());}
         if(!dockViews.isEmpty()){lastDockFocus=dockViews.get(Math.min(1,dockViews.size()-1));lastDockFocus.requestFocus();}
     }
-    private void addDock(View card){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);if(!dockViews.isEmpty())p.leftMargin=dp(10);dock.addView(card,p);dockViews.add(card);}
+    private void addDock(View card){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(compact?160:210),-1);if(!dockViews.isEmpty())p.leftMargin=dp(10);dock.addView(card,p);dockViews.add(card);}
     private GlassCard shortcut(String icon,String title,String subtitle,Runnable action){
         GlassCard card=new GlassCard(this,dp(15));LinearLayout content=vertical();content.setGravity(Gravity.CENTER);Glyph glyph=new Glyph(this,icon);content.addView(glyph,new LinearLayout.LayoutParams(dp(compact?23:28),dp(compact?23:28)));spacer(content,8);TextView t=text(title,compact?12:14,WHITE);t.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));t.setGravity(Gravity.CENTER);content.addView(t);spacer(content,4);TextView sub=text(subtitle,compact?9:10,MUTED);sub.setGravity(Gravity.CENTER);content.addView(sub);card.addView(content,new FrameLayout.LayoutParams(-1,-1));card.setContentDescription(title);card.setOnClickListener(v->action.run());card.setFocusAction(()->setHero(null,title,subtitle));return card;
     }
@@ -187,17 +213,17 @@ public final class MainActivity extends Activity {
         card.setOnLongClickListener(v->{appOptions(app);return true;});card.setFocusAction(()->setHero(app,app.name(),"Tekan OK untuk buka"));return card;
     }
     private void setHero(AppsCatalog.App app,String name,String hint){
-        if(footerHint!=null)setTextChanged(footerHint,name+"  ·  "+hint+"  ·  ↓ Semua aplikasi");
+        if(footerHint!=null){View focused=getCurrentFocus();int index=dockViews.indexOf(focused);String count=index>=0?"  ·  "+(index+1)+"/"+dockViews.size():"";setTextChanged(footerHint,name+count+"  ·  ← → Aplikasi  ·  ↓ Semua aplikasi");}
     }
 
     private void showGrid(){
         if(appGrid!=null)return;lastDockFocus=getCurrentFocus();
         home.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        LinearLayout panel=vertical();panel.setPadding(dp(compact?42:56),dp(28),dp(compact?42:56),dp(24));panel.setBackgroundColor(0xF5071219);panel.setClipChildren(false);
+        LinearLayout panel=vertical();panel.setPadding(home.getPaddingLeft(),home.getPaddingTop(),home.getPaddingRight(),home.getPaddingBottom());panel.setBackgroundColor(0xF5071219);panel.setClipChildren(false);
         LinearLayout heading=horizontal();TextView title=text("Semua aplikasi",28,WHITE);title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));heading.addView(title,new LinearLayout.LayoutParams(0,-2,1));View close=iconButton("back","Kembali ke Home",this::closeGrid);heading.addView(close);panel.addView(heading,new LinearLayout.LayoutParams(-1,dp(48)));TextView tip=text("Tahan OK pada aplikasi untuk pin ke Pilihan anda.",12,MUTED);panel.addView(tip);spacer(panel,18);
         ScrollView scroll=new ScrollView(this);scroll.setClipChildren(false);scroll.setFillViewport(true);panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         GridLayout grid=new GridLayout(this);grid.setColumnCount(5);grid.setClipChildren(false);grid.setPadding(dp(4),dp(4),dp(4),dp(12));scroll.addView(grid,new ScrollView.LayoutParams(-1,-2));
-        List<View> tiles=new ArrayList<>();int width=(getResources().getDisplayMetrics().widthPixels-dp((compact?42:56)*2)-dp(8))/5;
+        List<View> tiles=new ArrayList<>();int width=(root.getWidth()-home.getPaddingLeft()-home.getPaddingRight()-dp(8))/5;
         for(AppsCatalog.App app:apps){View tile=appTile(app,true);GridLayout.LayoutParams p=new GridLayout.LayoutParams();p.width=width-dp(10);p.height=dp(compact?98:116);p.setMargins(dp(5),dp(5),dp(5),dp(5));grid.addView(tile,p);tiles.add(tile);}
         for(int i=0;i<tiles.size();i++){View tile=tiles.get(i);int col=i%5;tile.setNextFocusLeftId(tiles.get(col==0?i:i-1).getId());tile.setNextFocusRightId(tiles.get(col==4||i+1>=tiles.size()?i:i+1).getId());tile.setNextFocusUpId(i>=5?tiles.get(i-5).getId():close.getId());int nextRow=(i/5+1)*5;tile.setNextFocusDownId(tiles.get(nextRow>=tiles.size()?i:Math.min(i+5,tiles.size()-1)).getId());}
         if(!tiles.isEmpty())close.setNextFocusDownId(tiles.get(0).getId());
@@ -206,13 +232,13 @@ public final class MainActivity extends Activity {
     }
     private void closeGrid(){if(appGrid!=null){root.removeView(appGrid);appGrid=null;home.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);if(lastDockFocus!=null&&lastDockFocus.isAttachedToWindow())lastDockFocus.requestFocus();else if(!dockViews.isEmpty())dockViews.get(0).requestFocus();}}
     private void appOptions(AppsCatalog.App app){
-        List<String> pins=new ArrayList<>();for(AppsCatalog.App pinned:dockApps)pins.add(pinned.pkg());boolean pinned=pins.contains(app.pkg());
-        List<String> options=new ArrayList<>();options.add(pinned?"Keluarkan daripada Pilihan":"Pin ke Pilihan");if(pinned){options.add("Alih ke kiri");options.add("Alih ke kanan");}options.add("Maklumat aplikasi");
+        List<String> pins=new ArrayList<>(preferences.pins());boolean pinned=pins.contains(app.pkg());
+        List<String> options=new ArrayList<>();options.add(pinned?"Nyahpin":"Pin ke hadapan");if(pinned){options.add("Alih ke kiri");options.add("Alih ke kanan");}options.add("Maklumat aplikasi");
         new AlertDialog.Builder(this).setTitle(app.name()).setItems(options.toArray(new String[0]),(dialog,which)->{
             String choice=options.get(which);
             if(choice.equals("Maklumat aplikasi")){safeIntent(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+app.pkg())),"Maklumat aplikasi tidak tersedia");return;}
-            if(choice.equals("Pin ke Pilihan")){if(pins.size()>=5){toast("Pilihan memuatkan 5 aplikasi. Keluarkan satu aplikasi dahulu.");return;}pins.add(app.pkg());}
-            else if(choice.equals("Keluarkan daripada Pilihan"))pins.remove(app.pkg());
+            if(choice.equals("Pin ke hadapan")){pins.add(app.pkg());}
+            else if(choice.equals("Nyahpin"))pins.remove(app.pkg());
             else{int at=pins.indexOf(app.pkg());int to=choice.equals("Alih ke kiri")?Math.max(0,at-1):Math.min(pins.size()-1,at+1);java.util.Collections.swap(pins,at,to);}
             preferences.pins(pins);drawDock();
         }).setNegativeButton("Tutup",null).show();
@@ -222,12 +248,13 @@ public final class MainActivity extends Activity {
         Dialog dialog=new Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);LinearLayout box=vertical();box.setPadding(dp(28),dp(28),dp(28),dp(20));box.setBackgroundColor(0xFA0D1B23);
         TextView eyebrow=label("SHELBY+ LAUNCHER");box.addView(eyebrow);spacer(box,12);TextView title=text("Jadikan ruang ini anda.",25,WHITE);title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));box.addView(title);spacer(box,20);
         addSetting(box,"Zon waktu solat",Prayers.snapshot(this).zone().isEmpty()?"Belum dipilih":Prayers.snapshot(this).zone(),()->{dialog.dismiss();showZoneDialog();});
+        addSetting(box,"Ruang tepi skrin",preferences.screenMargin()+"% — tambah jika paparan terpotong",()->{dialog.dismiss();new AlertDialog.Builder(this).setTitle("Ruang tepi skrin").setSingleChoiceItems(new String[]{"3% — lebih luas","5% — biasa","7% — lebih ruang tepi"},preferences.screenMargin()==3?0:preferences.screenMargin()==5?1:2,(choice,which)->{preferences.screenMargin(new int[]{3,5,7}[which]);applySafeArea(root.getWidth(),root.getHeight());choice.dismiss();}).setNegativeButton("Batal",null).show();});
         addSetting(box,"Jam 24 jam",preferences.clock24()?"Aktif":"Format 12 jam",()->{preferences.toggle("clock24");updateClockAndPrayer();dialog.dismiss();showSettings();});
         addSetting(box,"Wallpaper",preferences.wallpaper()?"Aktif":"Latar minimal",()->{preferences.toggle("wallpaper");backdrop.invalidate();dialog.dismiss();showSettings();});
         addSetting(box,"Pilih gambar sendiri","Daripada storan atau USB",()->{dialog.dismiss();pickWallpaper();});
         addSetting(box,"Gerakan ringkas",preferences.reducedMotion()?"Aktif":"Animasi lembut",()->{preferences.toggle("reducedMotion");dialog.dismiss();showSettings();});
         addSetting(box,"Tetapan TV","Rangkaian, audio dan peranti",()->{dialog.dismiss();safeIntent(new Intent(Settings.ACTION_SETTINGS),"Tetapan TV tidak tersedia");});
-        spacer(box,14);TextView footer=text("Shelby+ Launcher  ·  0.3.0",11,MUTED);footer.setLineSpacing(dp(3),1);box.addView(footer);
+        spacer(box,14);TextView footer=text("Shelby+ Launcher  ·  0.3.1",11,MUTED);footer.setLineSpacing(dp(3),1);box.addView(footer);
         ScrollView scroll=new ScrollView(this);scroll.addView(box);dialog.setContentView(scroll);Window window=dialog.getWindow();if(window!=null){window.setBackgroundDrawableResource(android.R.color.transparent);window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);WindowManager.LayoutParams params=window.getAttributes();params.dimAmount=.62f;window.setAttributes(params);window.setGravity(Gravity.RIGHT);window.setLayout(dp(compact?370:420),-1);}dialog.show();if(window!=null)window.setLayout(dp(compact?370:420),-1);
     }
     private void addSetting(LinearLayout box,String title,String subtitle,Runnable action){
@@ -280,7 +307,7 @@ public final class MainActivity extends Activity {
     }
     private class GlassCard extends FrameLayout {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);private final float radius;private Runnable focusAction;
-        GlassCard(Context c,float radius){super(c);this.radius=radius;setWillNotDraw(false);setFocusable(true);setFocusableInTouchMode(true);setId(View.generateViewId());setClipChildren(true);setClipToOutline(true);setOutlineProvider(new android.view.ViewOutlineProvider(){@Override public void getOutline(View view,android.graphics.Outline outline){outline.setRoundRect(0,0,view.getWidth(),view.getHeight(),radius);}});setOnFocusChangeListener((v,focused)->{if(!preferences.reducedMotion())animate().scaleX(focused?1.035f:1).scaleY(focused?1.035f:1).setDuration(145).start();else{setScaleX(1);setScaleY(1);}setTranslationZ(focused?dp(7):0);invalidate();if(focused&&focusAction!=null)focusAction.run();});}
+        GlassCard(Context c,float radius){super(c);this.radius=radius;setWillNotDraw(false);setFocusable(true);setFocusableInTouchMode(true);setId(View.generateViewId());setClipChildren(true);setClipToOutline(true);setOutlineProvider(new android.view.ViewOutlineProvider(){@Override public void getOutline(View view,android.graphics.Outline outline){outline.setRoundRect(0,0,view.getWidth(),view.getHeight(),radius);}});setOnFocusChangeListener((v,focused)->{if(!preferences.reducedMotion())animate().scaleX(focused?1.035f:1).scaleY(focused?1.035f:1).setDuration(145).start();else{setScaleX(1);setScaleY(1);}setTranslationZ(focused?dp(7):0);invalidate();if(focused){if(focusAction!=null)focusAction.run();if(getParent()==dock)revealDockCard(this);}});}
         void setFocusAction(Runnable callback){focusAction=callback;}
         @Override protected void onDraw(Canvas canvas){paint.setStyle(Paint.Style.FILL);paint.setColor(isFocused()?0xDA263C38:0xB5203035);canvas.drawRoundRect(dp(1),dp(1),getWidth()-dp(1),getHeight()-dp(1),radius,radius,paint);}
         @Override protected void dispatchDraw(Canvas canvas){super.dispatchDraw(canvas);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(isFocused()?2:1));paint.setColor(isFocused()?ACCENT:0x427F999E);float inset=dp(isFocused()?1.5f:.75f);canvas.drawRoundRect(inset,inset,getWidth()-inset,getHeight()-inset,radius,radius,paint);paint.setStyle(Paint.Style.FILL);}
