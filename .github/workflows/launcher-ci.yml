@@ -1,0 +1,71 @@
+name: Launcher CI
+# Source verification for every push/PR: unit tests, debug APK, lint, then the native
+# emulator smoke test with screenshots. The debug APK is for review only: it is signed
+# with a throwaway CI key and is NOT an update channel for the TV (see README).
+on:
+  push:
+    paths: ['launcher/**', 'dockfixtures/**', 'tests/native_launcher_smoke.py', '.github/workflows/launcher-ci.yml', '*.gradle', 'gradle/**']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17.0.21+9'
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: platforms;android-34 build-tools;34.0.0
+      - name: Unit tests, debug APK and lint (all required)
+        run: bash ./gradlew --no-daemon --console=plain :launcher:testDebugUnitTest :launcher:assembleDebug :launcher:lintDebug :dockfixtures:assembleDebug
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: launcher-debug-review-only
+          path: |
+            launcher/build/outputs/apk/debug/launcher-debug.apk
+            dockfixtures/build/outputs/apk/
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: launcher-reports
+          path: |
+            launcher/build/reports/
+            launcher/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Enable hardware acceleration on this ephemeral CI runner
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Android TV 11 native screenshots and D-pad checks
+        uses: reactivecircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808
+        with:
+          api-level: 30
+          target: android-tv
+          arch: x86
+          profile: tv_1080p
+          cores: 2
+          ram-size: 2048M
+          heap-size: 256M
+          emulator-boot-timeout: 600
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none -dns-server 8.8.8.8 -timezone Asia/Kuala_Lumpur
+          script: python3 tests/native_launcher_smoke.py --serial emulator-5554 --apk launcher/build/outputs/apk/debug/launcher-debug.apk --output native-preview --zone JHR02 --fixture-dir dockfixtures/build/outputs/apk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: launcher-native-screenshots
+          path: native-preview/
+          if-no-files-found: warn
+          retention-days: 14

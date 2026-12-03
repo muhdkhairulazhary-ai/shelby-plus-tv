@@ -13,7 +13,7 @@ import java.util.*;
 
 /** Two quiet Home cards. Details are opt-in, scrollable and remote-friendly. */
 final class FootballPanel {
-    private static final int WHITE=0xFFF4F7EF,MUTED=0xFFAEBFC0,ACCENT=0xFFD0F590;
+    private static final int WHITE=0xFFF2F4F3,MUTED=0xFF8F9A9C,ACCENT=0xFFD0F590;
     private final Activity activity;
     private final boolean compact;
     private final FootballRepository repository;
@@ -26,12 +26,12 @@ final class FootballPanel {
     FootballPanel(Activity activity,boolean compact){
         this.activity=activity;this.compact=compact;repository=new FootballRepository(activity);
         home=vertical();home.setGravity(Gravity.CENTER_VERTICAL);home.setClipChildren(false);
-        TextView heading=text("BOLA SEPAK",10,MUTED);heading.setLetterSpacing(.18f);home.addView(heading);space(home,7);
+        TextView heading=text("BOLA SEPAK",10,MUTED);heading.setLetterSpacing(.16f);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));home.addView(heading);space(home,9);
         for(FootballData.League league:FootballData.League.values()){
             Card card=new Card();card.setOnClickListener(v->show(league));cards.put(league,card);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(compact?83:99));p.bottomMargin=dp(7);home.addView(card,p);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(compact?83:99));p.bottomMargin=dp(8);home.addView(card,p);
         }
-        TextView source=text("Waktu Malaysia  ·  OK untuk butiran",compact?9:10,MUTED);home.addView(source);
+        TextView source=text("Waktu Malaysia  ·  OK untuk butiran",compact?9:10,MUTED);source.setAlpha(.8f);home.addView(source);
         home.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
             int available=(b-t)-dp(44),height=Math.max(dp(64),Math.min(dp(compact?83:99),available/2));
             for(Card card:cards.values()){card.status.setMaxLines(height<dp(78)?1:2);android.view.ViewGroup.LayoutParams params=card.getLayoutParams();if(params.height!=height){params.height=height;card.setLayoutParams(params);}}
@@ -58,8 +58,8 @@ final class FootballPanel {
     }
     private void show(FootballData.League league){
         selected=league;details=new Dialog(activity);details.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        LinearLayout box=vertical();box.setBackgroundColor(0xFF0D1B23);box.setPadding(dp(24),dp(20),dp(24),dp(18));
-        TextView title=text("Bola sepak",26,WHITE);title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));box.addView(title);space(box,12);
+        LinearLayout box=vertical();box.setBackgroundColor(0xFF111619);box.setPadding(dp(24),dp(20),dp(24),dp(18));
+        TextView title=text("Bola sepak",26,WHITE);title.setTypeface(Typeface.create("sans-serif-light",Typeface.NORMAL));box.addView(title);space(box,12);
         LinearLayout controls=new LinearLayout(activity);controls.setGravity(Gravity.CENTER_VERTICAL);
         for(FootballData.League tab:FootballData.League.values()){
             TextView button=button(tab.title,()->{selected=tab;renderDetails();});LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(38),1);p.rightMargin=dp(8);controls.addView(button,p);
@@ -101,12 +101,12 @@ final class FootballPanel {
         view.setBackground(background(false,radius));view.setOnFocusChangeListener((v,focused)->v.setBackground(background(focused,radius)));
     }
     private GradientDrawable background(boolean focused,int radius){
-        GradientDrawable d=new GradientDrawable();d.setColor(focused?0xF0273B36:0xD412242B);d.setCornerRadius(dp(radius));d.setStroke(dp(focused?2:1),focused?ACCENT:0x50708B91);return d;
+        GradientDrawable d=new GradientDrawable();d.setColor(focused?0x29FFFFFF:0x14FFFFFF);d.setCornerRadius(dp(radius));if(focused)d.setStroke(dp(2),WHITE);return d;
     }
     private final class Card extends LinearLayout {
         final TextView league,teams,score,status;
         Card(){
-            super(activity);setOrientation(VERTICAL);setGravity(Gravity.CENTER_VERTICAL);setPadding(dp(13),dp(9),dp(13),dp(9));setFocusable(true);setFocusableInTouchMode(true);setId(View.generateViewId());focusBackground(this,13);
+            super(activity);setOrientation(VERTICAL);setGravity(Gravity.CENTER_VERTICAL);setPadding(dp(16),dp(10),dp(16),dp(10));setFocusable(true);setFocusableInTouchMode(true);setId(View.generateViewId());focusBackground(this,13);
             league=text("",compact?10:11,MUTED);addView(league);space(this,5);
             LinearLayout row=new LinearLayout(activity);row.setGravity(Gravity.CENTER_VERTICAL);
             teams=text("",compact?13:16,WHITE);teams.setMaxLines(1);teams.setEllipsize(android.text.TextUtils.TruncateAt.END);teams.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));row.addView(teams,new LinearLayout.LayoutParams(0,-2,1));

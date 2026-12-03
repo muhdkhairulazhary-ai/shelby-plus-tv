@@ -4,7 +4,10 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import org.json.JSONArray;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 final class LauncherPreferences {
     private final SharedPreferences preferences;
@@ -24,4 +27,12 @@ final class LauncherPreferences {
     }
     boolean hasPins(){return preferences.contains("pins");}
     void pins(List<String> pins){JSONArray array=new JSONArray();for(String pin:pins)array.put(pin);preferences.edit().putString("pins",array.toString()).apply();}
+
+    // Azan. On by default once a JAKIM zone exists; nothing plays without a real timetable.
+    boolean azan(){return preferences.getBoolean("azan",true);}
+    void azan(boolean enabled){preferences.edit().putBoolean("azan",enabled).commit();}
+    Set<String> azanPrayers(){return new LinkedHashSet<>(preferences.getStringSet("azanPrayers",new LinkedHashSet<>(Arrays.asList(PrayerTimes.KEYS))));}
+    void azanPrayers(Set<String> keys){preferences.edit().putStringSet("azanPrayers",new LinkedHashSet<>(keys)).commit();}
+    String azanSoundName(String kind){return preferences.getString("azanSound."+kind,"");}
+    void azanSoundName(String kind,String name){preferences.edit().putString("azanSound."+kind,name).commit();}
 }
