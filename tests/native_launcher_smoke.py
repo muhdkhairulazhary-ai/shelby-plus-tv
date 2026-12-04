@@ -439,6 +439,11 @@ class NativeSmoke:
             if "AzanService" in self.shell("dumpsys", "activity", "services", PACKAGE):
                 playing = True
                 break
+        time.sleep(2)
+        over = "AzanActivity" in self.shell("dumpsys", "activity", "activities")
+        self.report["azanScreenOverApp"] = over
+        if over:
+            self.screenshot("azan-over-app")
         self.http("POST", "/api/azan/stop", b"{}", auth)
         status, _, _ = self.http("POST", "/api/key", b'{"key":"home"}', auth)
         time.sleep(2)
@@ -753,7 +758,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.9.0", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.10.0", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:

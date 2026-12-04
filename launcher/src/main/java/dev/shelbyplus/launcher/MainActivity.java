@@ -88,7 +88,7 @@ public final class MainActivity extends Activity {
     private View clockSaver;private TextView saverClock,saverDate,saverPrayer;private long lastInput=android.os.SystemClock.elapsedRealtime(),saverMoved;
     private View appGrid,azanOverlay,lastDockFocus,settingsButton,allAppsButton,inputsButton;
     private boolean compact,resumed,loading,failed,receiverRegistered;
-    private int reloadGeneration;
+    private int reloadGeneration;private boolean azanScreenOpened;
     private long nextDataRefresh;
     private Bitmap wallpaper;
     private final BroadcastReceiver packageChanges=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){loadApps();}};
@@ -445,8 +445,10 @@ public final class MainActivity extends Activity {
     // ---------- azan on Home ----------
     private void syncAzanOverlay(){
         AzanService.Playing playing=AzanService.current();
-        if(playing!=null&&azanOverlay==null&&resumed)showAzanOverlay(playing);
-        else if(playing==null&&azanOverlay!=null)hideAzanOverlay();
+        // The azan screen is its own activity (it also shows over other apps); open it if it is not up yet.
+        if(playing!=null&&resumed&&!AzanActivity.showing&&!azanScreenOpened){azanScreenOpened=true;try{startActivity(new android.content.Intent(this,AzanActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK|android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION));}catch(RuntimeException ignored){}}
+        if(playing==null)azanScreenOpened=false;
+        if(azanOverlay!=null&&playing==null)hideAzanOverlay();
     }
     private void showAzanOverlay(AzanService.Playing playing){
         if(clockSaver!=null)hideClockSaver();
@@ -848,7 +850,7 @@ public final class MainActivity extends Activity {
     private void importAudio(Uri uri,String kind){
         toast("Menyimpan fail azan…");String name=displayName(uri);
         work.execute(()->{String error=null;try{AzanSound.copy(this,uri,kind);}catch(Exception e){error=e.getMessage()==null?"Fail tidak dapat dibaca":e.getMessage();}
-            String failure=error;handler.post(()->{if(isFinishing()||isDestroyed())return;if(failure!=null){toast(failure);return;}preferences.azanSoundName(kind,name);toast(AzanSound.FAJR.equals(kind)?"Azan Subuh disimpan.":"Fail azan disimpan. Pilih Uji azan untuk dengar.");});});
+            String failure=error;handler.post(()->{if(isFinishing()||isDestroyed())return;if(failure!=null){toast(failure);return;}preferences.azanSoundName(kind,name);AzanEnvelope.prepare(this,kind);toast(AzanSound.FAJR.equals(kind)?"Azan Subuh disimpan.":"Fail azan disimpan. Pilih Uji azan untuk dengar.");});});
     }
     private String displayName(Uri uri){
         try(Cursor cursor=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){if(cursor!=null&&cursor.moveToFirst()){String name=cursor.getString(0);if(name!=null)return name.replaceAll("\\.[A-Za-z0-9]{2,4}$","");}}catch(RuntimeException ignored){}
