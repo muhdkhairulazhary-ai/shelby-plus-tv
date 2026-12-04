@@ -69,10 +69,10 @@ final class FootballPanel {
             FrameLayout.LayoutParams second=new FrameLayout.LayoutParams(c,c,Gravity.START|Gravity.CENTER_VERTICAL);second.leftMargin=u(32);crests.addView(away,second);
             addView(crests,new LinearLayout.LayoutParams(u(76),c));
             LinearLayout text=new LinearLayout(activity);text.setOrientation(VERTICAL);
-            title=new TextView(activity);title.setTextColor(WHITE);title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,u(16));title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));title.setMaxLines(1);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setMaxWidth(u(340));title.setIncludeFontPadding(false);
-            sub=new TextView(activity);sub.setTextColor(MUTED);sub.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,u(13));sub.setMaxLines(1);sub.setIncludeFontPadding(false);sub.setFontFeatureSettings("tnum");
+            title=new TextView(activity);title.setTextColor(WHITE);title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,u(16));title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));title.setMaxLines(1);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setIncludeFontPadding(false);
+            sub=new TextView(activity);sub.setTextColor(MUTED);sub.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,u(13));sub.setMaxLines(1);sub.setEllipsize(android.text.TextUtils.TruncateAt.END);sub.setIncludeFontPadding(false);sub.setFontFeatureSettings("tnum");
             text.addView(title);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-2,-2);sp.topMargin=u(5);text.addView(sub,sp);
-            LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-2,-2);tp.leftMargin=u(12);addView(text,tp);
+            LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(u(310),-2);tp.leftMargin=u(12);addView(text,tp); // Fixed width: every pill the same size
             setOnClickListener(v->show(league));
         }
         void bind(FootballData.League l,FootballData.Match match,FootballData.Snapshot s,long now){

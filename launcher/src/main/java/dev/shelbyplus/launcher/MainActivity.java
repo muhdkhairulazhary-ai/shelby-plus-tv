@@ -124,7 +124,7 @@ public final class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this);scroll.addView(trace);scroll.setFocusable(true);scroll.setOnClickListener(v->safeIntent(new Intent(Settings.ACTION_SETTINGS),null));box.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         setContentView(box);scroll.requestFocus();
     }
-    @Override protected void onResume(){super.onResume();if(failed)return;resumed=true;lastInput=android.os.SystemClock.elapsedRealtime();handler.removeCallbacks(tick);handler.post(tick);Prayers.ensureFresh(this,this::updateClockAndPrayer);football.refresh();}
+    @Override protected void onResume(){super.onResume();if(failed)return;{String z=Prayers.zone(this);if(!z.isEmpty())Weather.refresh(this,z,this::updateClockAndPrayer);}resumed=true;lastInput=android.os.SystemClock.elapsedRealtime();handler.removeCallbacks(tick);handler.post(tick);Prayers.ensureFresh(this,this::updateClockAndPrayer);football.refresh();}
     @Override protected void onPause(){if(failed){super.onPause();return;}resumed=false;handler.removeCallbacks(tick);super.onPause();}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elapsedRealtime();if(clockSaver!=null)hideClockSaver();if(azanOverlay!=null)return;if(appGrid!=null)closeGrid();if(!dockViews.isEmpty())dockViews.get(Math.min(1,dockViews.size()-1)).requestFocus();}
     @Override public void onBackPressed(){if(failed){super.onBackPressed();return;}if(azanOverlay!=null)AzanService.stop(this);else if(appGrid!=null)closeGrid();else if(!dockViews.isEmpty())dockViews.get(0).requestFocus();}
@@ -623,7 +623,7 @@ public final class MainActivity extends Activity {
     }
     private void applyZone(String code,Dialog pending){
         if(pending==null)toast("Mengambil jadual "+code+"…");
-        Prayers.setZone(this,code,()->{if(isFinishing()||isDestroyed())return;Prayers.Snapshot snapshot=Prayers.snapshot(this);if(pending!=null)pending.dismiss();updateClockAndPrayer();AzanScheduler.schedule(this);toast(snapshot.error().isEmpty()?"Jadual waktu solat dikemas kini":snapshot.error());});
+        Prayers.setZone(this,code,()->{if(isFinishing()||isDestroyed())return;Prayers.Snapshot snapshot=Prayers.snapshot(this);if(!snapshot.zone().isEmpty())Weather.refresh(this,snapshot.zone(),this::updateClockAndPrayer);if(pending!=null)pending.dismiss();updateClockAndPrayer();AzanScheduler.schedule(this);toast(snapshot.error().isEmpty()?"Jadual waktu solat dikemas kini":snapshot.error());});
     }
 
     // ---------- pickers, wallpaper, inputs ----------
