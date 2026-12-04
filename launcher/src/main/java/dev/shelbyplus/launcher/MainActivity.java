@@ -683,7 +683,11 @@ public final class MainActivity extends Activity {
             if(!tv.adbReady()){r.add(SettingsPanel.Row.of("Rangkaian",TvHub.network(this),null));r.add(needAdb());
                 r.add(new SettingsPanel.Row("Tetapan Wi-Fi Android","Menu asal",null,()->safeIntent(new Intent(Settings.ACTION_WIFI_SETTINGS),"Tidak tersedia"),"tetapan"));return r;}
             tv.refreshWifi(false);TvParse.WifiStatus w=tv.wifi();
-            if(w==null){r.add(SettingsPanel.Row.of("Membaca Wi-Fi…","",null));return r;}
+            if(w==null){
+                if(tv.wifiError().isEmpty()){r.add(SettingsPanel.Row.of("Membaca Wi-Fi…","",null));return r;}
+                r.add(SettingsPanel.Row.of("Wi-Fi tidak dapat dibaca",tv.wifiError(),()->{tv.refreshWifi(true);toast("Cuba lagi…");}));
+                r.add(SettingsPanel.Row.of("Rangkaian",TvHub.network(this),null));
+                r.add(new SettingsPanel.Row("Tetapan Wi-Fi Android","Menu asal",null,()->safeIntent(new Intent(Settings.ACTION_WIFI_SETTINGS),"Tidak tersedia"),"tetapan"));return r;}
             r.add(SettingsPanel.Row.toggle("Wi-Fi",w.enabled(),()->tv.wifiPower(!w.enabled(),e->report(e,w.enabled()?"Wi-Fi dimatikan.":"Wi-Fi dihidupkan."))));
             if(!w.enabled())return r;
             if(!w.ssid().isEmpty()){String ip=RemoteServer.address(this).replace("http://","").replaceAll(":[0-9]+$","");

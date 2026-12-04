@@ -94,7 +94,9 @@ final class AdbPolicy {
     }
     // Wi-Fi, Bluetooth, display: fixed verbs only.
     static String wifi(boolean on){return "svc wifi "+(on?"enable":"disable");}
-    static final String WIFI_SCAN="cmd wifi start-scan",WIFI_RESULTS="cmd wifi list-scan-results",WIFI_STATUS="cmd wifi status",DENSITY="wm density",DENSITY_RESET="wm density reset";
+    static final String WIFI_SCAN="cmd wifi start-scan",WIFI_RESULTS="cmd wifi list-scan-results",WIFI_STATUS="cmd wifi status",
+        // Older Android TV (9/10) has no "cmd wifi status/list-scan-results"; dumpsys carries the same facts.
+        WIFI_STATUS_OLD="dumpsys wifi | grep -m 4 -E 'Wi-Fi is|Wifi is|mWifiInfo'",WIFI_RESULTS_OLD="dumpsys wifi | grep -A 80 'Latest scan results:'",DENSITY="wm density",DENSITY_RESET="wm density reset";
     static String wifiConnect(String ssid,String security,String password){
         if(!security.equals("open")&&!security.equals("wpa2")&&!security.equals("wpa3"))throw new IllegalArgumentException("Jenis keselamatan tidak disokong");
         if(!security.equals("open")&&(password==null||password.length()<8))throw new IllegalArgumentException("Kata laluan sekurang-kurangnya 8 aksara");

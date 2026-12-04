@@ -26,6 +26,9 @@ public class TvParseTest {
         assertTrue(s.enabled());assertEquals("Unifi_Rumah_5G",s.ssid());assertEquals(-52,s.rssi());
         TvParse.WifiStatus off=TvParse.status("Wifi is disabled");assertFalse(off.enabled());assertEquals("",off.ssid());
         assertEquals("",TvParse.status("Wifi is enabled\nWifiInfo: SSID: \"<unknown ssid>\", BSSID: x").ssid());
+        TvParse.WifiStatus old=TvParse.status("Wi-Fi is enabled\nmWifiInfo SSID: Rumah Kita, BSSID: aa:bb:cc:dd:ee:ff, MAC: x, Supplicant state: COMPLETED, RSSI: -58, Link speed: 72Mbps");
+        assertTrue(old.enabled());assertEquals("Rumah Kita",old.ssid());assertEquals(-58,old.rssi());
+        assertTrue(TvParse.knowsWifi("Wi-Fi is disabled"));assertFalse(TvParse.knowsWifi("Unknown command: status"));
     }
     @Test public void density(){
         assertArrayEquals(new int[]{320,0},TvParse.density("Physical density: 320"));

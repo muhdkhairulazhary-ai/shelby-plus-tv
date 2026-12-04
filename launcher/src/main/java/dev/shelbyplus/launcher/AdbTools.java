@@ -133,10 +133,19 @@ final class AdbTools {
     }
     record Result(String output,String error) { boolean ok(){return error==null;} }
 
-    private static String read(AdbStream s,int limit)throws Exception{
-        ByteArrayOutputStream b=new ByteArrayOutputStream();
+    private final java.util.concurrent.ScheduledExecutorService watchdog=Executors.newSingleThreadScheduledExecutor();
+    /**
+     * Reads a command's output until the TV closes the stream. libadb reports the end of a stream as
+     * an IOException ("Stream closed.") rather than -1, so a closed stream is the normal end here.
+     * A watchdog closes streams that hang, so one stuck command never blocks the others.
+     */
+    private String read(AdbStream s,int limit)throws Exception{
+        ByteArrayOutputStream b=new ByteArrayOutputStream();java.util.concurrent.atomic.AtomicBoolean timedOut=new java.util.concurrent.atomic.AtomicBoolean();
+        java.util.concurrent.ScheduledFuture<?> guard=watchdog.schedule(()->{timedOut.set(true);try{s.close();}catch(Exception ignored){}},25,TimeUnit.SECONDS);
         try(InputStream in=s.openInputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(b.size()+n>limit)break;b.write(buf,0,n);}}
-        finally{try{s.close();}catch(Exception ignored){}}
+        catch(java.io.IOException e){if(!s.isClosed())throw e;}
+        finally{guard.cancel(false);try{s.close();}catch(Exception ignored){}}
+        if(timedOut.get()&&b.size()==0)throw new java.io.IOException("Tiada jawapan daripada TV");
         return b.toString(StandardCharsets.UTF_8.name());
     }
     private int discover(String type,long timeout,InetAddress[] host)throws InterruptedException{
