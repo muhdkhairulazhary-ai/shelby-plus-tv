@@ -114,7 +114,7 @@ final class FootballPanel {
             addView(top);space(this,compact?7:9);home=new Team(this);space(this,compact?4:6);away=new Team(this);
         }
         void bind(String title,FootballData.Match match,FootballData.Snapshot snapshot,long now){
-            changed(league,title.toUpperCase(new Locale("ms","MY")));status.setTextColor(MUTED);
+            changed(league,detail?"":title.toUpperCase(new Locale("ms","MY")));status.setTextColor(MUTED);
             if(match==null){
                 changed(status,"");home.empty(snapshot.loading()?"Menyemak perlawanan…":snapshot.error().isEmpty()?snapshot.fetchedAt()==0?"Data belum tersedia":"Jadual baharu belum diterbitkan":snapshot.error());away.row.setVisibility(GONE);
             }else{
