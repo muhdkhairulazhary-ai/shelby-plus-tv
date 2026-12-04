@@ -536,6 +536,9 @@ class NativeSmoke:
             time.sleep(6)
             self.run("wait-for-device", timeout=90)
             time.sleep(4)
+            info["tcpPort"] = self.shell("getprop", "service.adb.tcp.port", check=False)
+            listening = self.shell("cat", "/proc/net/tcp", "/proc/net/tcp6", check=False)
+            info["listening5555"] = ":15B3 " in listening and " 0A " in listening
             self.shell("am", "start", "-W", "-n", COMPONENT, timeout=40)
             self.key("KEYCODE_MENU")
             self.settings_row("Sambungan", "adb-settings", "ADB Tools")
@@ -561,7 +564,7 @@ class NativeSmoke:
                     connected = True
                     break
                 if self.nodes(root, "Tidak dapat bersambung"):
-                    info["message"] = next((t for t in texts if len(t) > 30), "")
+                    info["message"] = " | ".join(t for t in texts if len(t) > 20)
                     break
                 time.sleep(1)
             info.update({"prompted": prompted, "connected": connected})

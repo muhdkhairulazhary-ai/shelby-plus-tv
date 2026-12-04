@@ -88,7 +88,7 @@ final class AdbTools {
                         catch(AdbPairingRequiredException e){tls="Wireless debugging perlu dipasangkan dahulu";}
                         catch(Exception e){tls=reason(e);}
                     }
-                    if(!ok&&!m.isConnected())error=!tls.isEmpty()?tls:!legacy.isEmpty()?"Tidak dapat bersambung. Hidupkan Network debugging / Wireless debugging dalam Pilihan pembangun, kemudian cuba lagi.":"Tidak dapat bersambung";
+                    if(!ok&&!m.isConnected())error=!tls.isEmpty()?tls:"Tidak dapat bersambung. Hidupkan Network debugging / Wireless debugging dalam Pilihan pembangun, kemudian cuba lagi."+(legacy.isEmpty()?"":"\n\n(5555: "+legacy+")");
                 }
             }catch(Throwable e){error=reason(e);}
             String result=error;main.post(()->done.accept(result));
