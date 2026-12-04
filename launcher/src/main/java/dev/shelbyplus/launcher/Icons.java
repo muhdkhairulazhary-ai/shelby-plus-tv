@@ -94,11 +94,13 @@ final class Icons {
     private static int alpha(Bitmap b,int x,int y){return Color.alpha(b.getPixel(Math.max(0,Math.min(b.getWidth()-1,x)),Math.max(0,Math.min(b.getHeight()-1,y))));}
     /** Background for a transparent icon: its average colour, deepened so the icon stays legible. */
     private static int[] tint(Bitmap icon){
-        long r=0,g=0,b=0,n=0;int step=Math.max(1,icon.getWidth()/24);
-        for(int y=0;y<icon.getHeight();y+=step)for(int x=0;x<icon.getWidth();x+=step){int p=icon.getPixel(x,y);if(Color.alpha(p)<160)continue;r+=Color.red(p);g+=Color.green(p);b+=Color.blue(p);n++;}
+        long r=0,g=0,b=0,n=0;float satSum=0;float[] px=new float[3];int step=Math.max(1,icon.getWidth()/24);
+        for(int y=0;y<icon.getHeight();y+=step)for(int x=0;x<icon.getWidth();x+=step){int p=icon.getPixel(x,y);if(Color.alpha(p)<160)continue;r+=Color.red(p);g+=Color.green(p);b+=Color.blue(p);n++;Color.colorToHSV(p,px);satSum+=px[1];}
         if(n==0)return new int[]{0xFF3A4246,0xFF262C30};
         float[] hsv=new float[3];Color.RGBToHSV((int)(r/n),(int)(g/n),(int)(b/n),hsv);
         float sat=Math.min(.75f,hsv[1]);
+        if(satSum/n>.5f&&hsv[1]<.4f) // Many bright colours that average to mud: a light tile.
+            return new int[]{0xFFFAFAFA,0xFFE4E7E8};
         if(hsv[2]>.8f&&hsv[1]<.15f) // Mostly white icon: a calm dark tile.
             return new int[]{0xFF3A4246,0xFF22282C};
         if(hsv[2]<.25f) // Mostly dark icon: a light tile, like most iOS app icons.

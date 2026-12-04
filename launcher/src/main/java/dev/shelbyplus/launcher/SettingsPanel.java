@@ -40,7 +40,7 @@ final class SettingsPanel extends FrameLayout {
     private int selected;
 
     SettingsPanel(Context c,float unit,String name,String detail,List<Category> categories,Runnable onClose){
-        super(c);this.unit=unit;this.categories=categories;this.onClose=onClose;setBackgroundColor(0xEB0B0F12);setClickable(true);
+        super(c);this.unit=unit;this.categories=categories;this.onClose=onClose;setBackgroundColor(0xF50B0F12);setClickable(true);
         // Left: who/what this is, then the categories.
         LinearLayout side=new LinearLayout(c);side.setOrientation(LinearLayout.VERTICAL);side.setPadding(u(24),u(34),u(24),u(24));side.setBackgroundColor(0x8C161C22);
         addView(side,new LayoutParams(u(400),-1));
@@ -57,9 +57,9 @@ final class SettingsPanel extends FrameLayout {
         LinearLayout main=new LinearLayout(c);main.setOrientation(LinearLayout.VERTICAL);main.setPadding(u(56),u(40),u(56),u(20));main.setClipChildren(false);main.setClipToPadding(false);
         LayoutParams mp=new LayoutParams(-1,-1);mp.leftMargin=u(400);addView(main,mp);
         title=text("",36,WHITE,"sans-serif-medium");main.addView(title);
-        scroll=new ScrollView(c);scroll.setVerticalScrollBarEnabled(false);scroll.setClipChildren(false);scroll.setClipToPadding(false);scroll.setPadding(u(8),u(22),u(8),u(16));
+        scroll=new ScrollView(c);scroll.setVerticalScrollBarEnabled(false);scroll.setClipChildren(false);scroll.setClipToPadding(true);scroll.setPadding(u(12),u(22),u(12),u(12));
         rows=new LinearLayout(c);rows.setOrientation(LinearLayout.VERTICAL);rows.setClipChildren(false);scroll.addView(rows);main.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        TextView hint=text("▲ ▼ pilih   ·   ◀ ▶ kategori / tetapan   ·   OK buka   ·   BACK tutup",13,MUTED,"sans-serif");main.addView(hint);
+        TextView hint=text("▲ ▼ pilih   ·   ◀ ▶ kategori / tetapan   ·   OK buka   ·   BACK tutup",13,MUTED,"sans-serif");LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-2,-2);hp.topMargin=u(10);hp.leftMargin=u(12);main.addView(hint,hp);
         render(0);
     }
     private int u(float v){return Math.round(v*unit);}

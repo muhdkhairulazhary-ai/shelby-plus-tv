@@ -65,7 +65,7 @@ final class MacDock extends LinearLayout {
         Icon(Item item,int index){
             super(MacDock.this.getContext());this.item=item;this.index=index;setId(View.generateViewId());setFocusable(true);setFocusableInTouchMode(true);setContentDescription(item.label());setTag(item.tag());
             setOnClickListener(v->item.click().run());if(item.longClick()!=null)setOnLongClickListener(v->{item.longClick().run();return true;});
-            setOnFocusChangeListener((v,f)->{if(f){focused=this;last=this;}else if(focused==this&&!MacDock.this.hasFocus())focused=null;magnify();invalidate();});
+            setOnFocusChangeListener((v,f)->{if(f){focused=this;last=this;magnify();}else post(()->{if(!MacDock.this.hasFocus()){focused=null;magnify();}});invalidate();});
             setOnKeyListener((v,key,e)->{
                 if(e.getAction()!=KeyEvent.ACTION_DOWN||keys==null)return false;
                 if(key==KeyEvent.KEYCODE_DPAD_UP)return keys.up();
@@ -85,7 +85,7 @@ final class MacDock extends LinearLayout {
             float w=getWidth(),h=getHeight();
             // Soft shadow, then the squircle icon itself.
             paint.setColor(0x40000000);canvas.save();canvas.translate(0,u(3));canvas.drawPath(Icons.squircle(w*.04f,h*.04f,w*.92f),paint);canvas.restore();
-            if(item.icon()!=null)canvas.drawBitmap(item.icon(),null,new RectF(0,0,w,h),paint);
+            paint.setColor(0xFF000000);if(item.icon()!=null)canvas.drawBitmap(item.icon(),null,new RectF(0,0,w,h),paint);
             if(isFocused()){
                 // Name above (drawn outside our bounds; the dock does not clip) and a dot below.
                 String label=item.label();float tw=text.measureText(label),pad=u(10),y=-u(14);

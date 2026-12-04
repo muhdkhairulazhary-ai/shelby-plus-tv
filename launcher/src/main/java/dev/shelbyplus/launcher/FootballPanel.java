@@ -125,10 +125,10 @@ final class FootballPanel {
             setBackground(cardBackground(false));setOnFocusChangeListener((v,f)->{setBackground(cardBackground(f));float to=f?1.03f:1f;animate().scaleX(to).scaleY(to).setDuration(150).start();});
             leftName=side(left);
             LinearLayout mid=new LinearLayout(activity);mid.setOrientation(VERTICAL);mid.setGravity(Gravity.CENTER_HORIZONTAL);
-            big=label(28,WHITE,"sans-serif-medium");line=label(12,MUTED,"sans-serif");accent=label(12,ACCENT,"sans-serif");
-            mid.addView(big);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.topMargin=u(4);mid.addView(line,lp);
+            big=label(28,WHITE,"sans-serif-medium");line=label(12,MUTED,"sans-serif");accent=label(12,ACCENT,"sans-serif");big.setGravity(Gravity.CENTER_HORIZONTAL);line.setGravity(Gravity.CENTER_HORIZONTAL);
+            mid.addView(big,new LinearLayout.LayoutParams(-2,-2));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.topMargin=u(4);mid.addView(line,lp);
             LinearLayout bottom=new LinearLayout(activity);bottom.setGravity(Gravity.CENTER_VERTICAL);bottom.addView(accent);
-            LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(u(56),u(8));fp.leftMargin=u(8);bottom.addView(form,fp);
+            LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(u(66),u(8));fp.leftMargin=u(8);bottom.addView(form,fp);
             LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.topMargin=u(5);mid.addView(bottom,bp);
             addView(mid,new LinearLayout.LayoutParams(0,-2,1));
             rightName=side(right);
