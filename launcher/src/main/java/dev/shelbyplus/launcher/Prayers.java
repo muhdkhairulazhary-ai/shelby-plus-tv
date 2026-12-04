@@ -95,9 +95,24 @@ public final class Prayers {
             JSONObject row=rows.getJSONObject(i);LocalDate date=PrayerTimes.parseDate(row.getString("date"));if(!seen.add(date))throw new JSONException("Tarikh jadual berulang");
             Map<String,LocalTime> times=new LinkedHashMap<>();LocalTime previous=null;
             for(String key:PrayerTimes.KEYS){LocalTime time=PrayerTimes.parseTime(row.getString(key));if(previous!=null&&!time.isAfter(previous))throw new JSONException("Turutan waktu solat tidak sah");times.put(key,time);previous=time;}
-            days.add(new PrayerTimes.Day(date,row.optString("hijri",""),times));
+            LocalTime imsak=null;try{String raw=row.optString("imsak","");if(!raw.isEmpty()){LocalTime t=PrayerTimes.parseTime(raw);if(t.isBefore(times.get("fajr")))imsak=t;}}catch(RuntimeException ignored){}
+            days.add(new PrayerTimes.Day(date,row.optString("hijri",""),times,imsak));
         }
         days.sort(Comparator.comparing(PrayerTimes.Day::date));return Collections.unmodifiableList(days);
+    }
+    /** Ramadan state from the real JAKIM cache; the countdown before Ramadan is an estimate. */
+    public record RamadanInfo(boolean active,int day,int year,int daysUntil,float progress,long imsak,long berbuka,String zone) {}
+    public static RamadanInfo ramadan(Context c,long now){
+        Cache saved=load(c);PrayerTimes.Day today=PrayerTimes.today(saved.days(),now);
+        Hijri.Date h=today==null?null:Hijri.parse(today.hijri());
+        if(h==null)return new RamadanInfo(false,0,0,-1,0,0,0,saved.zone());
+        long berbuka=0,imsak=0;
+        if(h.month()==9){
+            berbuka=PrayerTimes.events(today).get(3).epochMillis();
+            for(PrayerTimes.Day d:saved.days()){long t=d.imsakMillis();if(d.ramadan()&&t>now&&(imsak==0||t<imsak))imsak=t;}
+            return new RamadanInfo(true,h.day(),h.year(),0,Math.min(1f,h.day()/30f),imsak,berbuka,saved.zone());
+        }
+        return new RamadanInfo(false,0,Hijri.nextRamadanYear(h),Hijri.daysUntilRamadan(h),Hijri.progressToRamadan(h),0,0,saved.zone());
     }
     private static String hijri(String raw){
         String[] months={"Muharam","Safar","Rabiulawal","Rabiulakhir","Jamadilawal","Jamadilakhir","Rejab","Syaaban","Ramadan","Syawal","Zulkaedah","Zulhijah"};

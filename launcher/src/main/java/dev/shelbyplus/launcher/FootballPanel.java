@@ -11,50 +11,88 @@ import android.view.Window;
 import android.widget.*;
 import java.util.*;
 
-/** Two quiet Home cards. Details are opt-in, scrollable and remote-friendly. */
+/** Home row of match pills (crests overlapping, like a "continue watching" row). Details stay opt-in. */
 final class FootballPanel {
     private static final int WHITE=0xFFF2F4F3,MUTED=0xFF8F9A9C,ACCENT=0xFFD0F590;
+    static final int PILLS=4;
     private final Activity activity;
     private final boolean compact;
+    private final float unit;
     private final FootballRepository repository;
     private final FootballLogos logos;
-    private final LinearLayout home;
-    private final Map<FootballData.League,Card> cards=new EnumMap<>(FootballData.League.class);
+    private final List<Pill> pills=new ArrayList<>();
     private Dialog details;
     private LinearLayout detailRows;
     private TextView detailNote;
     private FootballData.League selected=FootballData.League.EPL;
-    FootballPanel(Activity activity,boolean compact){
-        this.activity=activity;this.compact=compact;repository=new FootballRepository(activity);logos=new FootballLogos(activity,dp(48));logos.onChanged(this::render);
-        home=vertical();home.setGravity(Gravity.CENTER_VERTICAL);home.setClipChildren(false);
-        TextView heading=text("BOLA SEPAK",10,MUTED);heading.setLetterSpacing(.16f);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));home.addView(heading);space(home,10);
-        for(FootballData.League league:FootballData.League.values()){
-            Card card=new Card(false);card.setOnClickListener(v->show(league));cards.put(league,card);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(compact?92:108));p.bottomMargin=dp(8);home.addView(card,p);
-        }
-        home.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
-            int available=(b-t)-dp(30),height=Math.max(dp(80),Math.min(dp(compact?92:108),available/2));
-            for(Card card:cards.values()){android.view.ViewGroup.LayoutParams params=card.getLayoutParams();if(params.height!=height){params.height=height;card.setLayoutParams(params);}}
-        });
-        render();
+    private Runnable changed;
+    /** @param unit pixels per 1/720 of the screen height (the Home design grid) */
+    FootballPanel(Activity activity,boolean compact,float unit){
+        this.activity=activity;this.compact=compact;this.unit=unit;repository=new FootballRepository(activity);logos=new FootballLogos(activity,dp(48));logos.onChanged(this::render);
     }
-    View homeView(){return home;}
-    View first(){return cards.get(FootballData.League.EPL);}
-    View last(){return cards.get(FootballData.League.MALAYSIA);}
-    void navigation(View above,View below){
-        first().setNextFocusUpId(above.getId());first().setNextFocusDownId(last().getId());
-        last().setNextFocusUpId(first().getId());last().setNextFocusDownId(below.getId());
-        for(Card c:cards.values()){c.setNextFocusLeftId(c.getId());c.setNextFocusRightId(c.getId());}
+    private int u(float v){return Math.round(v*unit);}
+    /** Builds the fixed pill slots into {@code row}; hidden slots appear when data arrives. */
+    List<? extends View> pills(LinearLayout row,Runnable onChanged){
+        changed=onChanged;
+        for(int i=0;i<PILLS;i++){Pill pill=new Pill();LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,u(76));if(i>0)p.leftMargin=u(14);row.addView(pill,p);pills.add(pill);}
+        render();return pills;
     }
+    View first(){return pills.isEmpty()?null:pills.get(0);}
     void refresh(){repository.refresh(false,this::render);render();}
     void close(){if(details!=null)details.dismiss();repository.close();logos.close();}
     private void render(){
         if(activity.isDestroyed()||activity.isFinishing())return;
         long now=System.currentTimeMillis();
-        for(FootballData.League league:FootballData.League.values()){
-            FootballData.Snapshot s=repository.snapshot(league);cards.get(league).bind(league.title,s.featured(now),s,now);
+        // EPL first, then Liga Super, alternating: up to two of each, soonest/live first.
+        List<Object[]> entries=new ArrayList<>();
+        for(int i=0;i<2;i++)for(FootballData.League league:FootballData.League.values()){
+            FootballData.Snapshot s=repository.snapshot(league);List<FootballData.Match> ordered=FootballData.ordered(s.matches(),now,s.fetchedAt());
+            if(i<ordered.size())entries.add(new Object[]{league,ordered.get(i),s});
+            else if(i==0)entries.add(new Object[]{league,null,s});
+        }
+        for(int i=0;i<pills.size();i++){
+            Pill pill=pills.get(i);
+            if(i<entries.size()){Object[] e=entries.get(i);pill.bind((FootballData.League)e[0],(FootballData.Match)e[1],(FootballData.Snapshot)e[2],now);if(pill.getVisibility()!=View.VISIBLE)pill.setVisibility(View.VISIBLE);}
+            else if(pill.getVisibility()!=View.GONE&&!pill.hasFocus())pill.setVisibility(View.GONE);
         }
         if(details!=null&&details.isShowing())renderDetails();
+        if(changed!=null)changed.run();
+    }
+    /** A rounded "pill": two overlapping crests, the fixture and a short status. */
+    private final class Pill extends LinearLayout {
+        final Crest home=new Crest(),away=new Crest();final TextView title,sub;FootballData.League league=FootballData.League.EPL;
+        Pill(){
+            super(activity);home.solid=true;away.solid=true;setOrientation(HORIZONTAL);setGravity(Gravity.CENTER_VERTICAL);setPadding(u(12),0,u(24),0);setFocusable(true);setFocusableInTouchMode(true);setId(View.generateViewId());setMinimumWidth(u(300));
+            setBackground(pillBackground(false));setOnFocusChangeListener((v,f)->{setBackground(pillBackground(f));float to=f?1.04f:1f;animate().scaleX(to).scaleY(to).setDuration(150).start();});
+            FrameLayout crests=new FrameLayout(activity);int c=u(44);
+            crests.addView(home,new FrameLayout.LayoutParams(c,c,Gravity.START|Gravity.CENTER_VERTICAL));
+            FrameLayout.LayoutParams second=new FrameLayout.LayoutParams(c,c,Gravity.START|Gravity.CENTER_VERTICAL);second.leftMargin=u(32);crests.addView(away,second);
+            addView(crests,new LinearLayout.LayoutParams(u(76),c));
+            LinearLayout text=new LinearLayout(activity);text.setOrientation(VERTICAL);
+            title=new TextView(activity);title.setTextColor(WHITE);title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,u(16));title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));title.setMaxLines(1);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setMaxWidth(u(340));title.setIncludeFontPadding(false);
+            sub=new TextView(activity);sub.setTextColor(MUTED);sub.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,u(13));sub.setMaxLines(1);sub.setIncludeFontPadding(false);sub.setFontFeatureSettings("tnum");
+            text.addView(title);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-2,-2);sp.topMargin=u(5);text.addView(sub,sp);
+            LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-2,-2);tp.leftMargin=u(12);addView(text,tp);
+            setOnClickListener(v->show(league));
+        }
+        void bind(FootballData.League l,FootballData.Match match,FootballData.Snapshot s,long now){
+            league=l;String short_=l==FootballData.League.EPL?"EPL":"Liga Super";
+            if(match==null){
+                home.set(l==FootballData.League.EPL?"EPL":"LS",null);away.setVisibility(View.GONE);
+                changed(title,l.title);changed(sub,s.loading()?"Menyemak perlawanan…":s.error().isEmpty()?(s.fetchedAt()==0?"Data belum tersedia":"Jadual baharu belum diterbitkan"):s.error());sub.setTextColor(MUTED);
+                setContentDescription(l.title+". "+sub.getText()+". Tekan OK untuk butiran.");return;
+            }
+            away.setVisibility(View.VISIBLE);home.set(match.home(),logos.get(match.homeLogo()));away.set(match.away(),logos.get(match.awayLogo()));
+            long verified=s.error().isEmpty()?s.fetchedAt():0;boolean live=match.live(now,verified);
+            changed(title,match.hasScore()?match.home()+" "+match.homeScore()+" – "+match.awayScore()+" "+match.away():match.home()+" vs "+match.away());
+            String state=match.shortStatus(now,verified);if(!s.error().isEmpty())state+=" · luar talian";
+            changed(sub,short_+"  ·  "+(live?"● ":"")+state);sub.setTextColor(live?ACCENT:MUTED);
+            String desc=l.title+". "+match.home()+" lawan "+match.away()+". "+(match.hasScore()?match.score()+". ":"")+match.status(now,verified)+". "+s.checked()+". Tekan OK untuk butiran.";
+            if(!desc.contentEquals(getContentDescription()==null?"":getContentDescription()))setContentDescription(desc);
+        }
+    }
+    private GradientDrawable pillBackground(boolean focused){
+        GradientDrawable d=new GradientDrawable();d.setCornerRadius(u(40));d.setColor(focused?0xD9283036:0xB8141A1E);d.setStroke(focused?u(2.5f):Math.max(1,u(1)),focused?WHITE:0x1FFFFFFF);return d;
     }
     private void show(FootballData.League league){
         selected=league;details=new Dialog(activity);details.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -69,7 +107,7 @@ final class FootballPanel {
         space(box,10);detailNote=text("",11,MUTED);detailNote.setLineSpacing(dp(3),1);box.addView(detailNote);space(box,12);
         ScrollView scroll=new ScrollView(activity);scroll.setFillViewport(false);detailRows=vertical();scroll.addView(detailRows);box.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         space(box,8);box.addView(text("ESPN / TheSportsDB · Masa MYT · Kemas kini mengikut liputan sumber.",10,MUTED));
-        details.setContentView(box);details.setOnDismissListener(d->{details=null;detailRows=null;detailNote=null;cards.get(selected).requestFocus();});
+        details.setContentView(box);details.setOnDismissListener(d->{details=null;detailRows=null;detailNote=null;for(Pill p:pills)if(p.league==selected&&p.getVisibility()==View.VISIBLE){p.requestFocus();break;}});
         details.show();Window w=details.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout(dp(compact?790:930),dp(compact?465:560));}
         renderDetails();controls.getChildAt(league.ordinal()).requestFocus();
     }
@@ -150,11 +188,18 @@ final class FootballPanel {
     /** Team crest, or a quiet monogram disc until (or unless) the crest is available. */
     private final class Crest extends View {
         private final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG|android.graphics.Paint.FILTER_BITMAP_FLAG);
-        private String letters="";private android.graphics.Bitmap logo;
+        private String letters="";private android.graphics.Bitmap logo;boolean solid;
         Crest(){super(activity);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
         void set(String team,android.graphics.Bitmap bitmap){String next=FootballData.monogram(team);if(next.equals(letters)&&bitmap==logo)return;letters=next;logo=bitmap;invalidate();}
         @Override protected void onDraw(android.graphics.Canvas canvas){
             float w=getWidth(),h=getHeight();
+            if(solid){ // Opaque disc so two overlapping crests stay clean.
+                paint.setStyle(android.graphics.Paint.Style.FILL);paint.setColor(0xFF20282D);canvas.drawCircle(w/2,h/2,Math.min(w,h)/2,paint);
+                paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(Math.max(2,w*.05f));paint.setColor(0xFF141A1E);canvas.drawCircle(w/2,h/2,Math.min(w,h)/2-paint.getStrokeWidth()/2,paint);paint.setStyle(android.graphics.Paint.Style.FILL);
+                if(logo!=null){float inset=w*.18f,box=w-2*inset,scale=Math.min(box/logo.getWidth(),box/logo.getHeight());float lw=logo.getWidth()*scale,lh=logo.getHeight()*scale;canvas.drawBitmap(logo,null,new android.graphics.RectF((w-lw)/2,(h-lh)/2,(w+lw)/2,(h+lh)/2),paint);return;}
+                paint.setColor(WHITE);paint.setTextAlign(android.graphics.Paint.Align.CENTER);paint.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));paint.setTextSize(h*(letters.length()>1?.32f:.4f));
+                android.graphics.Paint.FontMetrics fm=paint.getFontMetrics();canvas.drawText(letters,w/2,h/2-(fm.ascent+fm.descent)/2,paint);return;
+            }
             if(logo!=null){float scale=Math.min(w/logo.getWidth(),h/logo.getHeight());float lw=logo.getWidth()*scale,lh=logo.getHeight()*scale;canvas.drawBitmap(logo,null,new android.graphics.RectF((w-lw)/2,(h-lh)/2,(w+lw)/2,(h+lh)/2),paint);return;}
             paint.setStyle(android.graphics.Paint.Style.FILL);paint.setColor(0x24FFFFFF);canvas.drawCircle(w/2,h/2,Math.min(w,h)/2,paint);
             paint.setColor(WHITE);paint.setTextAlign(android.graphics.Paint.Align.CENTER);paint.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));paint.setTextSize(h*(letters.length()>1?.36f:.44f));

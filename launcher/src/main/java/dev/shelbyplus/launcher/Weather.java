@@ -1,0 +1,70 @@
+package dev.shelbyplus.launcher;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import javax.net.ssl.HttpsURLConnection;
+import org.json.JSONObject;
+
+/**
+ * Current weather for the prayer zone's town from Open-Meteo (free, no key, no account).
+ * No location permission: the place comes from the JAKIM zone. Cached; refreshed every 30 minutes.
+ */
+final class Weather {
+    record Now(String place,int temp,int code,boolean day,int max,int rain,long fetchedAt) {
+        boolean fresh(long now){return fetchedAt>0&&now-fetchedAt<3*3_600_000L;}
+    }
+    private static final ExecutorService IO=Executors.newSingleThreadExecutor();
+    private static final Handler MAIN=new Handler(Looper.getMainLooper());
+    private static volatile boolean fetching;
+    private static long lastAttempt;
+    private Weather(){}
+
+    private static SharedPreferences prefs(Context c){return c.getApplicationContext().getSharedPreferences("weather",Context.MODE_PRIVATE);}
+    static Now cached(Context c,String zone){
+        SharedPreferences p=prefs(c);if(!zone.equals(p.getString("zone","")))return null;
+        long at=p.getLong("at",0);if(at==0)return null;
+        return new Now(p.getString("place",""),p.getInt("temp",0),p.getInt("code",0),p.getBoolean("day",true),p.getInt("max",0),p.getInt("rain",-1),at);
+    }
+    static void refresh(Context c,String zone,Runnable changed){
+        WeatherInfo.Place place=WeatherInfo.place(zone);if(place==null||fetching)return;
+        long now=System.currentTimeMillis();Now old=cached(c,zone);
+        if(old!=null&&now-old.fetchedAt()<30*60_000L)return;
+        if(now-lastAttempt<10*60_000L)return;
+        fetching=true;lastAttempt=now;Context app=c.getApplicationContext();
+        IO.execute(()->{
+            try{
+                String url=String.format(Locale.ROOT,"https://api.open-meteo.com/v1/forecast?latitude=%.3f&longitude=%.3f&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,precipitation_probability_max&timezone=Asia%%2FKuala_Lumpur&forecast_days=1",place.lat(),place.lon());
+                JSONObject json=fetch(url),current=json.getJSONObject("current"),daily=json.getJSONObject("daily");
+                int temp=(int)Math.round(current.getDouble("temperature_2m")),code=current.getInt("weather_code");
+                if(temp<-10||temp>50)throw new IOException("Suhu tidak munasabah");
+                int max=(int)Math.round(daily.getJSONArray("temperature_2m_max").optDouble(0,temp));
+                int rain=daily.has("precipitation_probability_max")?daily.getJSONArray("precipitation_probability_max").optInt(0,-1):-1;
+                prefs(app).edit().putString("zone",zone).putString("place",place.name()).putInt("temp",temp).putInt("code",code).putBoolean("day",current.optInt("is_day",1)==1)
+                    .putInt("max",max).putInt("rain",rain).putLong("at",System.currentTimeMillis()).apply();
+                if(changed!=null)MAIN.post(changed);
+            }catch(Exception ignored){/* Keep the last good reading; the card says when data is missing. */}
+            finally{fetching=false;}
+        });
+    }
+    private static JSONObject fetch(String address)throws Exception{
+        HttpsURLConnection connection=(HttpsURLConnection)new URL(address).openConnection();
+        connection.setConnectTimeout(8_000);connection.setReadTimeout(8_000);connection.setInstanceFollowRedirects(false);
+        connection.setRequestProperty("User-Agent","ShelbyPlusLauncher/0.5 (home weather)");
+        try{
+            if(connection.getResponseCode()!=200)throw new IOException("Cuaca tidak tersedia");
+            ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+            try(InputStream in=connection.getInputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1){bytes.write(b,0,n);if(bytes.size()>64*1024)throw new IOException("Terlalu besar");}}
+            return new JSONObject(bytes.toString(StandardCharsets.UTF_8.name()));
+        }finally{connection.disconnect();}
+    }
+}

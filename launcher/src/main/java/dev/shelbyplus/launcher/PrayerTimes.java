@@ -11,8 +11,12 @@ public final class PrayerTimes {
     public static final String[] LABELS={"Subuh","Zohor","Asar","Maghrib","Isyak"};
     private static final DateTimeFormatter DATE=new DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern("dd-MMM-uuuu").toFormatter(Locale.ENGLISH).withResolverStyle(ResolverStyle.STRICT);
     private static final DateTimeFormatter DISPLAY=DateTimeFormatter.ofPattern("h:mm a",Locale.ENGLISH);
-    public record Day(LocalDate date,String hijri,Map<String,LocalTime> times) {
+    /** One JAKIM day. Imsak is optional (older caches lack it) and never used for azan. */
+    public record Day(LocalDate date,String hijri,Map<String,LocalTime> times,LocalTime imsak) {
         public Day { times=Collections.unmodifiableMap(new LinkedHashMap<>(times)); }
+        public Day(LocalDate date,String hijri,Map<String,LocalTime> times){this(date,hijri,times,null);}
+        public boolean ramadan(){Hijri.Date h=Hijri.parse(hijri);return h!=null&&h.month()==9;}
+        public long imsakMillis(){return imsak==null?0:ZonedDateTime.of(date,imsak,ZONE).toInstant().toEpochMilli();}
     }
     public record Event(String key,String label,long epochMillis,String display) {}
     public static LocalDate parseDate(String raw) {

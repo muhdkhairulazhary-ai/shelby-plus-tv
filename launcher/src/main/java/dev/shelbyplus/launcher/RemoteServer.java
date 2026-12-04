@@ -93,7 +93,7 @@ final class RemoteServer {
             RemoteHttp.Request r;
             try{r=RemoteHttp.read(in);}catch(IOException e){RemoteHttp.respond(out,400,"text/plain",bytes("Permintaan tidak sah"),null);return;}
             if(!ipHost(r.header("host"))){RemoteHttp.respond(out,403,"text/plain",bytes("Buka menggunakan alamat IP TV"),null);return;}
-            if(r.path().startsWith("/api/azan/upload"))s.setSoTimeout(120_000);
+            if(r.path().endsWith("/upload"))s.setSoTimeout(120_000);
             route(r,out);
         }catch(Exception ignored){}
     }
@@ -119,7 +119,14 @@ final class RemoteServer {
             case "/api/azan/settings":settings(new JSONObject(new String(r.bodyBytes(8192),StandardCharsets.UTF_8)),out);return;
             case "/api/azan/upload":upload(r,out);return;
             case "/api/azan/clear":{String kind=kind(r.param("kind"));if(kind==null){json(out,400,new JSONObject().put("error","Jenis tidak sah"));return;}AzanSound.clear(app,kind);preferences.azanSoundName(kind,"");json(out,200,state());return;}
-            case "/api/zone":{String code=new JSONObject(new String(r.bodyBytes(1024),StandardCharsets.UTF_8)).optString("code").trim().toUpperCase(java.util.Locale.ROOT);
+            case "/api/wallpaper":{String mode=new JSONObject(new String(r.bodyBytes(1024),StandardCharsets.UTF_8)).optString("mode");
+                if(!Arrays.asList("auto","bukit","gurun","gunung","custom","none").contains(mode)||(mode.equals("custom")&&!Wallpapers.customFile(app).isFile()&&preferences.wallpaperUri().isEmpty())){json(out,400,new JSONObject().put("error","Pilihan tidak sah"));return;}
+                preferences.wallpaperMode(mode);Wallpapers.version++;json(out,200,state());return;}
+            case "/api/wallpaper/upload":{
+                if(r.length()<=0||r.length()>15L*1024*1024){json(out,413,new JSONObject().put("error","Gambar mesti di bawah 15 MB"));return;}
+                try{Wallpapers.saveCustom(app,r.body(),15L*1024*1024);}catch(IOException e){json(out,400,new JSONObject().put("error",e.getMessage()==null?"Gambar tidak dapat disimpan":e.getMessage()));return;}
+                json(out,200,state());return;}
+                        case "/api/zone":{String code=new JSONObject(new String(r.bodyBytes(1024),StandardCharsets.UTF_8)).optString("code").trim().toUpperCase(java.util.Locale.ROOT);
                 if(!code.matches("[A-Z]{3}[0-9]{2}")){json(out,400,new JSONObject().put("error","Kod zon tidak sah"));return;}
                 Prayers.setZone(app,code,()->AzanScheduler.schedule(app));json(out,200,new JSONObject().put("ok",true));return;}
             default:json(out,404,new JSONObject().put("error","Tiada"));
@@ -147,7 +154,8 @@ final class RemoteServer {
     private void settings(JSONObject body,OutputStream out)throws Exception{
         if(body.has("enabled")){preferences.azan(body.getBoolean("enabled"));if(!preferences.azan())AzanService.stop(app);}
         if(body.has("volume")){int v=body.getInt("volume");if(v==40||v==60||v==80||v==100)preferences.azanVolume(v);}
-        if(body.has("prayers")){JSONArray a=body.getJSONArray("prayers");Set<String> keys=new LinkedHashSet<>();List<String> valid=Arrays.asList(PrayerTimes.KEYS);for(int i=0;i<a.length();i++)if(valid.contains(a.getString(i)))keys.add(a.getString(i));preferences.azanPrayers(keys);}
+        if(body.has("reminder")){int m=body.getInt("reminder");if(m==0||m==5||m==10||m==15)preferences.reminderMinutes(m);}
+                if(body.has("prayers")){JSONArray a=body.getJSONArray("prayers");Set<String> keys=new LinkedHashSet<>();List<String> valid=Arrays.asList(PrayerTimes.KEYS);for(int i=0;i<a.length();i++)if(valid.contains(a.getString(i)))keys.add(a.getString(i));preferences.azanPrayers(keys);}
         AzanScheduler.schedule(app);json(out,200,state());
     }
     private void upload(RemoteHttp.Request r,OutputStream out)throws Exception{
@@ -172,7 +180,9 @@ final class RemoteServer {
         for(MalaysiaZones.State st:MalaysiaZones.STATES){JSONArray zones=new JSONArray();for(MalaysiaZones.Zone z:st.zones())zones.put(new JSONObject().put("code",z.code()).put("areas",z.areas()));states.put(new JSONObject().put("name",st.name()).put("zones",zones));}
         return new JSONObject().put("paired",true).put("now",System.currentTimeMillis()).put("zone",s.zone()).put("error",s.error())
             .put("next",new JSONObject().put("label",s.nextLabel()).put("at",s.nextEpochMillis())).put("prayers",prayers).put("hijri",s.hijriLabel())
-            .put("azan",azan).put("apps",appList).put("states",states);
+            .put("azan",azan).put("apps",appList).put("states",states)
+            .put("wallpaper",new JSONObject().put("mode",preferences.wallpaperMode()).put("custom",Wallpapers.customFile(app).isFile()||!preferences.wallpaperUri().isEmpty()))
+            .put("reminder",preferences.reminderMinutes());
     }
     private JSONObject sound(String kind,String asset)throws Exception{
         boolean picked=AzanSound.has(app,kind);
