@@ -189,7 +189,7 @@ final class RemoteServer {
         String kind=kind(r.param("kind"));
         if(kind==null){json(out,400,new JSONObject().put("error","Jenis tidak sah"));return;}
         if(r.length()<=0||r.length()>AzanSound.MAX_UPLOAD){json(out,413,new JSONObject().put("error","Fail mesti di bawah 40 MB"));return;}
-        try{AzanSound.copy(app,r.body(),kind);}catch(IOException e){json(out,400,new JSONObject().put("error",e.getMessage()==null?"Fail tidak dapat disimpan":e.getMessage()));return;}
+        try{AzanSound.copy(app,r.body(),kind);AzanEnvelope.prepare(app,kind);}catch(IOException e){json(out,400,new JSONObject().put("error",e.getMessage()==null?"Fail tidak dapat disimpan":e.getMessage()));return;}
         String name=r.param("name").replaceAll("[\\p{Cntrl}]","").replaceAll("\\.[A-Za-z0-9]{2,4}$","");
         preferences.azanSoundName(kind,name.substring(0,Math.min(80,name.length())));
         json(out,200,state());

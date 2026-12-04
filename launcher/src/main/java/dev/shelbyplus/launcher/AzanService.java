@@ -36,6 +36,17 @@ public final class AzanService extends Service {
     private float volume=1f;
 
     static Playing current(){return current;}
+    // For the azan screen: where playback is, which words are being called, and how it ended.
+    private static volatile long positionMs,durationMs;private static volatile long[] segments;
+    private static volatile boolean fajr,completed,mediaWasPlaying;
+    static long position(){return positionMs;}
+    static long duration(){return durationMs;}
+    static long[] segments(){return segments;}
+    static boolean fajr(){return fajr;}
+    /** True after the last azan finished on its own (not stopped). */
+    static boolean completed(){return completed;}
+    /** Something else (a video) was playing when the azan began; it is paused by audio focus. */
+    static boolean mediaWasPlaying(){return mediaWasPlaying;}
     static void start(Context c,String key,String label,long at,String zone){
         Intent intent=new Intent(c,AzanService.class).putExtra(EXTRA_KEY,key).putExtra(EXTRA_LABEL,label).putExtra(EXTRA_AT,at).putExtra(EXTRA_ZONE,zone);
         try{c.startForegroundService(intent);}catch(RuntimeException ignored){}
@@ -52,11 +63,16 @@ public final class AzanService extends Service {
         if(player!=null)return START_NOT_STICKY; // Already playing; never overlap two azans.
         AudioAttributes attributes=new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build();
         AudioManager audio=(AudioManager)getSystemService(AUDIO_SERVICE);
+        mediaWasPlaying=audio!=null&&audio.isMusicActive();completed=false;positionMs=0;durationMs=0;segments=null;
         focus=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(attributes).setWillPauseWhenDucked(false)
             .setOnAudioFocusChangeListener(change->{if(change==AudioManager.AUDIOFOCUS_LOSS)stopSelf();},handler).build();
         if(audio==null||audio.requestAudioFocus(focus)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED){focus=null;stopSelf();return START_NOT_STICKY;}
         current=new Playing(key,label,intent.getLongExtra(EXTRA_AT,System.currentTimeMillis()),zone);
         AzanSound.Source chosen=AzanSound.forPrayer(this,key);
+        fajr=chosen!=null&&((chosen.file()!=null&&chosen.file().equals(AzanSound.file(this,AzanSound.FAJR)))||AzanSound.ASSET_FAJR.equals(chosen.asset()));
+        if(chosen!=null){boolean f=fajr;android.content.Context app=getApplicationContext();new Thread(()->{long[] t=AzanEnvelope.timing(app,chosen,f);if(current!=null)segments=t;},"shelby-azan-timing").start();}
+        handler.post(this::tick);
+        showScreen();
         volume=new LauncherPreferences(this).azanVolume()/100f;
         if(chosen==null||!play(chosen,attributes))playChime(attributes);
         handler.postDelayed(this::stopSelf,MAX_MS);
@@ -69,11 +85,22 @@ public final class AzanService extends Service {
             MediaPlayer next=new MediaPlayer();player=next;next.setAudioAttributes(attributes);
             if(source.asset()!=null){try(android.content.res.AssetFileDescriptor fd=getAssets().openFd(source.asset())){next.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());}}
             else next.setDataSource(source.file().getAbsolutePath());
-            next.setOnPreparedListener(p->{p.setVolume(0,0);p.start();fadeIn(p,0);});next.setOnCompletionListener(p->stopSelf());
+            next.setOnPreparedListener(p->{p.setVolume(0,0);p.start();fadeIn(p,0);});next.setOnCompletionListener(p->{completed=true;stopSelf();});
             boolean custom=source.file()==null||!source.file().getName().startsWith("azan-chime");
             next.setOnErrorListener((p,what,extra)->{if(custom)handler.post(()->playChime(attributes));else stopSelf();return true;});
             next.prepareAsync();return true;
         }catch(Exception e){release();return false;}
+    }
+    private void tick(){
+        MediaPlayer p=player;
+        if(p!=null)try{if(p.isPlaying()){positionMs=p.getCurrentPosition();durationMs=p.getDuration();}}catch(RuntimeException ignored){}
+        if(current!=null)handler.postDelayed(this::tick,250);
+    }
+    /** The azan screen over whatever is showing (Shelby+ is the Home app, which Android lets do this). */
+    private void showScreen(){
+        android.os.PowerManager power=(android.os.PowerManager)getSystemService(POWER_SERVICE);
+        if(power!=null&&!power.isInteractive())return;
+        try{startActivity(new Intent(this,AzanActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_NO_ANIMATION));}catch(RuntimeException ignored){}
     }
     private void playChime(AudioAttributes attributes){
         try{if(play(new AzanSound.Source(AzanSound.chime(this),null),attributes))return;}catch(Exception ignored){}

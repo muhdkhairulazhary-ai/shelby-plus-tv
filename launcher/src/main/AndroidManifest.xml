@@ -18,6 +18,8 @@
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Lets the azan screen appear over the app being watched (granted once through ADB Tools). -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
@@ -48,6 +50,7 @@
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /><category android:name="android.intent.category.DEFAULT" /></intent-filter>
         </activity>
         <activity android:name=".ScreenshotActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleInstance" />
+        <activity android:name=".AzanActivity" android:exported="false" android:launchMode="singleTask" android:taskAffinity="dev.shelbyplus.launcher.azan" android:excludeFromRecents="true" android:noHistory="false" android:theme="@style/LauncherTheme" android:configChanges="orientation|screenSize|keyboard|keyboardHidden|uiMode|density" />
         <service android:name=".ScreenCaptureService" android:exported="false" android:foregroundServiceType="mediaProjection" />
         <service android:name=".AzanService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <receiver android:name=".AzanAlarmReceiver" android:exported="false" />
