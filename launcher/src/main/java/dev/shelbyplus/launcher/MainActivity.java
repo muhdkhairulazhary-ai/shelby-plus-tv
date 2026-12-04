@@ -396,6 +396,9 @@ public final class MainActivity extends Activity {
             new AlertDialog.Builder(this).setTitle("Kelantangan azan").setSingleChoiceItems(new String[]{"40% — perlahan","60%","80%","100% — sama seperti TV"},at,(d,which)->{preferences.azanVolume(levels[which]);d.dismiss();showSettings();}).setNegativeButton("Batal",(d,w)->showSettings()).show();});
         addSetting(box,AzanService.current()==null?"Uji azan":"Hentikan azan","Main sekarang pada kelantangan TV",()->{dialog.dismiss();if(AzanService.current()!=null)AzanService.stop(this);else{AzanService.start(this,"test","Uji azan",System.currentTimeMillis(),"");handler.postDelayed(this::syncAzanOverlay,400);}});
         if(!AzanScheduler.exactAllowed(this)&&Build.VERSION.SDK_INT>=Build.VERSION_CODES.S)addSetting(box,"Benarkan penggera tepat","Supaya azan tepat pada waktunya",()->{dialog.dismiss();if(!safeIntent(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())),null))toast("Tetapan penggera tidak tersedia pada TV ini.");});
+        spacer(box,10);section(box,"TELEFON");
+        RemoteServer remote=RemoteServer.get(this);
+        addSetting(box,"Remote telefon",!preferences.remote()?"Mati  ·  kawal Home, kelantangan & azan dari telefon":!remote.error().isEmpty()?remote.error():"Hidup  ·  "+(remote.devices()==0?"belum ada telefon":remote.devices()+" telefon disambung"),()->{dialog.dismiss();showRemote();});
         spacer(box,10);section(box,"PAPARAN");
         addSetting(box,"Ruang tepi skrin",preferences.screenMargin()+"% — tambah jika paparan terpotong",()->{dialog.dismiss();new AlertDialog.Builder(this).setTitle("Ruang tepi skrin").setSingleChoiceItems(new String[]{"3% — lebih luas","5% — biasa","7% — lebih ruang tepi"},preferences.screenMargin()==3?0:preferences.screenMargin()==5?1:2,(choice,which)->{preferences.screenMargin(new int[]{3,5,7}[which]);applySafeArea(root.getWidth(),root.getHeight());choice.dismiss();}).setNegativeButton("Batal",null).show();});
         addSetting(box,"Jam 24 jam",preferences.clock24()?"Aktif":"Format 12 jam",()->{preferences.toggle("clock24");updateClockAndPrayer();dialog.dismiss();showSettings();});
@@ -410,6 +413,19 @@ public final class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);scroll.addView(box);dialog.setContentView(scroll);Window window=dialog.getWindow();
         if(window!=null){window.setBackgroundDrawableResource(android.R.color.transparent);window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);WindowManager.LayoutParams params=window.getAttributes();params.dimAmount=.55f;window.setAttributes(params);window.setGravity(Gravity.END);window.setLayout(dp(compact?380:430),-1);}
         dialog.show();if(window!=null)window.setLayout(dp(compact?380:430),-1);
+    }
+    private void showRemote(){
+        if(!preferences.remote()){preferences.remote(true);RemoteServer.sync(this);}
+        RemoteServer remote=RemoteServer.get(this);String address=RemoteServer.address(this),code=remote.newCode();
+        LinearLayout box=vertical();box.setPadding(dp(26),dp(10),dp(26),dp(4));box.setGravity(Gravity.CENTER_HORIZONTAL);
+        TextView step=text("Di telefon (Wi-Fi yang sama), buka:",14,MUTED);step.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(step,new LinearLayout.LayoutParams(-1,-2));spacer(box,8);
+        TextView url=text(address.isEmpty()?"TV tidak bersambung ke Wi-Fi":address,22,WHITE);url.setGravity(Gravity.CENTER_HORIZONTAL);url.setTypeface(face("sans-serif-medium"));box.addView(url,new LinearLayout.LayoutParams(-1,-2));spacer(box,18);
+        TextView label=text("Kemudian masukkan kod:",14,MUTED);label.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(label,new LinearLayout.LayoutParams(-1,-2));spacer(box,6);
+        TextView digits=text(code.substring(0,3)+" "+code.substring(3),40,ACCENT);digits.setLetterSpacing(.12f);digits.setGravity(Gravity.CENTER_HORIZONTAL);digits.setContentDescription("Kod "+code);box.addView(digits,new LinearLayout.LayoutParams(-1,-2));spacer(box,12);
+        TextView note=text((remote.error().isEmpty()?"":remote.error()+". ")+"Kod sah 10 minit, sekali guna. "+(remote.devices()>0?remote.devices()+" telefon sudah disambung.":""),12,MUTED);note.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(note,new LinearLayout.LayoutParams(-1,-2));
+        new AlertDialog.Builder(this).setTitle("Remote telefon").setView(box).setPositiveButton("Selesai",null)
+            .setNeutralButton("Lupakan semua telefon",(d,w)->{remote.forgetAll();toast("Semua telefon dilupakan.");})
+            .setNegativeButton("Matikan remote",(d,w)->{preferences.remote(false);RemoteServer.sync(this);toast("Remote telefon dimatikan.");}).show();
     }
     private void section(LinearLayout box,String title){TextView v=label(title);v.setPadding(dp(4),0,0,dp(8));box.addView(v);}
     private void addSetting(LinearLayout box,String title,String subtitle,Runnable action){
