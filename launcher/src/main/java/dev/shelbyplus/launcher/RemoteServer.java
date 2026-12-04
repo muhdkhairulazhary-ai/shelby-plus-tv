@@ -108,12 +108,18 @@ final class RemoteServer {
         if(r.method().equals("GET")&&path.equals("/api/state")){json(out,authed?200:401,authed?state():new JSONObject().put("paired",false).put("locked",pairing.locked(System.currentTimeMillis())));return;}
         if(!authed){json(out,401,new JSONObject().put("error","Belum disambung"));return;}
         if(r.method().equals("GET")&&path.equals("/api/icon")){icon(r.param("pkg"),out);return;}
+        if(r.method().equals("GET")&&path.equals("/api/screenshot")){String[] st=Screenshots.state();json(out,200,new JSONObject().put("status",st[0]).put("message",st[1]).put("id",st[2]));return;}
+        if(r.method().equals("GET")&&path.equals("/api/screenshot/image")){
+            java.io.File f=Screenshots.file(app,r.param("id"));if(f==null){json(out,404,new JSONObject().put("error","Tiada gambar"));return;}
+            byte[] png;try(InputStream in=new java.io.FileInputStream(f)){png=readAll(in);}
+            RemoteHttp.respond(out,200,"image/png",png,List.of("Content-Disposition: inline; filename=\""+f.getName()+"\""));return;}
         if(!r.method().equals("POST")){json(out,405,new JSONObject().put("error","Kaedah tidak dibenarkan"));return;}
         if(!"1".equals(r.header("x-shelby"))){json(out,403,new JSONObject().put("error","Permintaan ditolak"));return;}
         String origin=r.header("origin");if(!origin.isEmpty()&&!origin.equals("http://"+r.header("host"))){json(out,403,new JSONObject().put("error","Asal tidak sah"));return;}
         switch(path){
             case "/api/key":key(new JSONObject(new String(r.bodyBytes(4096),StandardCharsets.UTF_8)).optString("key"),out);return;
             case "/api/launch":{String pkg=new JSONObject(new String(r.bodyBytes(4096),StandardCharsets.UTF_8)).optString("pkg");boolean ok=pkg.matches("[A-Za-z0-9_.]{1,200}")&&AppsCatalog.launch(app,pkg);json(out,ok?200:400,new JSONObject().put("ok",ok));return;}
+            case "/api/screenshot":Screenshots.request(app);{String[] st=Screenshots.state();json(out,200,new JSONObject().put("status",st[0]).put("message",st[1]).put("id",st[2]));}return;
             case "/api/azan/test":AzanScheduler.testSoon(app);json(out,200,new JSONObject().put("ok",true));return;
             case "/api/azan/stop":AzanService.stop(app);json(out,200,new JSONObject().put("ok",true));return;
             case "/api/azan/settings":settings(new JSONObject(new String(r.bodyBytes(8192),StandardCharsets.UTF_8)),out);return;
