@@ -78,7 +78,10 @@ public final class MainActivity extends Activity {
     private TextView clock,date,heroEyebrow,heroTitle,heroTime,heroLeft,footballSub,weatherLabel,weatherTemp,weatherCond,weatherSub,ramadanLabel,ramadanValue,ramadanNote;
     private LinearLayout heroMeta,today,footballRow;
     private WeatherIcon weatherIcon;private ProgressLine ramadanBar;
-    private View lastPill,remoteButton,gridReturn;
+    private View lastPill,remoteButton,gridReturn,lastWatch;
+    private LinearLayout heroRow;private View footballTitle;
+    private WatchNext watchNext;private LinearLayout watchSection,watchRow;private final List<View> watchCards=new ArrayList<>();private final List<ImageView> watchImages=new ArrayList<>();
+    private List<WatchNext.Item> watchItems=new ArrayList<>();private boolean watchLoading,homeCompact;private String watchSignature="";private final List<View> ramadanViews=new ArrayList<>();
     private float unit=1f;
     private String wallpaperKey="";private int wallpaperVersion=-1;
     private FootballPanel football;
@@ -94,7 +97,7 @@ public final class MainActivity extends Activity {
     private final BroadcastReceiver packageChanges=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){loadApps();}};
     private final Runnable tick=new Runnable(){@Override public void run(){
         updateClockAndPrayer();syncAzanOverlay();updateClockSaver();
-        if(android.os.SystemClock.elapsedRealtime()>=nextDataRefresh){nextDataRefresh=android.os.SystemClock.elapsedRealtime()+60_000;Prayers.ensureFresh(MainActivity.this,MainActivity.this::updateClockAndPrayer);football.refresh();
+        if(android.os.SystemClock.elapsedRealtime()>=nextDataRefresh){nextDataRefresh=android.os.SystemClock.elapsedRealtime()+60_000;Prayers.ensureFresh(MainActivity.this,MainActivity.this::updateClockAndPrayer);football.refresh();refreshWatch();
             String zone=Prayers.zone(MainActivity.this);if(!zone.isEmpty())Weather.refresh(MainActivity.this,zone,MainActivity.this::updateClockAndPrayer);
             Updater.check(MainActivity.this,false,error->updateBadge());updateBadge();}
         if(!wallpaperKey.equals(wantedWallpaper())||wallpaperVersion!=Wallpapers.version)loadWallpaper();
@@ -112,6 +115,10 @@ public final class MainActivity extends Activity {
         IntentFilter filter=new IntentFilter();filter.addAction(Intent.ACTION_PACKAGE_ADDED);filter.addAction(Intent.ACTION_PACKAGE_REMOVED);filter.addAction(Intent.ACTION_PACKAGE_CHANGED);filter.addDataScheme("package");
         if(Build.VERSION.SDK_INT>=33)registerReceiver(packageChanges,filter,Context.RECEIVER_EXPORTED);else registerReceiver(packageChanges,filter);
         AzanScheduler.schedule(this);receiverRegistered=true;
+        // ADB Tools: reconnect quietly (the TV already trusts Shelby+'s key), so its features work after an update or restart.
+        if(preferences.adbAuto()&&!AdbTools.get(this).connected())AdbTools.get(this).connect(error->{if(error==null&&!isDestroyed()){TvControl.get(this).grantSelf();handler.postDelayed(()->{watchSignature="";refreshWatch();},2500);}});
+        // Teruskan menonton needs one permission; ask once (it can also be granted through ADB Tools).
+        if(preferences.watchNext()&&!preferences.watchAsked()&&!watchNext.allowed())handler.postDelayed(()->{if(isFinishing()||watchNext.allowed()||preferences.adbAuto())return;preferences.watchAsked(true);requestPermissions(new String[]{WatchNext.PERMISSION},75);},4000);
         String previous=CrashLog.takePrevious(this);
         if(!previous.isEmpty())handler.postDelayed(()->{if(!isFinishing())new AlertDialog.Builder(this).setTitle("Launcher terhenti sebelum ini").setMessage(previous).setPositiveButton("Tutup",null).show();},1200);
     }
@@ -124,12 +131,12 @@ public final class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this);scroll.addView(trace);scroll.setFocusable(true);scroll.setOnClickListener(v->safeIntent(new Intent(Settings.ACTION_SETTINGS),null));box.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         setContentView(box);scroll.requestFocus();
     }
-    @Override protected void onResume(){super.onResume();if(failed)return;Screenshots.home=this::captureHome;{String z=Prayers.zone(this);if(!z.isEmpty())Weather.refresh(this,z,this::updateClockAndPrayer);}resumed=true;lastInput=android.os.SystemClock.elapsedRealtime();handler.removeCallbacks(tick);handler.post(tick);Prayers.ensureFresh(this,this::updateClockAndPrayer);football.refresh();}
+    @Override protected void onResume(){super.onResume();if(failed)return;Screenshots.home=this::captureHome;{String z=Prayers.zone(this);if(!z.isEmpty())Weather.refresh(this,z,this::updateClockAndPrayer);}resumed=true;lastInput=android.os.SystemClock.elapsedRealtime();handler.removeCallbacks(tick);handler.post(tick);Prayers.ensureFresh(this,this::updateClockAndPrayer);football.refresh();refreshWatch();}
     @Override protected void onPause(){homeFront=false;if(failed){super.onPause();return;}resumed=false;handler.removeCallbacks(tick);super.onPause();}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elapsedRealtime();if(clockSaver!=null)hideClockSaver();if(azanOverlay!=null)return;if(settingsPanel!=null)closeSettings();if(appGrid!=null)closeGrid();focusDock(true);}
     @Override public void onBackPressed(){if(failed){super.onBackPressed();return;}if(azanOverlay!=null)AzanService.stop(this);else if(tvPanel!=null)tvPanel.back();else if(settingsPanel!=null)settingsPanel.back();else if(appGrid!=null)closeGrid();else if(macDock!=null&&macDock.first()!=null)macDock.first().requestFocus();}
     @Override public boolean onKeyDown(int code,KeyEvent event){if(failed)return super.onKeyDown(code,event);if(code==KeyEvent.KEYCODE_MENU&&azanOverlay==null){if(settingsPanel!=null)closeSettings();else showSettings();return true;}return super.onKeyDown(code,event);}
-    @Override protected void onDestroy(){resumed=false;if(Screenshots.home!=null)Screenshots.home=null;handler.removeCallbacksAndMessages(null);if(receiverRegistered)unregisterReceiver(packageChanges);if(failed){work.shutdownNow();super.onDestroy();return;}work.shutdownNow();football.close();super.onDestroy();}
+    @Override protected void onDestroy(){resumed=false;if(Screenshots.home!=null)Screenshots.home=null;handler.removeCallbacksAndMessages(null);if(receiverRegistered)unregisterReceiver(packageChanges);if(failed){work.shutdownNow();super.onDestroy();return;}work.shutdownNow();football.close();if(watchNext!=null)watchNext.close();super.onDestroy();}
 
     // ---------- screenshot of Home itself (instant, no permission) ----------
     private volatile boolean homeFront;
@@ -193,7 +200,7 @@ public final class MainActivity extends Activity {
         top.addView(icons,new FrameLayout.LayoutParams(-2,-1,Gravity.END|Gravity.CENTER_VERTICAL));
 
         // Hero (next prayer, or Berbuka/Imsak in Ramadan) and the "Hari ini" card.
-        LinearLayout heroRow=horizontal();heroRow.setGravity(Gravity.TOP);heroRow.setClipChildren(false);LinearLayout.LayoutParams hp=lp(-1,-2);hp.topMargin=u(24);home.addView(heroRow,hp);
+        heroRow=horizontal();heroRow.setGravity(Gravity.TOP);heroRow.setClipChildren(false);LinearLayout.LayoutParams hp=lp(-1,-2);hp.topMargin=u(24);home.addView(heroRow,hp);
         LinearLayout hero=vertical();hero.setClipChildren(false);heroRow.addView(hero,new LinearLayout.LayoutParams(0,-2,1));
         heroEyebrow=utext("",12,MUTED);heroEyebrow.setLetterSpacing(.22f);heroEyebrow.setTypeface(face("sans-serif-medium"));hero.addView(heroEyebrow);
         heroTitle=utext("",84,WHITE);heroTitle.setTypeface(face("sans-serif-thin"));heroTitle.setLetterSpacing(-.02f);heroTitle.setMaxLines(1);LinearLayout.LayoutParams tp=lp(-2,-2);tp.topMargin=u(6);hero.addView(heroTitle,tp);
@@ -206,8 +213,15 @@ public final class MainActivity extends Activity {
 
         home.addView(new View(this),new LinearLayout.LayoutParams(1,0,1));
 
+        // Teruskan menonton (Watch Next from the apps); hidden while there is nothing to continue.
+        watchSection=vertical();watchSection.setClipChildren(false);watchSection.setClipToPadding(false);watchSection.setVisibility(View.GONE);
+        TextView[] wsub=new TextView[1];sectionTitle(watchSection,"Teruskan menonton",wsub);wsub[0].setText("dari YouTube, Netflix & aplikasi lain");
+        watchRow=horizontal();watchRow.setGravity(Gravity.TOP);HorizontalScrollView ws=rowScroll(watchRow);LinearLayout.LayoutParams wl=lp(-1,u(99+50+16));wl.topMargin=u(2);watchSection.addView(ws,wl);
+        LinearLayout.LayoutParams wsp=lp(-1,-2);wsp.topMargin=u(10);wsp.bottomMargin=u(2);home.addView(watchSection,wsp);
+        watchNext=new WatchNext(this);watchNext.onImage(this::refreshWatchImages);
+
         // Football: the favourite-team card, then match pills.
-        TextView[] fsub=new TextView[1];sectionTitle(home,"Bola sepak",fsub);footballSub=fsub[0];
+        TextView[] fsub=new TextView[1];footballTitle=(View)sectionTitle(home,"Bola sepak",fsub).getParent();footballSub=fsub[0];
         footballRow=horizontal();HorizontalScrollView fs=rowScroll(footballRow);LinearLayout.LayoutParams fl=lp(-1,u(92+16));fl.topMargin=u(4);home.addView(fs,fl);
         football=new FootballPanel(this,compact,unit);football.pills(footballRow,this::linkRows);
 
@@ -229,12 +243,12 @@ public final class MainActivity extends Activity {
         weatherTemp=utext("—",52,WHITE);weatherTemp.setTypeface(face("sans-serif-thin"));LinearLayout.LayoutParams tp=lp(-2,-2);tp.leftMargin=u(12);wx.addView(weatherTemp,tp);
         LinearLayout col=vertical();LinearLayout.LayoutParams cp=lp(0,-2);cp.weight=1;cp.leftMargin=u(12);wx.addView(col,cp);
         weatherCond=utext("",15,WHITE);weatherCond.setMaxLines(2);col.addView(weatherCond);weatherSub=utext("",13,MUTED);weatherSub.setMaxLines(2);LinearLayout.LayoutParams sp=lp(-2,-2);sp.topMargin=u(3);col.addView(weatherSub,sp);
-        View line=new View(this);line.setBackgroundColor(0x1AFFFFFF);LinearLayout.LayoutParams ln=lp(-1,Math.max(1,u(1)));ln.topMargin=u(16);ln.bottomMargin=u(16);card.addView(line,ln);
+        View line=new View(this);line.setBackgroundColor(0x1AFFFFFF);LinearLayout.LayoutParams ln=lp(-1,Math.max(1,u(1)));ln.topMargin=u(16);ln.bottomMargin=u(16);card.addView(line,ln);ramadanViews.add(line);
         ramadanLabel=utext("RAMADAN",11,MUTED);ramadanLabel.setLetterSpacing(.18f);card.addView(ramadanLabel);
         LinearLayout ram=horizontal();ram.setGravity(Gravity.BOTTOM);LinearLayout.LayoutParams rp=lp(-1,-2);rp.topMargin=u(6);card.addView(ram,rp);
         ramadanValue=utext("",26,WHITE);ramadanValue.setTypeface(face("sans-serif-light"));ram.addView(ramadanValue,new LinearLayout.LayoutParams(0,-2,1));
         ramadanNote=utext("",12,MUTED);ram.addView(ramadanNote);
-        ramadanBar=new ProgressLine(this);LinearLayout.LayoutParams bp=lp(-1,u(4));bp.topMargin=u(10);card.addView(ramadanBar,bp);
+        ramadanBar=new ProgressLine(this);LinearLayout.LayoutParams bp=lp(-1,u(4));bp.topMargin=u(10);card.addView(ramadanBar,bp);ramadanViews.add(ramadanLabel);ramadanViews.add(ram);ramadanViews.add(ramadanBar);
         card.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);return card;
     }
 
@@ -309,6 +323,67 @@ public final class MainActivity extends Activity {
         today.setContentDescription("Cuaca "+weatherTemp.getText()+" "+weatherCond.getText()+". "+ramadanLabel.getText()+" "+ramadanValue.getText());
     }
 
+    // ---------- Teruskan menonton ----------
+    private void refreshWatch(){
+        if(watchNext==null||watchLoading)return;
+        if(!preferences.watchNext()){renderWatch(new ArrayList<>());return;}
+        watchLoading=true;
+        work.execute(()->{List<WatchNext.Item> items=watchNext.load();handler.post(()->{watchLoading=false;if(isFinishing()||isDestroyed())return;renderWatch(items);});});
+    }
+    private void renderWatch(List<WatchNext.Item> items){
+        StringBuilder sig=new StringBuilder();for(WatchNext.Item i:items)sig.append(i.pkg()).append(i.id()).append(':').append(Math.round(i.progress()*100)).append(i.title()).append(';');
+        if(sig.toString().equals(watchSignature))return;watchSignature=sig.toString();
+        View focused=getCurrentFocus();Object focusTag=focused!=null&&watchCards.contains(focused)?focused.getTag():null;
+        watchItems=items;watchRow.removeAllViews();watchCards.clear();watchImages.clear();
+        for(WatchNext.Item item:items)watchCard(item);
+        boolean show=!items.isEmpty();watchSection.setVisibility(show?View.VISIBLE:View.GONE);setHomeCompact(show);
+        if(focusTag!=null){for(View c:watchCards)if(focusTag.equals(c.getTag())){c.requestFocus();break;}}
+        else if(focused!=null&&!focused.isAttachedToWindow()){if(show)watchCards.get(0).requestFocus();else chips.requestFocus();}
+        linkRows();
+    }
+    /** Smaller hero and no Ramadan block while the Teruskan menonton row needs the room. */
+    private void setHomeCompact(boolean compactHome){
+        if(homeCompact==compactHome)return;homeCompact=compactHome;
+        heroTitle.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(compactHome?64:84)*1f);
+        for(View v:ramadanViews)v.setVisibility(compactHome?View.GONE:View.VISIBLE);
+        // Room for the row: a little less space above the hero, slimmer prayer chips, no "Bola sepak" heading (the cards speak for themselves).
+        LinearLayout.LayoutParams hp=(LinearLayout.LayoutParams)heroRow.getLayoutParams();hp.topMargin=u(compactHome?12:24);heroRow.setLayoutParams(hp);
+        LinearLayout.LayoutParams cp=(LinearLayout.LayoutParams)chips.getLayoutParams();cp.height=u(compactHome?34:40);cp.topMargin=u(compactHome?10:14);chips.setLayoutParams(cp);
+        footballTitle.setVisibility(compactHome?View.GONE:View.VISIBLE);
+    }
+    private void watchCard(WatchNext.Item item){
+        LinearLayout column=vertical();column.setClipChildren(false);
+        Tile card=new Tile(this,u(14));card.setTag(item.pkg()+"#"+item.id());
+        ImageView art=new ImageView(this);art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        android.graphics.drawable.GradientDrawable placeholder=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{0xFF26313A,0xFF141A1E});art.setBackground(placeholder);
+        android.graphics.Bitmap image=watchNext.image(item.image());if(image!=null)art.setImageBitmap(image);art.setTag(item.image());
+        card.addView(art,new FrameLayout.LayoutParams(-1,-1));watchImages.add(art);
+        View shade=new View(this);shade.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,new int[]{0x99000000,0x00000000}));
+        card.addView(shade,new FrameLayout.LayoutParams(-1,u(56),Gravity.BOTTOM));
+        AppsCatalog.App owner=null;for(AppsCatalog.App a:apps)if(a.pkg().equals(item.pkg()))owner=a;
+        ImageView badge=new ImageView(this);badge.setImageBitmap(Icons.app(item.pkg(),owner==null?null:owner.icon(),u(52)));
+        FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(u(26),u(26),Gravity.TOP|Gravity.START);bp.leftMargin=u(8);bp.topMargin=u(8);card.addView(badge,bp);
+        if(!item.left().isEmpty()){TextView left=utext(item.left(),11,0xFFE8ECEA);left.setPadding(u(7),u(2),u(7),u(2));left.setBackground(rounded(u(8),0x73000000,0));
+            FrameLayout.LayoutParams lpp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.END);lpp.rightMargin=u(8);lpp.bottomMargin=u(12);card.addView(left,lpp);}
+        if(item.progress()>0){ProgressLine bar=new ProgressLine(this);bar.set(item.progress());card.addView(bar,new FrameLayout.LayoutParams(-1,u(4),Gravity.BOTTOM));}
+        card.setContentDescription(item.title()+", "+item.subtitle()+(item.left().isEmpty()?"":", "+item.left()));
+        card.setOnClickListener(v->{lastWatch=card;if(!watchNext.open(this,item))toast("Tidak dapat dibuka.");});
+        card.setOnLongClickListener(v->{new AlertDialog.Builder(this).setTitle(item.title()).setItems(new String[]{"Buang dari Teruskan menonton","Buka aplikasi"},(d,w)->{
+            if(w==0){watchNext.hide(item);watchSignature="";refreshWatch();toast("Dibuang dari senarai.");}else if(!AppsCatalog.launch(this,item.pkg()))toast("Tidak dapat dibuka.");}).setNegativeButton("Tutup",null).show();return true;});
+        card.setFocusAction(()->{lastWatch=card;revealDockCard(column);});
+        card.setOnKeyListener((v,key,event)->{if(event.getAction()!=KeyEvent.ACTION_DOWN||key!=KeyEvent.KEYCODE_DPAD_DOWN)return false;
+            View pill=lastPill!=null&&lastPill.getVisibility()==View.VISIBLE&&lastPill.isAttachedToWindow()?lastPill:football.first();if(pill==null)return false;pill.requestFocus();revealDockCard(pill);return true;});
+        column.addView(card,lp(u(176),u(99)));
+        TextView title=utext(item.title(),14,WHITE);title.setTypeface(face("sans-serif-medium"));title.setMaxLines(1);title.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams tp=lp(u(176),-2);tp.topMargin=u(8);column.addView(title,tp);
+        TextView sub=utext(item.subtitle(),12,MUTED);sub.setMaxLines(1);sub.setEllipsize(TextUtils.TruncateAt.END);LinearLayout.LayoutParams sp=lp(u(176),-2);sp.topMargin=u(3);column.addView(sub,sp);
+        LinearLayout.LayoutParams cp=lp(u(176),-2);if(!watchCards.isEmpty())cp.leftMargin=u(16);watchRow.addView(column,cp);watchCards.add(card);
+    }
+    private void refreshWatchImages(){
+        for(ImageView art:watchImages)if(art.getDrawable()==null&&art.getTag() instanceof String){android.graphics.Bitmap b=watchNext.image((String)art.getTag());if(b!=null)art.setImageBitmap(b);}
+    }
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);watchSignature="";refreshWatch();refreshSettings();}
+
     // ---------- apps ----------
     private void loadApps(){
         if(loading)return;loading=true;
@@ -344,9 +419,12 @@ public final class MainActivity extends Activity {
         View[] headers={inputsButton,remoteButton,allAppsButton,settingsButton};
         for(int i=0;i<headers.length;i++){View h=headers[i];h.setNextFocusDownId(chips.getId());h.setNextFocusUpId(h.getId());h.setNextFocusLeftId(headers[Math.max(0,i-1)].getId());h.setNextFocusRightId(headers[Math.min(headers.length-1,i+1)].getId());}
         chips.setNextFocusUpId(settingsButton.getId());chips.setNextFocusLeftId(chips.getId());chips.setNextFocusRightId(chips.getId());
-        if(first!=null)chips.setNextFocusDownId(first.getId());
+        View firstWatch=watchSection!=null&&watchSection.getVisibility()==View.VISIBLE&&!watchCards.isEmpty()?watchCards.get(0):null;
+        View watchTarget=firstWatch==null?null:lastWatch!=null&&lastWatch.isAttachedToWindow()?lastWatch:firstWatch;
+        if(firstWatch!=null)chips.setNextFocusDownId(firstWatch.getId());else if(first!=null)chips.setNextFocusDownId(first.getId());
+        for(View card:watchCards)card.setNextFocusUpId(chips.getId());
         for(int i=0;i<footballRow.getChildCount();i++){
-            View pill=footballRow.getChildAt(i);pill.setNextFocusUpId(chips.getId());
+            View pill=footballRow.getChildAt(i);pill.setNextFocusUpId(watchTarget!=null?watchTarget.getId():chips.getId());
             if(!(pill.getTag() instanceof String)){pill.setTag("__pill");
                 pill.setOnKeyListener((v,key,event)->{if(event.getAction()!=KeyEvent.ACTION_DOWN||key!=KeyEvent.KEYCODE_DPAD_DOWN)return false;focusDock(false);return true;});
                 pill.setOnFocusChangeListener(chain(pill.getOnFocusChangeListener(),(v,f)->{if(f){lastPill=v;revealDockCard(v);}}));}
@@ -528,6 +606,12 @@ public final class MainActivity extends Activity {
             r.add(SettingsPanel.Row.toggle("Jam 24 jam",preferences.clock24(),()->{preferences.toggle("clock24");updateClockAndPrayer();refreshSettings();}));
             r.add(SettingsPanel.Row.of("Mod jam",preferences.clockSaver()==0?"Mati":"Selepas "+preferences.clockSaver()+" minit tanpa remote",()->{int[] options={0,5,10,30};int at=2;for(int i=0;i<options.length;i++)if(options[i]==preferences.clockSaver())at=i;
                 new AlertDialog.Builder(this).setTitle("Mod jam").setSingleChoiceItems(new String[]{"Mati","5 minit","10 minit","30 minit"},at,(d,which)->{preferences.clockSaver(options[which]);lastInput=android.os.SystemClock.elapsedRealtime();d.dismiss();}).setNegativeButton("Batal",null).show();}));
+            boolean wn=preferences.watchNext()&&watchNext.allowed();
+            r.add(SettingsPanel.Row.toggle("Teruskan menonton di Home",wn,()->{
+                if(wn){preferences.watchNext(false);watchSignature="";refreshWatch();refreshSettings();return;}
+                preferences.watchNext(true);
+                if(!watchNext.allowed()){if(AdbTools.get(this).connected()){TvControl.get(this).grantSelf();handler.postDelayed(()->{watchSignature="";refreshWatch();refreshSettings();},2000);}else requestPermissions(new String[]{WatchNext.PERMISSION},75);}
+                else{watchSignature="";refreshWatch();refreshSettings();}}));
             r.add(SettingsPanel.Row.toggle("Gerakan ringkas",preferences.reducedMotion(),()->{preferences.toggle("reducedMotion");refreshSettings();}));
             return r;}));
         out.add(new SettingsPanel.Category("Remote telefon","remote",()->{
@@ -584,7 +668,7 @@ public final class MainActivity extends Activity {
         toast("Menyambung ke ADB TV…  Jika TV bertanya, pilih Benarkan.");
         AdbTools.get(this).connect(error->{if(isFinishing()||isDestroyed())return;refreshSettings();
             if(error!=null){new AlertDialog.Builder(this).setTitle("Tidak dapat bersambung").setMessage(error).setPositiveButton("Cara bermula",(d,w)->adbHelp()).setNegativeButton("Tutup",null).show();return;}
-            toast("ADB bersambung.");TvControl.get(this).grantSelf();if(then!=null)then.run();});
+            toast("ADB bersambung.");preferences.adbAuto(true);TvControl.get(this).grantSelf();handler.postDelayed(()->{watchSignature="";refreshWatch();},2500);if(then!=null)then.run();});
     }
     private void withAdb(Runnable action){if(AdbTools.get(this).connected())action.run();else adbConnect(action);}
     private void adbPairing(){
