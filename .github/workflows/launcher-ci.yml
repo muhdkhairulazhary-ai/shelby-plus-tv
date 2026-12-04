@@ -26,11 +26,19 @@ jobs:
         with:
           distribution: temurin
           java-version: '17.0.21+9'
+          cache: gradle
       - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
         with:
           packages: platforms;android-34 build-tools;34.0.0
       - name: Unit tests, debug APK and lint (all required)
-        run: bash ./gradlew --no-daemon --console=plain :launcher:testDebugUnitTest :launcher:assembleDebug :launcher:lintDebug :dockfixtures:assembleDebug
+        # Maven Central sometimes answers 429 to shared runners; retry only that dependency step.
+        run: |
+          for attempt in 1 2 3; do
+            bash ./gradlew --no-daemon --console=plain :launcher:testDebugUnitTest :launcher:assembleDebug :launcher:lintDebug :dockfixtures:assembleDebug 2>&1 | tee gradle.log && exit 0
+            grep -q "status code 429" gradle.log || exit 1
+            echo "Maven Central rate limit; retrying in $((attempt*60))s"; sleep $((attempt*60))
+          done
+          exit 1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: launcher-debug-review-only
