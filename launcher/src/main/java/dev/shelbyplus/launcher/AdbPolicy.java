@@ -1,0 +1,101 @@
+package dev.shelbyplus.launcher;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+
+/**
+ * What ADB Tools may do, kept in one small, testable place. Only fixed commands are built here and
+ * every package name is validated, so nothing typed or received can turn into an arbitrary shell
+ * command. System apps are only ever disabled (never uninstalled) and core parts of the TV are
+ * protected so the TV, its remote, its network and Shelby+ itself keep working.
+ */
+final class AdbPolicy {
+    private AdbPolicy(){}
+    private static final String PACKAGE="[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+";
+
+    /** Never disabled: Android itself, settings, input, network, installers, ADB's own shell. */
+    private static final Set<String> PROTECTED=new TreeSet<>(Arrays.asList(
+        "android","com.android.systemui","com.android.settings","com.android.tv.settings","com.android.shell",
+        "com.android.phone","com.android.packageinstaller","com.google.android.packageinstaller",
+        "com.android.permissioncontroller","com.google.android.permissioncontroller","com.android.externalstorage",
+        "com.android.keychain","com.android.se","com.android.certinstaller","com.android.location.fused",
+        "com.android.server.telecom","com.android.inputdevices","com.android.documentsui","com.google.android.documentsui",
+        "com.google.android.gms","com.google.android.gsf","com.android.webview","com.google.android.webview",
+        "com.google.android.tv.remote.service","com.android.tv.remote.service","com.google.android.tvsetup.tvsetupupdater"));
+    /** Prefixes and words that mark parts of the system the TV needs to stay usable and reachable. */
+    private static final String[] PROTECTED_PREFIX={"com.android.providers.","com.android.inputmethod","com.google.android.inputmethod",
+        "com.android.networkstack","com.google.android.networkstack","com.android.connectivity","com.android.wifi","com.android.tethering",
+        "com.android.bluetooth","com.android.ext.","com.google.android.ext.","com.android.mediaprovider","com.google.android.mediaprovider",
+        "com.android.media.","com.android.adbd","com.google.android.adbd","com.android.permission","com.google.android.permission"};
+    private static final String[] PROTECTED_WORDS={"inputmethod","keyboard",".ime","remote","bluetooth","wifi","network","systemui","settings","provider","packageinstaller","permission"};
+
+    /**
+     * @param own       Shelby+'s package
+     * @param keyboard  the TV's current keyboard package ("" if unknown)
+     */
+    static boolean isProtected(String pkg,String own,String keyboard){
+        if(pkg==null||!valid(pkg))return true;
+        if(pkg.equals(own)||pkg.equals(keyboard)||PROTECTED.contains(pkg))return true;
+        for(String p:PROTECTED_PREFIX)if(pkg.startsWith(p))return true;
+        String lower=pkg.toLowerCase(Locale.ROOT);
+        for(String w:PROTECTED_WORDS)if(lower.contains(w))return true;
+        return false;
+    }
+    static boolean valid(String pkg){return pkg!=null&&pkg.length()<=200&&pkg.matches(PACKAGE);}
+
+    /** Known extras on Android/Google TV that are safe to switch off (and back on). */
+    static final Map<String,String> SUGGESTED=new LinkedHashMap<>();
+    static {
+        SUGGESTED.put("com.google.android.videos","Google TV / Play Movies");
+        SUGGESTED.put("com.google.android.music","Google Play Music (lama)");
+        SUGGESTED.put("com.google.android.youtube.tvmusic","YouTube Music");
+        SUGGESTED.put("com.google.android.play.games","Google Play Games");
+        SUGGESTED.put("com.google.android.tvrecommendations","Cadangan di skrin utama Google");
+        SUGGESTED.put("com.google.android.leanbacklauncher.recommendations","Cadangan launcher lama");
+        SUGGESTED.put("com.google.android.feedback","Maklum balas Google");
+        SUGGESTED.put("com.google.android.backdrop","Ambient mode / Backdrop");
+        SUGGESTED.put("com.android.dreams.basic","Penyelamat skrin asas");
+        SUGGESTED.put("com.android.printspooler","Perkhidmatan cetak");
+        SUGGESTED.put("com.google.android.marvin.talkback","TalkBack (pembaca skrin)");
+        SUGGESTED.put("com.google.android.tvlauncher","Launcher Google TV asal");
+        SUGGESTED.put("com.google.android.apps.tv.launcherx","Launcher Google TV (launcherx)");
+        SUGGESTED.put("com.google.android.leanbacklauncher","Launcher Android TV lama");
+        SUGGESTED.put("com.google.android.apps.tv.dreamx","Ambient mode Google TV");
+        SUGGESTED.put("com.netflix.ninja","Netflix (jika tidak digunakan)");
+        SUGGESTED.put("com.amazon.amazonvideo.livingroom","Prime Video (jika tidak digunakan)");
+        SUGGESTED.put("com.disney.disneyplus","Disney+ (jika tidak digunakan)");
+    }
+
+    /** "package:com.x.y" lines from {@code pm list packages}; anything malformed is dropped. */
+    static List<String> parsePackages(String output){
+        List<String> out=new ArrayList<>();if(output==null)return out;
+        for(String line:output.split("\\r?\\n")){String l=line.trim();if(!l.startsWith("package:"))continue;String pkg=l.substring(8).trim();if(valid(pkg)&&!out.contains(pkg))out.add(pkg);}
+        Collections.sort(out);return out;
+    }
+
+    // Fixed commands only; each validates its package name.
+    static String disable(String pkg){return "pm disable-user --user 0 "+checked(pkg);}
+    static String enable(String pkg){return "pm enable "+checked(pkg);}
+    static String forceStop(String pkg){return "am force-stop "+checked(pkg);}
+    static String setHome(String component){if(!component.matches(PACKAGE+"/(\\.?"+"[A-Za-z0-9_.]+)"))throw new IllegalArgumentException("Komponen tidak sah");return "cmd package set-home-activity "+component;}
+    static final String LIST_SYSTEM="pm list packages -s",LIST_DISABLED="pm list packages -d",TRIM_CACHES="pm trim-caches 999G",REBOOT="reboot";
+    static String install(long size){if(size<=0||size>2_000_000_000L)throw new IllegalArgumentException("Saiz APK tidak sah");return "exec:cmd package install -r -S "+size;}
+    private static String checked(String pkg){if(!valid(pkg))throw new IllegalArgumentException("Nama pakej tidak sah");return pkg;}
+
+    /** Turns command output into a short Malay message. */
+    static String outcome(String output){
+        String o=output==null?"":output.trim();
+        if(o.isEmpty()||o.startsWith("Success")||o.contains("new state: disabled")||o.contains("new state: enabled")||o.contains("new state: default"))return "";
+        if(o.contains("SecurityException")||o.contains("not allowed")||o.contains("Permission Denial"))return "TV tidak membenarkan tindakan ini";
+        if(o.contains("Unknown package")||o.contains("not found"))return "Aplikasi tidak ditemui";
+        if(o.startsWith("Failure")){int a=o.indexOf('['),b=o.indexOf(']');return "Gagal"+(a>=0&&b>a?": "+o.substring(a+1,b):"");}
+        return o.length()>120?o.substring(0,120)+"…":o;
+    }
+}

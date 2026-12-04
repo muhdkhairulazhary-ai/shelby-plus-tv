@@ -132,6 +132,14 @@ final class RemoteServer {
                 if(r.length()<=0||r.length()>15L*1024*1024){json(out,413,new JSONObject().put("error","Gambar mesti di bawah 15 MB"));return;}
                 try{Wallpapers.saveCustom(app,r.body(),15L*1024*1024);}catch(IOException e){json(out,400,new JSONObject().put("error",e.getMessage()==null?"Gambar tidak dapat disimpan":e.getMessage()));return;}
                 json(out,200,state());return;}
+            case "/api/adb/pair":{ // Only while the TV itself has opened a pairing window (ADB Tools stay TV-only).
+                AdbTools tools=AdbTools.get(app);if(!tools.pairingOpen()){json(out,403,new JSONObject().put("error","Buka \"Pasangkan Wireless debugging\" di TV dahulu"));return;}
+                String code=new JSONObject(new String(r.bodyBytes(256),StandardCharsets.UTF_8)).optString("code").trim();
+                java.util.concurrent.CountDownLatch done=new java.util.concurrent.CountDownLatch(1);String[] result=new String[1];
+                tools.pair(code,error->{result[0]=error;done.countDown();});done.await(25,java.util.concurrent.TimeUnit.SECONDS);
+                if(done.getCount()>0){json(out,504,new JSONObject().put("error","Masa tamat. Cuba lagi."));return;}
+                if(result[0]!=null){json(out,400,new JSONObject().put("error",result[0]));return;}
+                json(out,200,state().put("adbMessage","TV dipasangkan. Kembali ke TV dan tekan Sambung."));return;}
                         case "/api/zone":{String code=new JSONObject(new String(r.bodyBytes(1024),StandardCharsets.UTF_8)).optString("code").trim().toUpperCase(java.util.Locale.ROOT);
                 if(!code.matches("[A-Z]{3}[0-9]{2}")){json(out,400,new JSONObject().put("error","Kod zon tidak sah"));return;}
                 Prayers.setZone(app,code,()->AzanScheduler.schedule(app));json(out,200,new JSONObject().put("ok",true));return;}
@@ -188,7 +196,7 @@ final class RemoteServer {
             .put("next",new JSONObject().put("label",s.nextLabel()).put("at",s.nextEpochMillis())).put("prayers",prayers).put("hijri",s.hijriLabel())
             .put("azan",azan).put("apps",appList).put("states",states)
             .put("wallpaper",new JSONObject().put("mode",preferences.wallpaperMode()).put("custom",Wallpapers.customFile(app).isFile()||!preferences.wallpaperUri().isEmpty()))
-            .put("reminder",preferences.reminderMinutes());
+            .put("reminder",preferences.reminderMinutes()).put("adbPairing",AdbTools.get(app).pairingOpen());
     }
     private JSONObject sound(String kind,String asset)throws Exception{
         boolean picked=AzanSound.has(app,kind);

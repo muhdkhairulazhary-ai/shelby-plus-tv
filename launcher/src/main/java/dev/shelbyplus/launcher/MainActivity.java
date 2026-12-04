@@ -64,7 +64,7 @@ import java.util.concurrent.Executors;
 /** Native TV home. Every visible app tile comes from the device's package manager. */
 public final class MainActivity extends Activity {
     static final int INK=Color.rgb(11,15,18), WHITE=Color.rgb(242,244,243), MUTED=Color.rgb(143,154,156), ACCENT=Color.rgb(208,245,144);
-    private static final int REQUEST_WALLPAPER=71, REQUEST_AZAN=72, REQUEST_AZAN_FAJR=73;
+    private static final int REQUEST_WALLPAPER=71, REQUEST_AZAN=72, REQUEST_AZAN_FAJR=73, REQUEST_APK=74;
     private static final Locale MALAY=new Locale("ms","MY");
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final ExecutorService work=Executors.newSingleThreadExecutor();
@@ -532,6 +532,7 @@ public final class MainActivity extends Activity {
             if(remote.devices()>0)r.add(SettingsPanel.Row.of("Lupakan semua telefon",remote.devices()+" telefon disambung",()->{remote.forgetAll();toast("Semua telefon dilupakan.");refreshSettings();}));
             return r;}));
         out.add(new SettingsPanel.Category("Tetapan TV","tv",()->TvHub.rows(this,apps.size(),intent->safeIntent(intent,null))));
+        out.add(new SettingsPanel.Category("ADB Tools","dev",this::adbRows));
         out.add(new SettingsPanel.Category("Kemas kini","kemas",()->{
             List<SettingsPanel.Row> r=new ArrayList<>();r.add(SettingsPanel.Row.of("Kemas kini Shelby+",updateSummary(),this::runUpdate));return r;}));
         out.add(new SettingsPanel.Category("Tentang","tentang",()->{
@@ -542,6 +543,110 @@ public final class MainActivity extends Activity {
             r.add(SettingsPanel.Row.of("Kod sumber","github.com/muhdkhairulazhary-ai/shelby-plus-tv",null));
             return r;}));
         return out;
+    }
+    // ---------- ADB Tools (TV remote only; every action is confirmed) ----------
+    private List<SettingsPanel.Row> adbRows(){
+        AdbTools adb=AdbTools.get(this);List<SettingsPanel.Row> r=new ArrayList<>();
+        r.add(new SettingsPanel.Row("Sambungan",adb.status(),null,()->{if(adb.connected())confirm("Putuskan sambungan ADB?","Shelby+ berhenti menggunakan ADB sehingga anda sambung semula.","Putuskan",()->{adb.disconnect();handler.postDelayed(this::refreshSettings,400);});else adbConnect(null);},"kunci"));
+        if(Build.VERSION.SDK_INT>=30)r.add(new SettingsPanel.Row("Pasangkan Wireless debugging",adb.pairingOpen()?"Menunggu kod dari remote telefon…":adb.pairingResult().isEmpty()?"Android 11+ · sekali sahaja":adb.pairingResult(),null,this::adbPairing,"wifi"));
+        r.add(new SettingsPanel.Row("TV Debloat","Matikan / hidupkan semula aplikasi sistem",null,()->withAdb(this::debloat),"apps"));
+        r.add(new SettingsPanel.Row("Paksa henti aplikasi","Tutup aplikasi yang tersangkut",null,()->withAdb(this::forceStopPicker),"main"));
+        r.add(new SettingsPanel.Row("Kosongkan cache","Cache semua aplikasi (data anda kekal)",null,()->withAdb(()->confirm("Kosongkan cache?","Fail sementara semua aplikasi dibuang. Log masuk dan tetapan aplikasi kekal.","Kosongkan",()->adbRun(AdbPolicy.TRIM_CACHES,"Cache dikosongkan."))),"storan"));
+        r.add(new SettingsPanel.Row("Tetapkan Shelby+ sebagai Home","Tanpa AirAPK",null,()->withAdb(()->confirm("Jadikan Shelby+ Home?","Butang Home akan sentiasa membuka Shelby+.","Tetapkan",()->adbRun(AdbPolicy.setHome(getPackageName()+"/.MainActivity"),"Shelby+ kini Home anda."))),"tv"));
+        r.add(new SettingsPanel.Row("Pasang APK dari USB","Pilih fail .apk",null,()->withAdb(this::pickApk),"kemas"));
+        r.add(new SettingsPanel.Row("Mula semula TV","Reboot",null,()->withAdb(()->confirm("Mula semula TV sekarang?","TV akan dimatikan dan dihidupkan semula.","Mula semula",()->adbRun(AdbPolicy.REBOOT,null))),"segar"));
+        r.add(SettingsPanel.Row.of("Cara bermula","Pilihan pembangun → Network debugging atau Wireless debugging",this::adbHelp));
+        return r;
+    }
+    private void adbHelp(){
+        new AlertDialog.Builder(this).setTitle("ADB Tools — persediaan sekali").setMessage(
+            "1. Tetapan TV → Peranti → Tentang → tekan \"Binaan\" 7 kali.\n"+
+            "2. Pilihan pembangun → hidupkan USB debugging dan Network debugging (atau Wireless debugging pada Android 11+).\n"+
+            "3. Kembali ke sini → Sambungan. Jika TV bertanya \"Benarkan penyahpepijatan?\", pilih Sentiasa benarkan.\n\n"+
+            "Keselamatan: hanya dari remote TV; aplikasi sistem hanya dimatikan (boleh dihidupkan semula), tidak dibuang; komponen penting TV dilindungi.")
+            .setPositiveButton("Buka Pilihan pembangun",(d,w)->{if(!safeIntent(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),null))safeIntent(new Intent(Settings.ACTION_SETTINGS),"Tetapan TV tidak tersedia");})
+            .setNegativeButton("Tutup",null).show();
+    }
+    private void adbConnect(Runnable then){
+        toast("Menyambung ke ADB TV…  Jika TV bertanya, pilih Benarkan.");
+        AdbTools.get(this).connect(error->{if(isFinishing()||isDestroyed())return;refreshSettings();
+            if(error!=null){new AlertDialog.Builder(this).setTitle("Tidak dapat bersambung").setMessage(error).setPositiveButton("Cara bermula",(d,w)->adbHelp()).setNegativeButton("Tutup",null).show();return;}
+            toast("ADB bersambung.");if(then!=null)then.run();});
+    }
+    private void withAdb(Runnable action){if(AdbTools.get(this).connected())action.run();else adbConnect(action);}
+    private void adbPairing(){
+        AdbTools adb=AdbTools.get(this);adb.openPairing();if(!preferences.remote()){preferences.remote(true);RemoteServer.sync(this);}
+        String address=RemoteServer.address(this);
+        new AlertDialog.Builder(this).setTitle("Pasangkan Wireless debugging").setMessage(
+            "1. Buka remote telefon Shelby+ ("+(address.isEmpty()?"Wi-Fi yang sama":address)+").\n"+
+            "2. Di TV: Pilihan pembangun → Wireless debugging → Pasangkan peranti dengan kod. Biarkan skrin kod itu terbuka.\n"+
+            "3. Taip kod 6 digit itu dalam kad \"Pasangan ADB\" di telefon.\n"+
+            "4. Kembali ke sini dan pilih Sambungan.\n\nTetingkap pasangan dibuka 5 minit.")
+            .setPositiveButton("Buka Wireless debugging",(d,w)->{if(!safeIntent(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),null))safeIntent(new Intent(Settings.ACTION_SETTINGS),null);})
+            .setNegativeButton("Tutup",null).show();
+        refreshSettings();
+    }
+    private void confirm(String title,String message,String yes,Runnable action){
+        new AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton(yes,(d,w)->action.run()).setNegativeButton("Batal",null).show();
+    }
+    private void adbRun(String command,String success){
+        AdbTools.get(this).shell(command,result->{if(isFinishing()||isDestroyed())return;
+            String problem=result.ok()?AdbPolicy.outcome(result.output()):result.error();
+            if(problem.isEmpty()){if(success!=null)toast(success);}else toast(problem);refreshSettings();});
+    }
+    private String keyboardPackage(){
+        try{String ime=Settings.Secure.getString(getContentResolver(),Settings.Secure.DEFAULT_INPUT_METHOD);return ime==null?"":ime.split("/")[0];}catch(RuntimeException e){return "";}
+    }
+    private String appLabel(String pkg){
+        try{return getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg,0)).toString();}catch(Exception e){return pkg;}
+    }
+    /** System apps, with the core ones hidden; suggestions first; disabled ones can be switched back on. */
+    private void debloat(){
+        toast("Membaca senarai aplikasi sistem…");AdbTools adb=AdbTools.get(this);
+        adb.shell(AdbPolicy.LIST_SYSTEM,system->adb.shell(AdbPolicy.LIST_DISABLED,disabled->{
+            if(isFinishing()||isDestroyed())return;
+            if(!system.ok()){toast(system.error());return;}
+            List<String> off=AdbPolicy.parsePackages(disabled.output());
+            Set<String> all=new java.util.TreeSet<>(AdbPolicy.parsePackages(system.output()));all.addAll(off);
+            for(AppsCatalog.App a:apps)if(AdbPolicy.SUGGESTED.containsKey(a.pkg()))all.add(a.pkg());
+            String keyboard=keyboardPackage();
+            List<String> pkgs=new ArrayList<>(),labels=new ArrayList<>();
+            for(String p:off)if(!AdbPolicy.isProtected(p,getPackageName(),keyboard)){pkgs.add(p);labels.add("●  "+appLabel(p)+"  —  dimatikan");}
+            for(String p:AdbPolicy.SUGGESTED.keySet())if(all.contains(p)&&!off.contains(p)){pkgs.add(p);labels.add("★  "+AdbPolicy.SUGGESTED.get(p));}
+            int protectedCount=0;
+            for(String p:all){if(pkgs.contains(p))continue;if(AdbPolicy.isProtected(p,getPackageName(),keyboard)){protectedCount++;continue;}pkgs.add(p);labels.add(appLabel(p)+"  ·  "+p);}
+            if(pkgs.isEmpty()){toast("Tiada aplikasi sistem yang boleh dimatikan.");return;}
+            new AlertDialog.Builder(this).setTitle("TV Debloat  ·  "+protectedCount+" komponen penting dilindungi")
+                .setItems(labels.toArray(new String[0]),(d,which)->{String p=pkgs.get(which);boolean isOff=off.contains(p);
+                    if(isOff)confirm("Hidupkan semula "+appLabel(p)+"?",p,"Hidupkan",()->adbRun(AdbPolicy.enable(p),appLabel(p)+" dihidupkan semula."));
+                    else confirm("Matikan "+appLabel(p)+"?",p+"\n\nAplikasi ini dimatikan sahaja (tidak dibuang). Anda boleh hidupkan semula di TV Debloat bila-bila masa.","Matikan",()->adbRun(AdbPolicy.disable(p),appLabel(p)+" dimatikan."));})
+                .setNegativeButton("Tutup",null).show();
+        }));
+    }
+    private void forceStopPicker(){
+        if(apps.isEmpty()){toast("Senarai aplikasi belum sedia.");return;}
+        String[] names=new String[apps.size()];for(int i=0;i<names.length;i++)names[i]=apps.get(i).name();
+        new AlertDialog.Builder(this).setTitle("Paksa henti").setItems(names,(d,which)->{AppsCatalog.App a=apps.get(which);
+            confirm("Paksa henti "+a.name()+"?","Aplikasi ditutup serta-merta. Kerja yang belum disimpan dalam aplikasi itu mungkin hilang.","Paksa henti",()->adbRun(AdbPolicy.forceStop(a.pkg()),a.name()+" dihentikan."));})
+            .setNegativeButton("Tutup",null).show();
+    }
+    private void pickApk(){
+        Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/vnd.android.package-archive").addCategory(Intent.CATEGORY_OPENABLE);
+        if(picker.resolveActivity(getPackageManager())==null)picker=new Intent(Intent.ACTION_GET_CONTENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
+        if(picker.resolveActivity(getPackageManager())==null){toast("TV ini tiada pemilih fail.");return;}
+        try{startActivityForResult(picker,REQUEST_APK);}catch(RuntimeException e){toast("Pemilih fail tidak dapat dibuka.");}
+    }
+    private void installApk(Uri uri){
+        long size=-1;String name=displayName(uri);
+        try(Cursor c=getContentResolver().query(uri,new String[]{OpenableColumns.SIZE},null,null,null)){if(c!=null&&c.moveToFirst()&&!c.isNull(0))size=c.getLong(0);}catch(RuntimeException ignored){}
+        if(size<=0){toast("Saiz fail tidak diketahui.");return;}
+        long bytes=size;
+        confirm("Pasang "+(name.isEmpty()?"APK":name)+"?",String.format(Locale.ROOT,"%.1f MB  ·  dipasang terus melalui ADB.",bytes/1e6),"Pasang",()->{
+            InputStream in;try{in=getContentResolver().openInputStream(uri);}catch(Exception e){toast("Fail tidak dapat dibaca.");return;}
+            if(in==null){toast("Fail tidak dapat dibaca.");return;}
+            toast("Memasang…");AdbTools.get(this).install(in,bytes,result->{if(isFinishing()||isDestroyed())return;
+                String problem=result.ok()?AdbPolicy.outcome(result.output()):result.error();toast(problem.isEmpty()?"APK dipasang.":problem);});
+        });
     }
     private void showRemote(){
         if(!preferences.remote()){preferences.remote(true);RemoteServer.sync(this);}
@@ -632,6 +737,7 @@ public final class MainActivity extends Activity {
         if(request==REQUEST_WALLPAPER){try{if((data.getFlags()&Intent.FLAG_GRANT_READ_URI_PERMISSION)!=0)getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(RuntimeException ignored){}preferences.wallpaperUri(uri.toString());Wallpapers.customFile(this).delete();preferences.wallpaperMode(Wallpapers.CUSTOM);Wallpapers.version++;loadWallpaper();}
         else if(request==REQUEST_AZAN)importAudio(uri,AzanSound.DEFAULT);
         else if(request==REQUEST_AZAN_FAJR)importAudio(uri,AzanSound.FAJR);
+        else if(request==REQUEST_APK)installApk(uri);
     }
     /** Which picture Home should show now: a scene for the time of day, a fixed one, custom, or none. */
     private String wantedWallpaper(){

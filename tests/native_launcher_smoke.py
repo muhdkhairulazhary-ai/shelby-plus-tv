@@ -527,6 +527,68 @@ class NativeSmoke:
         self.report["dockScroll"]={"installedTestApps":8,"visited":visited,"reachedAllApps":True,"returnedToFirst":True,"insideSafeArea":True,"focusPreservedOnPackageRefresh":True}
         self.key("KEYCODE_DPAD_RIGHT")
 
+    def adb_tools_checks(self):
+        # Best effort (reported, never fails the run): put the emulator's adbd on TCP 5555 like a TV
+        # with network debugging, then connect from the real ADB Tools row and accept the real prompt.
+        info = {"attempted": True}
+        try:
+            self.run("tcpip", "5555", timeout=30, check=False)
+            time.sleep(6)
+            self.run("wait-for-device", timeout=90)
+            time.sleep(4)
+            self.shell("am", "start", "-W", "-n", COMPONENT, timeout=40)
+            self.key("KEYCODE_MENU")
+            self.settings_row("Sambungan", "adb-settings", "ADB Tools")
+            self.screenshot("settings-adb")
+            self.key("KEYCODE_DPAD_CENTER")
+            deadline = time.monotonic() + 70
+            prompted = connected = False
+            while time.monotonic() < deadline:
+                root = self.hierarchy("adb-connect")
+                texts = [(n.get("text", "") or "") for n in root.iter("node")]
+                always = next((t for t in texts if t.lower().startswith("always allow") or t.startswith("Sentiasa benarkan")), None)
+                if always:
+                    prompted = True
+                    self.screenshot("adb-prompt")
+                    self.tap_node(root, always)
+                    root = self.hierarchy("adb-prompt-checked")
+                    for label in ("Allow", "OK", "Benarkan"):
+                        if self.nodes(root, label):
+                            self.tap_node(root, label)
+                            break
+                    continue
+                if any(n.get("content-desc", "").startswith("Sambungan, Bersambung") for n in root.iter("node")):
+                    connected = True
+                    break
+                if self.nodes(root, "Tidak dapat bersambung"):
+                    info["message"] = next((t for t in texts if len(t) > 30), "")
+                    break
+                time.sleep(1)
+            info.update({"prompted": prompted, "connected": connected})
+            self.screenshot("adb-connected")
+            if connected:
+                self.settings_row("TV Debloat", "adb-debloat-row", "ADB Tools")
+                self.key("KEYCODE_DPAD_CENTER")
+                root = self.wait_for_prefix("TV Debloat  ·", "adb-debloat", 40)
+                texts = [n.get("text", "") for n in root.iter("node")]
+                info["debloatListed"] = sum(1 for t in texts if "·" in t or t.startswith("★"))
+                info["protectedShown"] = any("dilindungi" in t for t in texts)
+                self.screenshot("adb-debloat")
+                self.key("KEYCODE_BACK", 0.6)
+        except Exception as exc:
+            info["error"] = str(exc)
+        self.report["adbTools"] = info
+
+    def wait_for_prefix(self, prefix: str, name: str, timeout: float) -> ET.Element:
+        deadline = time.monotonic() + timeout
+        while True:
+            root = self.hierarchy(name)
+            if any(n.get("text", "").startswith(prefix) for n in root.iter("node")):
+                return root
+            if time.monotonic() >= deadline:
+                raise AssertionError(f"Native UI element not found: {prefix}")
+            time.sleep(0.5)
+
     def execute(self):
         self.guard()
         self.report["homeBeforeInstall"] = self.home_handler()
@@ -608,6 +670,7 @@ class NativeSmoke:
                                   "native screencap files", "process stable", "Home handler unchanged",
                                   "no launcher crash"]
         self.report["status"] = "passed"
+        self.adb_tools_checks()
 
 
 def main() -> int:
@@ -619,7 +682,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.6.0", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.7.0", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:
