@@ -549,6 +549,11 @@ class NativeSmoke:
     def watch_next_checks(self):
         # Baru dibuka: an app opened outside Shelby+ shows once usage access is granted (stand-in for ADB Tools).
         self.shell("appops", "set", PACKAGE, "GET_USAGE_STATS", "allow", check=False)
+        # Off by default (the row shows real "continue watching" only); turn it on like the owner would.
+        self.key("KEYCODE_MENU")
+        self.settings_row("Baru dibuka (bila tiada Teruskan menonton)", "recent-toggle", "Paparan & Wallpaper")
+        self.key("KEYCODE_DPAD_CENTER", 0.8)
+        self.close_settings()
         self.shell("am", "start", "-W", "-n", "dev.shelbyplus.dockfixture.dock02/dev.shelbyplus.dockfixture.MainActivity")
         time.sleep(2)
         self.shell("am", "start", "-W", "-n", COMPONENT)
@@ -800,7 +805,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.11.1", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.11.2", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:

@@ -331,7 +331,7 @@ public final class MainActivity extends Activity {
         List<AppsCatalog.App> known=new ArrayList<>(apps);
         work.execute(()->{
             List<WatchNext.Item> items=watchNext.load();
-            if(items.isEmpty()){ // Nothing published by the apps: show the apps used lately instead.
+            if(items.isEmpty()&&preferences.recentFallback()){ // Optional: apps used lately when no app publishes Watch Next.
                 long now=System.currentTimeMillis();
                 for(RecentOrder.Entry e:RecentApps.load(this,known,8)){String name=e.pkg();for(AppsCatalog.App a:known)if(a.pkg().equals(e.pkg()))name=a.name();
                     items.add(new WatchNext.Item(-1,e.pkg(),name,RecentOrder.ago(e.at(),now),"","",0,"",e.at()));}
@@ -619,8 +619,10 @@ public final class MainActivity extends Activity {
             r.add(SettingsPanel.Row.toggle("Jam 24 jam",preferences.clock24(),()->{preferences.toggle("clock24");updateClockAndPrayer();refreshSettings();}));
             r.add(SettingsPanel.Row.of("Mod jam",preferences.clockSaver()==0?"Mati":"Selepas "+preferences.clockSaver()+" minit tanpa remote",()->{int[] options={0,5,10,30};int at=2;for(int i=0;i<options.length;i++)if(options[i]==preferences.clockSaver())at=i;
                 new AlertDialog.Builder(this).setTitle("Mod jam").setSingleChoiceItems(new String[]{"Mati","5 minit","10 minit","30 minit"},at,(d,which)->{preferences.clockSaver(options[which]);lastInput=android.os.SystemClock.elapsedRealtime();d.dismiss();}).setNegativeButton("Batal",null).show();}));
+            boolean rf=preferences.recentFallback();
+            r.add(SettingsPanel.Row.toggle("Baru dibuka (bila tiada Teruskan menonton)",rf,()->{preferences.recentFallback(!rf);watchSignature="";refreshWatch();refreshSettings();}));
             boolean wn=preferences.watchNext();
-            r.add(SettingsPanel.Row.toggle("Baris Teruskan menonton / Baru dibuka",wn,()->{
+            r.add(SettingsPanel.Row.toggle("Teruskan menonton di Home",wn,()->{
                 preferences.watchNext(!wn);if(!wn&&AdbTools.get(this).connected())TvControl.get(this).grantSelf();
                 handler.postDelayed(()->{watchSignature="";refreshWatch();refreshSettings();},wn?0:1500);}));
             r.add(SettingsPanel.Row.toggle("Gerakan ringkas",preferences.reducedMotion(),()->{preferences.toggle("reducedMotion");refreshSettings();}));
