@@ -97,4 +97,36 @@ public class FootballDataTest {
         assertThrows(IllegalArgumentException.class,()->FootballData.parseMalaysia(new JSONObject("{\"events\":{}}")));
     }
 
+
+    private FootballData.Match match(String state,boolean completed,long kickoff,String home,String away,String pens,String detail){
+        return new FootballData.Match("1",kickoff,"Spurs","Fulham",home,away,pens,state,completed?"STATUS_FULL_TIME":"STATUS_SCHEDULED",detail,completed,true,"","");
+    }
+    @Test public void onlyProviderCdnLogosAreAccepted(){
+        assertEquals("https://a.espncdn.com/i/teamlogos/soccer/500/367.png",FootballData.logoUrl("https://a.espncdn.com/i/teamlogos/soccer/500/367.png"));
+        assertEquals("https://r2.thesportsdb.com/images/media/team/badge/x.png",FootballData.logoUrl("https://r2.thesportsdb.com/images/media/team/badge/x.png"));
+        assertEquals("",FootballData.logoUrl("http://a.espncdn.com/x.png"));
+        assertEquals("",FootballData.logoUrl("https://evil.example/espncdn.com.png"));
+        assertEquals("",FootballData.logoUrl("https://espncdn.com.evil.example/x.png"));
+        assertEquals("",FootballData.logoUrl("https://user@a.espncdn.com/x.png"));
+        assertEquals("",FootballData.logoUrl(null));assertEquals("",FootballData.logoUrl("null"));
+    }
+    @Test public void monogramForTeamsWithoutLogo(){
+        assertEquals("KR",FootballData.monogram("Kelantan Red Warrior"));assertEquals("S",FootballData.monogram("Spurs"));assertEquals("?",FootballData.monogram("  "));
+    }
+    @Test public void winnerIncludesPenalties(){
+        long k=Instant.parse("2026-12-01T12:00:00Z").toEpochMilli();
+        assertEquals(1,match("post",true,k,"2","1","","FT").winner());
+        assertEquals(-1,match("post",true,k,"0","3","","FT").winner());
+        assertEquals(0,match("post",true,k,"1","1","","FT").winner());
+        assertEquals(-1,match("post",true,k,"1","1"," (3–4 pen)","PEN").winner());
+        assertEquals(0,match("pre",false,k,"","","","").winner());
+    }
+    @Test public void shortStatusForHomeCard(){
+        long now=Instant.parse("2026-12-04T03:00:00Z").toEpochMilli(); // 11:00 MYT
+        assertEquals("Hari ini · 21:00",match("pre",false,Instant.parse("2026-12-04T13:00:00Z").toEpochMilli(),"","","","").shortStatus(now,now));
+        assertEquals("Esok · 03:30",match("pre",false,Instant.parse("2026-12-04T19:30:00Z").toEpochMilli(),"","","","").shortStatus(now,now));
+        assertEquals("Tamat",match("post",true,now-3*3_600_000L,"1","1","","FT").shortStatus(now,now));
+        assertEquals("Tamat (pen)",match("post",true,now-3*3_600_000L,"1","1"," (3–4 pen)","PEN").shortStatus(now,now));
+        assertTrue(match("post",true,now-72*3_600_000L,"1","1","","FT").shortStatus(now,now).startsWith("Rekod lama"));
+    }
 }

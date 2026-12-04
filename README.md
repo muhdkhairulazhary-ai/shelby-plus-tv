@@ -11,7 +11,7 @@ kepada TV pengguna.
 |---|---|
 | applicationId | dev.shelbyplus.launcher |
 | Aktiviti | dev.shelbyplus.launcher.MainActivity |
-| Versi | 0.3.1 / code 4 |
+| Versi | 0.4.0 / code 5 |
 | Modul | :launcher |
 | Minimum Android | 8 / API 26 |
 | compileSdk / targetSdk | 34 / 34 |
@@ -21,16 +21,23 @@ Pakej berasingan membolehkan ujian tanpa uninstall atau kehilangan data
 prototaip keluarga yang sudah dipasang. Tiada profil anak, kuiz, had masa,
 Accessibility service, pelayan web, port 8765 atau ADB dalaman dalam launcher ini.
 
+**Baharu dalam 0.4.0:** reka bentuk Home yang lebih minimal dan azan automatik
+apabila masuk waktu solat. Butiran: [0.4.0 — azan dan reka bentuk minimal](docs/LAUNCHER-0.4.0-MS.md).
+
 [Screenshot APK 0.3.0, muat turun dan laporan ujian](docs/LAUNCHER-0.3.0-RESULTS.md).
 
 ## UI dan penggunaan
 
-- Wallpaper asal dengan lapisan gelap untuk mengekalkan kebolehbacaan.
+- Reka bentuk minimal: kad rata tanpa bingkai, cincin putih pada fokus, satu baris
+  kapsyen. Wallpaper asal dengan lapisan gelap sekata untuk kebolehbacaan.
 - Jam besar, format 12/24 jam, tarikh dan status rangkaian. Jam dan jadual
   solat dalam aplikasi menggunakan Asia/Kuala_Lumpur; jam sistem TV tidak diubah.
 - Widget waktu solat JAKIM, zon pilihan sendiri, jadual tersimpan dan kiraan
   ke solat seterusnya apabila data sah tersedia. Tiada waktu contoh dipaparkan
-  sebagai data sebenar.
+  sebagai data sebenar. Zon dipilih ikut negeri dengan remote (atau taip kod).
+- Azan automatik pada setiap waktu JAKIM yang dipilih: bunyi loceng asas atau fail
+  azan (MP3) anda sendiri dari USB/storan, fail khas Subuh pilihan, ujian azan,
+  BACK/OK untuk hentikan. Tiada azan dimainkan tanpa jadual sebenar.
 - Dua kad bola sepak minimal: EPL dan Liga Super Malaysia; OK membuka butiran,
   keputusan, jadual, masa semakan dan pilihan kemas kini. EPL menggunakan ESPN;
   Liga Super Malaysia menggunakan TheSportsDB percuma secara berkala. Rekod lama diberi

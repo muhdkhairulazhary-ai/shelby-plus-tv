@@ -26,7 +26,8 @@ public final class PrayerTimes {
         List<Event> out=new ArrayList<>();
         for(int i=0;i<KEYS.length;i++){
             LocalTime time=day.times().get(KEYS[i]);if(time==null)throw new IllegalArgumentException("Jadual tidak lengkap: "+KEYS[i]);
-            out.add(new Event(KEYS[i],LABELS[i],ZonedDateTime.of(day.date(),time,ZONE).toInstant().toEpochMilli(),time.format(DISPLAY)));
+            String label=i==1&&day.date().getDayOfWeek()==DayOfWeek.FRIDAY?"Jumaat":LABELS[i]; // Zohor on Friday
+            out.add(new Event(KEYS[i],label,ZonedDateTime.of(day.date(),time,ZONE).toInstant().toEpochMilli(),time.format(DISPLAY)));
         }
         return Collections.unmodifiableList(out);
     }

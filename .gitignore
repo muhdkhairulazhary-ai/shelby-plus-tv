@@ -10,3 +10,7 @@ __pycache__/
 
 launcher-password.txt
 shelby-launcher-key-backup-PRIVATE.zip
+
+# Personal azan recordings bundled only into your own APK
+launcher/local-azan/*
+!launcher/local-azan/.gitkeep

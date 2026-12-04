@@ -15,7 +15,7 @@ import java.util.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Opt-in JAKIM cache. No service, alarm, location access, fabricated fallback or ADB. */
+/** Opt-in JAKIM cache. No location access, fabricated fallback or ADB; azan alarms follow this cache only. */
 public final class Prayers {
     public record Time(String key,String label,long epochMillis,String display) {}
     public record Snapshot(String zone,String dateLabel,String hijriLabel,String nextLabel,long nextEpochMillis,List<Time> times,String error) {}
@@ -46,6 +46,8 @@ public final class Prayers {
         if(error.isEmpty()&&today!=null&&next==null)error="Jadual hari seterusnya belum tersedia; waktu tidak dianggarkan.";
         return new Snapshot(saved.zone(),date,today==null?"":hijri(today.hijri()),next==null?"":next.label(),next==null?0:next.epochMillis(),Collections.unmodifiableList(times),error);
     }
+    static List<PrayerTimes.Day> days(Context c){return load(c).days();}
+    static String zone(Context c){return load(c).zone();}
     public static void setZone(Context c,String zone,Runnable complete){
         final String candidate=zone==null?"":zone.trim().toUpperCase(Locale.ROOT);
         if(!candidate.matches("(JHR|KDH|KTN|MLK|NGS|PHG|PRK|PLS|PNG|SBH|SWK|SGR|TRG|WLY)[0-9]{2}")){
@@ -68,7 +70,7 @@ public final class Prayers {
             HttpsURLConnection connection=null;
             try{
                 connection=(HttpsURLConnection)new URL("https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat&period=month&zone="+zone).openConnection();
-                connection.setConnectTimeout(10_000);connection.setReadTimeout(10_000);connection.setRequestProperty("User-Agent","ShelbyPlusLauncher/0.2 (JAKIM timetable)");
+                connection.setConnectTimeout(10_000);connection.setReadTimeout(10_000);connection.setRequestProperty("User-Agent","ShelbyPlusLauncher/0.4 (JAKIM timetable)");
                 if(connection.getResponseCode()!=200)throw new IOException("e-Solat tidak tersedia. Jadual sah yang tersimpan dikekalkan.");
                 ByteArrayOutputStream bytes=new ByteArrayOutputStream();
                 try(InputStream in=connection.getInputStream()){byte[] buffer=new byte[4096];int count;while((count=in.read(buffer))!=-1){bytes.write(buffer,0,count);if(bytes.size()>256*1024)throw new IOException("Jawapan jadual terlalu besar");}}
@@ -79,6 +81,7 @@ public final class Prayers {
                 long now=System.currentTimeMillis();
                 if(!prefs(app).edit().putString("zone",zone).putString("json",json.toString()).putLong("updated",now).commit())throw new IOException("Jadual tidak dapat disimpan");
                 synchronized(LOCK){cache=new Cache(zone,days,now,"");}
+                AzanScheduler.schedule(app);
             }catch(Exception e){fail(app,e.getMessage()==null?"Tidak dapat memuatkan jadual JAKIM. Cuba semula apabila internet tersedia.":e.getMessage());}
             finally{if(connection!=null)connection.disconnect();synchronized(LOCK){fetching=false;}done(complete);}
         });

@@ -7,8 +7,8 @@ android {
         applicationId 'dev.shelbyplus.launcher'
         minSdk 26
         targetSdk 34
-        versionCode 4
-        versionName '0.3.1'
+        versionCode 5
+        versionName '0.4.0'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -24,6 +24,9 @@ android {
             }
         }
     }
+    // Optional azan recordings for your own build only: launcher/local-azan/azan.mp3 and
+    // azan-subuh.mp3 (see docs/AZAN-FILES-MS.md). Git-ignored; nothing is bundled unless you add files.
+    sourceSets { main { assets.srcDirs += ['local-azan'] } }
     buildTypes {
         release {
             minifyEnabled false

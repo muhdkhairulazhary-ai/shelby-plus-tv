@@ -159,8 +159,12 @@ class NativeSmoke:
                                  "source": "live native settings -> JAKIM; no injected timetable"}
         try:
             self.key("KEYCODE_MENU")
-            root = self.wait_for("Zon waktu solat", "zone-settings")
+            root = self.settings_row("Zon waktu solat", "zone-settings")
             self.tap_node(root, "Zon waktu solat")
+            self.wait_for("Johor", "zone-states")
+            self.screenshot("zone-states")
+            root = self.scroll_to("Masukkan kod zon sendiri", "zone-states-end")
+            self.tap_node(root, "Masukkan kod zon sendiri")
             root = self.wait_for("Simpan zon", "zone-dialog")
             field = next((n for n in root.iter("node") if n.get("class") == "android.widget.EditText"), None)
             if field is None:
@@ -247,10 +251,45 @@ class NativeSmoke:
             raise AssertionError("BACK did not close football details")
         self.screenshot("home-football")
 
+    def settings_row(self, value: str, name: str) -> ET.Element:
+        # Settings is a scrolling side sheet; move down with the remote until the row is on screen.
+        self.wait_for("Tetapan", name)
+        return self.scroll_to(value, name)
+
+    def scroll_to(self, value: str, name: str) -> ET.Element:
+        for _ in range(18):
+            root = self.hierarchy(name)
+            if self.nodes(root, value):
+                return root
+            self.key("KEYCODE_DPAD_DOWN", 0.3)
+        raise AssertionError(f"Row not reachable with D-pad: {value}")
+
+    def azan_checks(self):
+        # The real settings row starts the real foreground service with the built-in chime.
+        self.key("KEYCODE_MENU")
+        root = self.settings_row("Uji azan", "azan-settings")
+        self.tap_node(root, "Uji azan")
+        root = self.wait_for("UJIAN AZAN", "azan-overlay", timeout=12)
+        self.screenshot("azan-overlay")
+        services = self.shell("dumpsys", "activity", "services", PACKAGE)
+        (self.out / "azan-services.txt").write_text(services, encoding="utf-8")
+        if "AzanService" not in services:
+            raise AssertionError("Azan foreground service is not running")
+        self.key("KEYCODE_BACK", 1.5)
+        root = self.hierarchy("azan-stopped")
+        if self.nodes(root, "UJIAN AZAN"):
+            raise AssertionError("BACK did not stop the azan overlay")
+        self.key("KEYCODE_MENU")
+        self.settings_row("Kelantangan azan", "azan-volume-row")
+        self.settings_row("Mod jam", "clock-screen-row")
+        self.key("KEYCODE_BACK", 1.0)
+        self.report["azan"] = {"testServiceStarted": True, "overlayShown": True, "backStops": True, "volumeAndClockRows": True,
+                               "audio": "built-in generated chime; no recording bundled"}
+
     def safe_area_checks(self):
         for percent,choice in [(7,"7% — lebih ruang tepi"),(5,"5% — biasa")]:
             self.key("KEYCODE_MENU")
-            root=self.wait_for("Ruang tepi skrin","safe-area-settings")
+            root=self.settings_row("Ruang tepi skrin","safe-area-settings")
             self.tap_node(root,"Ruang tepi skrin")
             root=self.wait_for(choice,"safe-area-options")
             self.tap_node(root,choice)
@@ -330,8 +369,8 @@ class NativeSmoke:
                 raise AssertionError(f"APK install did not succeed: {installed}")
         package_dump = self.shell("dumpsys", "package", PACKAGE)
         (self.out / "package.txt").write_text(package_dump, encoding="utf-8")
-        if "versionName=0.3.1" not in package_dump:
-            raise AssertionError("Installed launcher version is not 0.3.1")
+        if f"versionName={self.args.version}" not in package_dump:
+            raise AssertionError(f"Installed launcher version is not {self.args.version}")
         self.report["homeBeforeLaunch"] = self.home_handler()
         self.run("logcat", "-c")
         self.key("KEYCODE_WAKEUP", 0.1)
@@ -365,9 +404,10 @@ class NativeSmoke:
         self.focus(root, "home-restored")
         self.football_checks()
         self.key("KEYCODE_MENU")
-        self.wait_for("Jadikan ruang ini anda.", "settings")
+        self.wait_for("Tetapan", "settings")
         self.screenshot("settings")
         self.key("KEYCODE_BACK")
+        self.azan_checks()
         self.safe_area_checks()
         if self.args.zone:
             self.configure_prayer()
@@ -382,7 +422,7 @@ class NativeSmoke:
         if PACKAGE in crashes and "FATAL EXCEPTION" in crashes:
             raise AssertionError("Native launcher crash was recorded")
         self.report["checks"] = ["exact APK install", "native activity resumed",
-                                  "D-pad dock/grid traversal", "horizontal dock beyond five apps", "grid BACK", "football cards/tabs/BACK", "settings MENU/BACK",
+                                  "D-pad dock/grid traversal", "azan test service/overlay/BACK", "horizontal dock beyond five apps", "grid BACK", "football cards/tabs/BACK", "settings MENU/BACK",
                                   "native screencap files", "process stable", "Home handler unchanged",
                                   "no launcher crash"]
         self.report["status"] = "passed"
@@ -397,6 +437,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
+    parser.add_argument("--version", default="0.4.0", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:
