@@ -7,7 +7,8 @@ public class AzanScheduleTest {
  private static final List<String> ALL=Arrays.asList(PrayerTimes.KEYS);
  private PrayerTimes.Day day(String date){Map<String,LocalTime> times=new LinkedHashMap<>();String[] values={"05:52:00","13:05:00","16:27:00","19:02:00","20:16:00"};for(int n=0;n<5;n++)times.put(PrayerTimes.KEYS[n],PrayerTimes.parseTime(values[n]));return new PrayerTimes.Day(PrayerTimes.parseDate(date),"1448-06-20",times);}
  private long myt(String local){return LocalDateTime.parse(local).atZone(PrayerTimes.ZONE).toInstant().toEpochMilli();}
- @Test public void nextEnabledPrayer(){assertEquals("Zohor",AzanSchedule.next(List.of(day("04-Dec-2026")),myt("2026-12-04T07:48:00"),ALL).label());}
+ @Test public void fridayZohorIsJumaat(){assertEquals("Jumaat",AzanSchedule.next(List.of(day("04-Dec-2026")),myt("2026-12-04T07:48:00"),ALL).label());}
+ @Test public void nextEnabledPrayerOnWeekday(){assertEquals("Zohor",AzanSchedule.next(List.of(day("03-Dec-2026")),myt("2026-12-03T07:48:00"),ALL).label());}
  @Test public void skipsDisabledPrayers(){assertEquals("Maghrib",AzanSchedule.next(List.of(day("04-Dec-2026")),myt("2026-12-04T07:48:00"),List.of("fajr","maghrib")).label());}
  @Test public void exactTimeIsNotRepeated(){assertEquals("Asar",AzanSchedule.next(List.of(day("04-Dec-2026")),myt("2026-12-04T13:05:00"),ALL).label());}
  @Test public void crossesIntoTomorrow(){PrayerTimes.Event e=AzanSchedule.next(List.of(day("04-Dec-2026"),day("05-Dec-2026")),myt("2026-12-04T21:00:00"),ALL);assertEquals("Subuh",e.label());assertEquals(myt("2026-12-05T05:52:00"),e.epochMillis());}

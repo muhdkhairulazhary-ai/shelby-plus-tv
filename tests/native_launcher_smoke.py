@@ -279,7 +279,11 @@ class NativeSmoke:
         root = self.hierarchy("azan-stopped")
         if self.nodes(root, "UJIAN AZAN"):
             raise AssertionError("BACK did not stop the azan overlay")
-        self.report["azan"] = {"testServiceStarted": True, "overlayShown": True, "backStops": True,
+        self.key("KEYCODE_MENU")
+        self.settings_row("Kelantangan azan", "azan-volume-row")
+        self.settings_row("Mod jam", "clock-screen-row")
+        self.key("KEYCODE_BACK", 1.0)
+        self.report["azan"] = {"testServiceStarted": True, "overlayShown": True, "backStops": True, "volumeAndClockRows": True,
                                "audio": "built-in generated chime; no recording bundled"}
 
     def safe_area_checks(self):

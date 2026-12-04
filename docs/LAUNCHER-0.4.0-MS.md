@@ -23,7 +23,16 @@
 | Azan | Hidup / Mati (lalai: hidup apabila zon dipilih) |
 | Waktu azan | Pilih Subuh, Zohor, Asar, Maghrib, Isyak |
 | Suara azan | Fail azan sendiri, fail khas Subuh, atau bunyi loceng asas |
+| Kelantangan azan | 40–100% daripada kelantangan TV; azan naik perlahan-lahan ~3 saat |
 | Uji azan | Main sekarang pada kelantangan TV |
+
+Pada hari Jumaat, waktu Zohor dipaparkan sebagai **Jumaat** (Home, skrin azan, notifikasi).
+
+### Azan terbina dalam APK (binaan anda sendiri)
+
+Letak `azan.mp3` dan `azan-subuh.mp3` dalam `launcher/local-azan/` sebelum membina —
+lihat [fail azan](AZAN-FILES-MS.md). Folder itu diabaikan oleh git, jadi rakaman tidak
+masuk ke repo awam. Urutan: fail pilihan di Tetapan → fail terbina → bunyi loceng asas.
 
 **Fail azan:** APK tidak membundel rakaman azan pihak lain. Salin fail MP3/M4A
 azan ke USB atau storan TV, kemudian *Suara azan → Pilih fail azan*. Fail disalin
@@ -39,6 +48,13 @@ Kelantangan mengikut kelantangan media TV (butang volume remote).
 - Banner aplikasi tanpa teks bertindih; nama aplikasi yang difokus di baris kapsyen.
 - Jalur waktu solat tanpa kotak; waktu seterusnya ditanda warna aksen.
 - Tetapan dikumpulkan: Waktu solat & azan, Paparan, TV.
+
+## Mod jam
+
+Selepas 10 minit (boleh tukar: Mati / 5 / 10 / 30) tanpa remote di Home, skrin bertukar
+kepada jam besar, tarikh dan solat seterusnya di atas latar hitam. Kedudukannya beralih
+sedikit setiap minit untuk mengelakkan kesan "burn-in". Mana-mana butang kembali ke Home
+tanpa membuka apa-apa. Azan tetap muncul di atas mod jam.
 
 ## Kebenaran baharu
 

@@ -78,6 +78,7 @@ public final class MainActivity extends Activity {
     private final List<AppsCatalog.App> apps=new ArrayList<>();
     private final List<View> dockViews=new ArrayList<>();
     private List<AppsCatalog.App> dockApps=new ArrayList<>();
+    private View clockSaver;private TextView saverClock,saverDate,saverPrayer;private long lastInput=android.os.SystemClock.elapsedRealtime(),saverMoved;
     private View appGrid,azanOverlay,lastDockFocus,settingsButton,allAppsButton,inputsButton;
     private boolean compact,resumed,loading;
     private int reloadGeneration;
@@ -85,7 +86,7 @@ public final class MainActivity extends Activity {
     private Bitmap wallpaper;
     private final BroadcastReceiver packageChanges=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){loadApps();}};
     private final Runnable tick=new Runnable(){@Override public void run(){
-        updateClockAndPrayer();syncAzanOverlay();
+        updateClockAndPrayer();syncAzanOverlay();updateClockSaver();
         if(android.os.SystemClock.elapsedRealtime()>=nextDataRefresh){nextDataRefresh=android.os.SystemClock.elapsedRealtime()+60_000;Prayers.ensureFresh(MainActivity.this,MainActivity.this::updateClockAndPrayer);football.refresh();}
         if(resumed)handler.postDelayed(this,1000);
     }};
@@ -100,9 +101,9 @@ public final class MainActivity extends Activity {
         if(Build.VERSION.SDK_INT>=33)registerReceiver(packageChanges,filter,Context.RECEIVER_EXPORTED);else registerReceiver(packageChanges,filter);
         AzanScheduler.schedule(this);
     }
-    @Override protected void onResume(){super.onResume();resumed=true;handler.removeCallbacks(tick);handler.post(tick);Prayers.ensureFresh(this,this::updateClockAndPrayer);football.refresh();}
+    @Override protected void onResume(){super.onResume();resumed=true;lastInput=android.os.SystemClock.elapsedRealtime();handler.removeCallbacks(tick);handler.post(tick);Prayers.ensureFresh(this,this::updateClockAndPrayer);football.refresh();}
     @Override protected void onPause(){resumed=false;handler.removeCallbacks(tick);super.onPause();}
-    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);if(azanOverlay!=null)return;if(appGrid!=null)closeGrid();if(!dockViews.isEmpty())dockViews.get(Math.min(1,dockViews.size()-1)).requestFocus();}
+    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);lastInput=android.os.SystemClock.elapsedRealtime();if(clockSaver!=null)hideClockSaver();if(azanOverlay!=null)return;if(appGrid!=null)closeGrid();if(!dockViews.isEmpty())dockViews.get(Math.min(1,dockViews.size()-1)).requestFocus();}
     @Override public void onBackPressed(){if(azanOverlay!=null)AzanService.stop(this);else if(appGrid!=null)closeGrid();else if(!dockViews.isEmpty())dockViews.get(0).requestFocus();}
     @Override public boolean onKeyDown(int code,KeyEvent event){if(code==KeyEvent.KEYCODE_MENU&&azanOverlay==null){showSettings();return true;}return super.onKeyDown(code,event);}
     @Override protected void onDestroy(){resumed=false;handler.removeCallbacksAndMessages(null);unregisterReceiver(packageChanges);work.shutdownNow();football.close();super.onDestroy();}
@@ -285,6 +286,54 @@ public final class MainActivity extends Activity {
         }).setNegativeButton("Tutup",null).show();
     }
 
+    // ---------- clock screen (protects the panel when Home is left idle) ----------
+    @Override public void onUserInteraction(){super.onUserInteraction();lastInput=android.os.SystemClock.elapsedRealtime();}
+    @Override public boolean dispatchKeyEvent(KeyEvent event){
+        if(clockSaver!=null&&azanOverlay==null){
+            int key=event.getKeyCode();
+            if(key==KeyEvent.KEYCODE_VOLUME_UP||key==KeyEvent.KEYCODE_VOLUME_DOWN||key==KeyEvent.KEYCODE_VOLUME_MUTE)return super.dispatchKeyEvent(event);
+            lastInput=android.os.SystemClock.elapsedRealtime();if(event.getAction()==KeyEvent.ACTION_UP)hideClockSaver();return true; // Wake only; never act on the key.
+        }
+        return super.dispatchKeyEvent(event);
+    }
+    private void updateClockSaver(){
+        long now=android.os.SystemClock.elapsedRealtime();int minutes=preferences.clockSaver();
+        if(clockSaver==null){
+            if(minutes>0&&resumed&&hasWindowFocus()&&appGrid==null&&azanOverlay==null&&now-lastInput>=minutes*60_000L)showClockSaver();
+            return;
+        }
+        ZonedDateTime time=ZonedDateTime.now(PrayerTimes.ZONE);
+        setTextChanged(saverClock,time.format(DateTimeFormatter.ofPattern(preferences.clock24()?"HH:mm":"h:mm",Locale.ROOT)));
+        setTextChanged(saverDate,time.format(DateTimeFormatter.ofPattern("EEEE, d MMMM",MALAY)));
+        Prayers.Snapshot snapshot=Prayers.snapshot(this);
+        setTextChanged(saverPrayer,snapshot.nextEpochMillis()>0?snapshot.nextLabel()+"  "+Instant.ofEpochMilli(snapshot.nextEpochMillis()).atZone(PrayerTimes.ZONE).format(DateTimeFormatter.ofPattern("h:mm a",Locale.ENGLISH)):"");
+        if(now-saverMoved>=60_000)moveClockSaver();
+    }
+    private void showClockSaver(){
+        lastDockFocus=getCurrentFocus()!=null&&getCurrentFocus().getParent()==dock?getCurrentFocus():lastDockFocus;
+        FrameLayout screen=new FrameLayout(this);screen.setBackgroundColor(Color.BLACK);
+        LinearLayout box=vertical();box.setGravity(Gravity.CENTER_HORIZONTAL);
+        saverClock=text("",compact?84:104,WHITE);saverClock.setTypeface(face("sans-serif-thin"));saverClock.setAlpha(.82f);saverClock.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(saverClock,new LinearLayout.LayoutParams(-2,-2));
+        spacer(box,10);saverDate=text("",compact?14:16,MUTED);saverDate.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(saverDate,new LinearLayout.LayoutParams(-2,-2));
+        spacer(box,6);saverPrayer=text("",compact?14:16,ACCENT);saverPrayer.setAlpha(.8f);saverPrayer.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(saverPrayer,new LinearLayout.LayoutParams(-2,-2));
+        screen.addView(box,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));screen.setContentDescription("Mod jam. Tekan mana-mana butang untuk kembali.");
+        home.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        clockSaver=screen;root.addView(screen,new FrameLayout.LayoutParams(-1,-1));saverMoved=android.os.SystemClock.elapsedRealtime();
+        if(!preferences.reducedMotion()){screen.setAlpha(0);screen.animate().alpha(1).setDuration(800).start();}
+        updateClockSaver();
+    }
+    /** Shift the clock a little every minute so no pixel shows the same thing for hours. */
+    private void moveClockSaver(){
+        if(clockSaver==null)return;View box=((ViewGroup)clockSaver).getChildAt(0);saverMoved=android.os.SystemClock.elapsedRealtime();
+        float rangeX=Math.max(0,(root.getWidth()-box.getWidth())/2f-dp(40)),rangeY=Math.max(0,(root.getHeight()-box.getHeight())/2f-dp(30));
+        box.setTranslationX((float)((Math.random()*2-1)*rangeX));box.setTranslationY((float)((Math.random()*2-1)*rangeY));
+    }
+    private void hideClockSaver(){
+        if(clockSaver==null)return;root.removeView(clockSaver);clockSaver=null;
+        home.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        if(lastDockFocus!=null&&lastDockFocus.isAttachedToWindow())lastDockFocus.requestFocus();else if(!dockViews.isEmpty())dockViews.get(0).requestFocus();
+    }
+
     // ---------- azan on Home ----------
     private void syncAzanOverlay(){
         AzanService.Playing playing=AzanService.current();
@@ -292,6 +341,7 @@ public final class MainActivity extends Activity {
         else if(playing==null&&azanOverlay!=null)hideAzanOverlay();
     }
     private void showAzanOverlay(AzanService.Playing playing){
+        if(clockSaver!=null)hideClockSaver();
         if(appGrid!=null)closeGrid();
         lastDockFocus=getCurrentFocus()!=null&&getCurrentFocus().getParent()==dock?getCurrentFocus():lastDockFocus;
         home.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
@@ -330,6 +380,8 @@ public final class MainActivity extends Activity {
         addSetting(box,"Azan",!preferences.azan()?"Mati":enabled.isEmpty()?"Hidup  ·  tiada waktu dipilih":"Hidup  ·  "+prayerNames(enabled),()->{preferences.azan(!preferences.azan());AzanScheduler.schedule(this);if(!preferences.azan())AzanService.stop(this);dialog.dismiss();showSettings();});
         addSetting(box,"Waktu azan",enabled.size()==PrayerTimes.KEYS.length?"Semua 5 waktu":enabled.size()+" daripada 5 waktu",()->{dialog.dismiss();choosePrayers();});
         addSetting(box,"Suara azan",soundSummary(),()->{dialog.dismiss();chooseSound();});
+        addSetting(box,"Kelantangan azan",preferences.azanVolume()+"% daripada kelantangan TV  ·  naik perlahan-lahan",()->{dialog.dismiss();int[] levels={40,60,80,100};int at=3;for(int i=0;i<levels.length;i++)if(levels[i]==preferences.azanVolume())at=i;
+            new AlertDialog.Builder(this).setTitle("Kelantangan azan").setSingleChoiceItems(new String[]{"40% — perlahan","60%","80%","100% — sama seperti TV"},at,(d,which)->{preferences.azanVolume(levels[which]);d.dismiss();showSettings();}).setNegativeButton("Batal",(d,w)->showSettings()).show();});
         addSetting(box,AzanService.current()==null?"Uji azan":"Hentikan azan","Main sekarang pada kelantangan TV",()->{dialog.dismiss();if(AzanService.current()!=null)AzanService.stop(this);else{AzanService.start(this,"test","Uji azan",System.currentTimeMillis(),"");handler.postDelayed(this::syncAzanOverlay,400);}});
         if(!AzanScheduler.exactAllowed(this)&&Build.VERSION.SDK_INT>=Build.VERSION_CODES.S)addSetting(box,"Benarkan penggera tepat","Supaya azan tepat pada waktunya",()->{dialog.dismiss();if(!safeIntent(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())),null))toast("Tetapan penggera tidak tersedia pada TV ini.");});
         spacer(box,10);section(box,"PAPARAN");
@@ -337,6 +389,8 @@ public final class MainActivity extends Activity {
         addSetting(box,"Jam 24 jam",preferences.clock24()?"Aktif":"Format 12 jam",()->{preferences.toggle("clock24");updateClockAndPrayer();dialog.dismiss();showSettings();});
         addSetting(box,"Wallpaper",preferences.wallpaper()?"Aktif":"Latar minimal",()->{preferences.toggle("wallpaper");backdrop.invalidate();dialog.dismiss();showSettings();});
         addSetting(box,"Pilih gambar sendiri","Daripada storan atau USB",()->{dialog.dismiss();pickWallpaper();});
+        addSetting(box,"Mod jam",preferences.clockSaver()==0?"Mati":"Selepas "+preferences.clockSaver()+" minit tanpa remote di Home",()->{dialog.dismiss();int[] options={0,5,10,30};int at=2;for(int i=0;i<options.length;i++)if(options[i]==preferences.clockSaver())at=i;
+            new AlertDialog.Builder(this).setTitle("Mod jam").setSingleChoiceItems(new String[]{"Mati","5 minit","10 minit","30 minit"},at,(d,which)->{preferences.clockSaver(options[which]);lastInput=android.os.SystemClock.elapsedRealtime();d.dismiss();showSettings();}).setNegativeButton("Batal",(d,w)->showSettings()).show();});
         addSetting(box,"Gerakan ringkas",preferences.reducedMotion()?"Aktif":"Animasi lembut",()->{preferences.toggle("reducedMotion");dialog.dismiss();showSettings();});
         spacer(box,10);section(box,"TV");
         addSetting(box,"Tetapan TV","Rangkaian, audio dan peranti",()->{dialog.dismiss();safeIntent(new Intent(Settings.ACTION_SETTINGS),"Tetapan TV tidak tersedia");});
@@ -356,10 +410,11 @@ public final class MainActivity extends Activity {
         List<String> names=new ArrayList<>();for(int i=0;i<PrayerTimes.KEYS.length;i++)if(keys.contains(PrayerTimes.KEYS[i]))names.add(PrayerTimes.LABELS[i]);return TextUtils.join(", ",names);
     }
     private String soundSummary(){
-        String main=AzanSound.has(this,AzanSound.DEFAULT)?preferences.azanSoundName(AzanSound.DEFAULT):"";
-        String fajr=AzanSound.has(this,AzanSound.FAJR)?preferences.azanSoundName(AzanSound.FAJR):"";
-        String summary=AzanSound.has(this,AzanSound.DEFAULT)?(main.isEmpty()?"Fail azan pilihan anda":main):"Bunyi loceng asas  ·  pilih fail azan (MP3) dari USB";
-        if(AzanSound.has(this,AzanSound.FAJR))summary+="  ·  Subuh: "+(fajr.isEmpty()?"fail khas":fajr);
+        boolean picked=AzanSound.has(this,AzanSound.DEFAULT),pickedFajr=AzanSound.has(this,AzanSound.FAJR);
+        boolean bundled=AzanSound.hasAsset(this,AzanSound.ASSET_DEFAULT),bundledFajr=AzanSound.hasAsset(this,AzanSound.ASSET_FAJR);
+        String main=preferences.azanSoundName(AzanSound.DEFAULT),fajr=preferences.azanSoundName(AzanSound.FAJR);
+        String summary=picked?(main.isEmpty()?"Fail azan pilihan anda":main):bundled?"Azan terbina dalam APK":"Bunyi loceng asas  ·  pilih fail azan (MP3) dari USB";
+        if(pickedFajr)summary+="  ·  Subuh: "+(fajr.isEmpty()?"fail khas":fajr);else if(bundledFajr)summary+="  ·  Subuh: azan Subuh terbina";
         return summary;
     }
     private void choosePrayers(){
@@ -374,7 +429,7 @@ public final class MainActivity extends Activity {
         options.add(AzanSound.has(this,AzanSound.DEFAULT)?"Tukar fail azan…":"Pilih fail azan…");actions.add(()->pickAudio(REQUEST_AZAN));
         options.add(AzanSound.has(this,AzanSound.FAJR)?"Tukar fail azan Subuh…":"Pilih fail azan Subuh (pilihan)…");actions.add(()->pickAudio(REQUEST_AZAN_FAJR));
         if(AzanSound.has(this,AzanSound.FAJR)){options.add("Buang fail azan Subuh");actions.add(()->{AzanSound.clear(this,AzanSound.FAJR);preferences.azanSoundName(AzanSound.FAJR,"");toast("Subuh menggunakan fail azan biasa.");});}
-        if(AzanSound.has(this,AzanSound.DEFAULT)){options.add("Guna bunyi loceng asas");actions.add(()->{AzanSound.clear(this,AzanSound.DEFAULT);preferences.azanSoundName(AzanSound.DEFAULT,"");toast("Bunyi loceng asas digunakan.");});}
+        if(AzanSound.has(this,AzanSound.DEFAULT)){boolean bundled=AzanSound.hasAsset(this,AzanSound.ASSET_DEFAULT);options.add(bundled?"Guna azan terbina dalam APK":"Guna bunyi loceng asas");actions.add(()->{AzanSound.clear(this,AzanSound.DEFAULT);preferences.azanSoundName(AzanSound.DEFAULT,"");toast(bundled?"Azan terbina digunakan.":"Bunyi loceng asas digunakan.");});}
         new AlertDialog.Builder(this).setTitle("Suara azan").setItems(options.toArray(new String[0]),(d,which)->actions.get(which).run()).setNegativeButton("Tutup",null).show();
     }
     private void pickAudio(int request){

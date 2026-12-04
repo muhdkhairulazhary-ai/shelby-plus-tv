@@ -21,10 +21,24 @@ final class AzanSound {
 
     static File file(Context c,String kind){return new File(c.getFilesDir(),"azan-"+kind+".audio");}
     static boolean has(Context c,String kind){File f=file(c,kind);return f.isFile()&&f.length()>0;}
-    /** The user's Subuh file for Subuh, else their general file, else null (use the chime). */
-    static File forPrayer(Context c,String key){
-        if(PrayerTimes.KEYS[0].equals(key)&&has(c,FAJR))return file(c,FAJR);
-        return has(c,DEFAULT)?file(c,DEFAULT):null;
+    static final String ASSET_DEFAULT="azan.mp3",ASSET_FAJR="azan-subuh.mp3";
+    /** A file in private storage or an asset bundled from launcher/local-azan at build time. */
+    record Source(File file,String asset) {}
+    /**
+     * Subuh: picked Subuh file, bundled Subuh, then the general sound. Others: picked file,
+     * bundled azan. Null means the generated chime.
+     */
+    static Source forPrayer(Context c,String key){
+        if(PrayerTimes.KEYS[0].equals(key)){
+            if(has(c,FAJR))return new Source(file(c,FAJR),null);
+            if(hasAsset(c,ASSET_FAJR))return new Source(null,ASSET_FAJR);
+        }
+        if(has(c,DEFAULT))return new Source(file(c,DEFAULT),null);
+        if(hasAsset(c,ASSET_DEFAULT))return new Source(null,ASSET_DEFAULT);
+        return null;
+    }
+    static boolean hasAsset(Context c,String name){
+        try(android.content.res.AssetFileDescriptor fd=c.getAssets().openFd(name)){return fd.getLength()>0;}catch(IOException|RuntimeException e){return false;}
     }
     static void copy(Context c,Uri source,String kind)throws IOException{
         File target=file(c,kind),temp=new File(c.getFilesDir(),"azan-"+kind+".tmp");long total=0;

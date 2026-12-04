@@ -33,6 +33,7 @@ public final class AzanService extends Service {
     private final Handler handler=new Handler(Looper.getMainLooper());
     private MediaPlayer player;
     private AudioFocusRequest focus;
+    private float volume=1f;
 
     static Playing current(){return current;}
     static void start(Context c,String key,String label,long at,String zone){
@@ -55,25 +56,34 @@ public final class AzanService extends Service {
             .setOnAudioFocusChangeListener(change->{if(change==AudioManager.AUDIOFOCUS_LOSS)stopSelf();},handler).build();
         if(audio==null||audio.requestAudioFocus(focus)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED){focus=null;stopSelf();return START_NOT_STICKY;}
         current=new Playing(key,label,intent.getLongExtra(EXTRA_AT,System.currentTimeMillis()),zone);
-        File chosen=AzanSound.forPrayer(this,key);
+        AzanSound.Source chosen=AzanSound.forPrayer(this,key);
+        volume=new LauncherPreferences(this).azanVolume()/100f;
         if(chosen==null||!play(chosen,attributes))playChime(attributes);
         handler.postDelayed(this::stopSelf,MAX_MS);
         if(!"test".equals(key))Toast.makeText(this,"Masuk waktu "+label,Toast.LENGTH_LONG).show();
         return START_NOT_STICKY;
     }
-    private boolean play(File file,AudioAttributes attributes){
+    private boolean play(AzanSound.Source source,AudioAttributes attributes){
         release();
         try{
-            MediaPlayer next=new MediaPlayer();player=next;next.setAudioAttributes(attributes);next.setDataSource(file.getAbsolutePath());
-            next.setOnPreparedListener(MediaPlayer::start);next.setOnCompletionListener(p->stopSelf());
-            boolean custom=!file.getName().startsWith("azan-chime");
+            MediaPlayer next=new MediaPlayer();player=next;next.setAudioAttributes(attributes);
+            if(source.asset()!=null){try(android.content.res.AssetFileDescriptor fd=getAssets().openFd(source.asset())){next.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());}}
+            else next.setDataSource(source.file().getAbsolutePath());
+            next.setOnPreparedListener(p->{p.setVolume(0,0);p.start();fadeIn(p,0);});next.setOnCompletionListener(p->stopSelf());
+            boolean custom=source.file()==null||!source.file().getName().startsWith("azan-chime");
             next.setOnErrorListener((p,what,extra)->{if(custom)handler.post(()->playChime(attributes));else stopSelf();return true;});
             next.prepareAsync();return true;
         }catch(Exception e){release();return false;}
     }
     private void playChime(AudioAttributes attributes){
-        try{if(play(AzanSound.chime(this),attributes))return;}catch(Exception ignored){}
+        try{if(play(new AzanSound.Source(AzanSound.chime(this),null),attributes))return;}catch(Exception ignored){}
         stopSelf();
+    }
+    /** Rise to the chosen level over about three seconds, never a sudden blast. */
+    private void fadeIn(MediaPlayer target,int step){
+        if(target!=player)return;float level=volume*Math.min(1f,(step+1)/15f);
+        try{target.setVolume(level,level);}catch(RuntimeException e){return;}
+        if(step<14)handler.postDelayed(()->fadeIn(target,step+1),200);
     }
     private void release(){if(player!=null){try{player.release();}catch(RuntimeException ignored){}player=null;}}
     private void goForeground(String label,String zone){
