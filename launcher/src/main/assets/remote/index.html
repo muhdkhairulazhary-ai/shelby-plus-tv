@@ -82,6 +82,17 @@ select{width:100%;appearance:none;background:var(--ink);color:var(--white);borde
     </div>
   </div>
 
+  <div class="card">
+    <p class="eyebrow">Gambar skrin TV</p>
+    <button class="primary" style="width:100%" id="shotBtn"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Ambil gambar skrin</button>
+    <p class="sub" id="shotMsg" style="margin:10px 0 0;font-size:13px;color:var(--muted)" hidden></p>
+    <div id="shotBox" hidden style="margin-top:12px">
+      <img id="shotImg" alt="Gambar skrin TV" style="width:100%;border-radius:12px;border:1px solid var(--line);display:block">
+      <a class="btn" id="shotSave" download style="margin-top:10px;text-decoration:none">Simpan ke telefon</a>
+      <p class="note" style="margin-top:8px">iPhone: tekan lama gambar → Simpan ke Foto.</p>
+    </div>
+  </div>
+
   <div class="card" id="azanCard">
     <p class="eyebrow">Azan</p>
     <div class="row"><div><div class="label">Azan automatik</div><div class="sub" id="azanSub"></div></div><button class="switch" id="azanSwitch" aria-label="Azan"></button></div>
@@ -169,6 +180,19 @@ $('wallFile').onchange=()=>{const f=$('wallFile').files[0];if(!f)return;if(f.siz
   x.upload.onprogress=e=>{if(e.lengthComputable)bar.firstChild.style.width=(e.loaded/e.total*100)+'%';};
   x.onload=()=>{bar.style.display='none';let d={};try{d=JSON.parse(x.responseText);}catch(e){}if(x.status===200){render(d);toast('Wallpaper ditukar di TV');}else toast(d.error||'Upload gagal',true);};
   x.onerror=()=>{bar.style.display='none';toast('Sambungan terputus',true);};x.send(f);};
+let shotTimer=null;
+$('shotBtn').onclick=async()=>{
+  $('shotBtn').disabled=true;$('shotMsg').hidden=false;$('shotMsg').textContent='Mengambil gambar skrin…';
+  try{await api('/api/screenshot',{});}catch(e){$('shotBtn').disabled=false;$('shotMsg').textContent=e.message;return;}
+  const started=Date.now();clearInterval(shotTimer);
+  shotTimer=setInterval(async()=>{
+    let st;try{st=await api('/api/screenshot');}catch(e){return;}
+    $('shotMsg').textContent=st.message;
+    if(st.status==='ready'||st.status==='error'||Date.now()-started>45000){clearInterval(shotTimer);$('shotBtn').disabled=false;
+      if(st.status==='ready'){const url='/api/screenshot/image?id='+encodeURIComponent(st.id);$('shotImg').src=url+'&t='+Date.now();$('shotSave').href=url;$('shotSave').setAttribute('download',st.id+'.png');$('shotBox').hidden=false;$('shotMsg').hidden=true;toast('Gambar skrin diambil');}
+      else if(st.status!=='error')$('shotMsg').textContent='Tiada jawapan dari TV';}
+  },700);
+};
 $('stateSel').onchange=fillZones;
 $('zoneBtn').onclick=()=>post('/api/zone',{code:$('zoneSel').value},'Mengambil jadual '+$('zoneSel').value+'…');
 $('pairBtn').onclick=async()=>{try{await api('/api/pair',{code:$('code').value});toast('Disambung');refresh();}catch(e){toast(e.message,true);}};

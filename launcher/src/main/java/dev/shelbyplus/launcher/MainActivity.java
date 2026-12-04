@@ -124,12 +124,26 @@ public final class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this);scroll.addView(trace);scroll.setFocusable(true);scroll.setOnClickListener(v->safeIntent(new Intent(Settings.ACTION_SETTINGS),null));box.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         setContentView(box);scroll.requestFocus();
     }
-    @Override protected void onResume(){super.onResume();if(failed)return;{String z=Prayers.zone(this);if(!z.isEmpty())Weather.refresh(this,z,this::updateClockAndPrayer);}resumed=true;lastInput=android.os.SystemClock.elapsedRealtime();handler.removeCallbacks(tick);handler.post(tick);Prayers.ensureFresh(this,this::updateClockAndPrayer);football.refresh();}
-    @Override protected void onPause(){if(failed){super.onPause();return;}resumed=false;handler.removeCallbacks(tick);super.onPause();}
+    @Override protected void onResume(){super.onResume();if(failed)return;Screenshots.home=this::captureHome;{String z=Prayers.zone(this);if(!z.isEmpty())Weather.refresh(this,z,this::updateClockAndPrayer);}resumed=true;lastInput=android.os.SystemClock.elapsedRealtime();handler.removeCallbacks(tick);handler.post(tick);Prayers.ensureFresh(this,this::updateClockAndPrayer);football.refresh();}
+    @Override protected void onPause(){homeFront=false;if(failed){super.onPause();return;}resumed=false;handler.removeCallbacks(tick);super.onPause();}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elapsedRealtime();if(clockSaver!=null)hideClockSaver();if(azanOverlay!=null)return;if(appGrid!=null)closeGrid();if(!dockViews.isEmpty())dockViews.get(Math.min(1,dockViews.size()-1)).requestFocus();}
     @Override public void onBackPressed(){if(failed){super.onBackPressed();return;}if(azanOverlay!=null)AzanService.stop(this);else if(appGrid!=null)closeGrid();else if(!dockViews.isEmpty())dockViews.get(0).requestFocus();}
     @Override public boolean onKeyDown(int code,KeyEvent event){if(failed)return super.onKeyDown(code,event);if(code==KeyEvent.KEYCODE_MENU&&azanOverlay==null){showSettings();return true;}return super.onKeyDown(code,event);}
-    @Override protected void onDestroy(){resumed=false;handler.removeCallbacksAndMessages(null);if(receiverRegistered)unregisterReceiver(packageChanges);if(failed){work.shutdownNow();super.onDestroy();return;}work.shutdownNow();football.close();super.onDestroy();}
+    @Override protected void onDestroy(){resumed=false;if(Screenshots.home!=null)Screenshots.home=null;handler.removeCallbacksAndMessages(null);if(receiverRegistered)unregisterReceiver(packageChanges);if(failed){work.shutdownNow();super.onDestroy();return;}work.shutdownNow();football.close();super.onDestroy();}
+
+    // ---------- screenshot of Home itself (instant, no permission) ----------
+    private volatile boolean homeFront;
+    @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);homeFront=focus&&resumed&&!failed;}
+    private boolean captureHome(){
+        if(!homeFront)return false;
+        handler.post(()->{
+            View v=getWindow().getDecorView();if(v.getWidth()<=0){Screenshots.fail("Skrin belum sedia");return;}
+            Bitmap b=Bitmap.createBitmap(v.getWidth(),v.getHeight(),Bitmap.Config.ARGB_8888);
+            try{android.view.PixelCopy.request(getWindow(),b,result->{if(result==android.view.PixelCopy.SUCCESS)work.execute(()->Screenshots.save(getApplicationContext(),b));else{b.recycle();Screenshots.fail("Gambar skrin gagal");}},handler);}
+            catch(RuntimeException e){b.recycle();Screenshots.fail("Gambar skrin gagal");}
+        });
+        return true;
+    }
 
     // ---------- small view helpers ----------
     private int dp(float value){return Math.round(value*getResources().getDisplayMetrics().density);}

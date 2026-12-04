@@ -10,6 +10,9 @@ Kawal Shelby+ dari browser telefon dalam Wi-Fi rumah — tiada aplikasi perlu di
 
 ## Boleh buat
 - Home, kuat/perlahan, senyap
+- **Gambar skrin TV** (0.5.1): di Home terus diambil; dalam aplikasi lain, Android minta
+  pengesahan di TV setiap kali (tekan OK pada "Mula sekarang"). Kandungan dilindungi
+  (contoh Netflix) mungkin keluar hitam. Gambar boleh disimpan ke telefon.
 - Azan: hidup/mati, uji/hentikan, kelantangan 40–100%
 - **Upload azan** dan **azan Subuh** terus dari telefon (MP3/M4A, < 40 MB). Fail yang
   bukan audio (contoh halaman HTML dari laman muat turun) ditolak.

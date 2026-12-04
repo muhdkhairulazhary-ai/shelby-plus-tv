@@ -11,7 +11,7 @@ kepada TV pengguna.
 |---|---|
 | applicationId | dev.shelbyplus.launcher |
 | Aktiviti | dev.shelbyplus.launcher.MainActivity |
-| Versi | 0.5.0 / code 8 |
+| Versi | 0.5.1 / code 9 |
 | Modul | :launcher |
 | Minimum Android | 8 / API 26 |
 | compileSdk / targetSdk | 34 / 34 |

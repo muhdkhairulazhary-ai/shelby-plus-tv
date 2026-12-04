@@ -349,6 +349,26 @@ class NativeSmoke:
         if status != 400:
             raise AssertionError("A non-audio upload was accepted")
         self.key("KEYCODE_BACK", 0.8)
+        # Screenshot of Home: instant, from Shelby+'s own window, downloadable by the phone.
+        time.sleep(1.0)
+        status, body, _ = self.http("POST", "/api/screenshot", b"{}", auth)
+        shot = {}
+        for _ in range(20):
+            time.sleep(0.5)
+            shot = json.loads(self.http("GET", "/api/screenshot", headers={"Cookie": cookie})[1])
+            if shot.get("status") in ("ready", "error"):
+                break
+        if shot.get("status") != "ready":
+            raise AssertionError(f"Home screenshot not ready: {shot}")
+        status, png, headers = self.http("GET", "/api/screenshot/image?id=" + shot["id"], headers={"Cookie": cookie})
+        if status != 200 or png[:8] != b"\x89PNG\r\n\x1a\n":
+            raise AssertionError("Screenshot image is not a PNG")
+        import struct as _s
+        w, h = _s.unpack(">II", png[16:24])
+        (self.out / "remote-screenshot.png").write_bytes(png)
+        if self.http("GET", "/api/screenshot/image?id=../../shared_prefs/x", headers={"Cookie": cookie})[0] != 404:
+            raise AssertionError("Screenshot id path was not validated")
+        self.report["remoteScreenshot"] = {"homeInstant": True, "size": [w, h]}
         # From another app: remote Home must bring Shelby+ back; remote azan test must play.
         self.shell("am", "start", "-W", "-a", "android.settings.SETTINGS")
         time.sleep(1.5)
@@ -364,6 +384,29 @@ class NativeSmoke:
         time.sleep(2)
         top = self.shell("dumpsys", "activity", "activities")
         home_back = bool(re.search(r"(topResumedActivity|mResumedActivity|ResumedActivity).*dev\.shelbyplus\.launcher", top))
+        # Screenshot over another app needs Android's consent on the TV; try it, report honestly.
+        self.shell("am", "start", "-W", "-a", "android.settings.SETTINGS")
+        time.sleep(1.5)
+        self.http("POST", "/api/screenshot", b"{}", auth)
+        consent = None
+        for _ in range(10):
+            time.sleep(0.6)
+            root = self.hierarchy("screenshot-consent")
+            consent = next((n for n in root.iter("node") if n.get("text", "").lower() in ("start now", "mula sekarang", "mulakan sekarang")), None)
+            if consent is not None:
+                break
+        if consent is not None:
+            self.screenshot("screenshot-consent")
+            self.tap_node(root, consent.get("text"))
+        result = {}
+        for _ in range(20):
+            time.sleep(0.5)
+            result = json.loads(self.http("GET", "/api/screenshot", headers={"Cookie": cookie})[1])
+            if result.get("status") in ("ready", "error"):
+                break
+        self.report["remoteScreenshot"]["otherApp"] = {"consentShown": consent is not None, "result": result.get("status"), "message": result.get("message")}
+        self.shell("am", "start", "-W", "-n", COMPONENT)
+        time.sleep(1.0)
         self.report["remote"] = {"pagesServed": True, "pairing": True, "headerGuard": True, "originGuard": True,
                                  "dnsRebindingGuard": True, "audioUpload": True, "nonAudioRejected": True,
                                  "azanTestFromBackground": playing, "homeFromBackground": home_back}
@@ -532,7 +575,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.5.0", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.5.1", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:
