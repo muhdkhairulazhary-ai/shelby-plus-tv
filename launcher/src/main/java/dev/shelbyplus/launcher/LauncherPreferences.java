@@ -73,4 +73,7 @@ final class LauncherPreferences {
     // Reconnect ADB Tools quietly when Shelby+ starts, once the owner has connected before.
     boolean adbAuto(){return preferences.getBoolean("adbAuto",false);}
     void adbAuto(boolean on){preferences.edit().putBoolean("adbAuto",on).apply();}
+    // Show apps used lately when no app publishes Watch Next (off: the row shows real "continue watching" only).
+    boolean recentFallback(){return preferences.getBoolean("recentFallback",false);}
+    void recentFallback(boolean on){preferences.edit().putBoolean("recentFallback",on).apply();}
 }
