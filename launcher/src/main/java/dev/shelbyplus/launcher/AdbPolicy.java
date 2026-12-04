@@ -116,7 +116,6 @@ final class AdbPolicy {
         checked(own);List<String> out=new ArrayList<>();
         out.add("pm grant "+own+" android.permission.WRITE_SECURE_SETTINGS");
         out.add("appops set "+own+" WRITE_SETTINGS allow");
-        out.add("pm grant "+own+" android.permission.ACCESS_FINE_LOCATION");
         if(sdk>=31)out.add("pm grant "+own+" android.permission.BLUETOOTH_CONNECT");
         return out;
     }
