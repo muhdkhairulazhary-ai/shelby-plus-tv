@@ -65,4 +65,12 @@ final class LauncherPreferences {
     // Favourite-team alerts (15 minutes before, goals, full time).
     boolean matchAlerts(){return preferences.getBoolean("matchAlerts",true);}
     void matchAlerts(boolean on){preferences.edit().putBoolean("matchAlerts",on).commit();}
+    // Teruskan menonton row on Home (needs READ_TV_LISTINGS).
+    boolean watchNext(){return preferences.getBoolean("watchNext",true);}
+    void watchNext(boolean on){preferences.edit().putBoolean("watchNext",on).apply();}
+    boolean watchAsked(){return preferences.getBoolean("watchAsked",false);}
+    void watchAsked(boolean v){preferences.edit().putBoolean("watchAsked",v).apply();}
+    // Reconnect ADB Tools quietly when Shelby+ starts, once the owner has connected before.
+    boolean adbAuto(){return preferences.getBoolean("adbAuto",false);}
+    void adbAuto(boolean on){preferences.edit().putBoolean("adbAuto",on).apply();}
 }

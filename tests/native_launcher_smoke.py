@@ -546,6 +546,32 @@ class NativeSmoke:
         self.report["dockScroll"]={"installedTestApps":8,"visited":visited,"reachedAllApps":True,"returnedToFirst":True,"insideSafeArea":True,"focusPreservedOnPackageRefresh":True}
         self.key("KEYCODE_DPAD_RIGHT")
 
+    def watch_next_checks(self):
+        # A real app (test fixture) publishes a Watch Next row through Android's TV provider.
+        fixture = "dev.shelbyplus.dockfixture.dock01/dev.shelbyplus.dockfixture.MainActivity"
+        self.shell("am", "start", "-W", "-n", fixture, "--ez", "watchnext", "true")
+        time.sleep(2)
+        self.shell("am", "start", "-W", "-n", COMPONENT)
+        root = self.wait_for("Teruskan menonton", "watch-next", timeout=25)
+        label = ""
+        for _ in range(4):
+            self.key("KEYCODE_DPAD_UP", 0.6)
+            label = self.focus(self.hierarchy("watch-next-focus"), "watch-next-focus")
+            if label.startswith("Ujian Teruskan Menonton"):
+                break
+        if not label.startswith("Ujian Teruskan Menonton"):
+            raise AssertionError(f"D-pad did not reach the Teruskan menonton card (focus: {label})")
+        time.sleep(0.8)
+        self.screenshot("watch-next")
+        self.key("KEYCODE_DPAD_CENTER", 2.5)
+        top = self.shell("dumpsys", "activity", "activities")
+        opened = bool(re.search(r"(topResumedActivity|mResumedActivity|ResumedActivity).*dockfixture\.dock01", top))
+        self.report["watchNext"] = {"cardShown": True, "cardLabel": label, "openedApp": opened}
+        if not opened:
+            raise AssertionError("OK on the Teruskan menonton card did not open its app")
+        self.shell("am", "start", "-W", "-n", COMPONENT)
+        time.sleep(1)
+
     def adb_tools_checks(self):
         # Best effort (reported, never fails the run): put the emulator's adbd on TCP 5555 like a TV
         # with network debugging, then connect from the real ADB Tools row and accept the real prompt.
@@ -644,6 +670,8 @@ class NativeSmoke:
         (self.out / "package.txt").write_text(package_dump, encoding="utf-8")
         if f"versionName={self.args.version}" not in package_dump:
             raise AssertionError(f"Installed launcher version is not {self.args.version}")
+        # Stands in for the one-off permission (asked on the TV, or granted through ADB Tools).
+        self.shell("pm", "grant", PACKAGE, "android.permission.READ_TV_LISTINGS", check=False)
         self.report["homeBeforeLaunch"] = self.home_handler()
         self.run("logcat", "-c")
         self.key("KEYCODE_WAKEUP", 0.1)
@@ -729,6 +757,8 @@ class NativeSmoke:
         self.azan_checks()
         self.remote_checks()
         self.safe_area_checks()
+        if self.args.fixture_dir:
+            self.watch_next_checks()
         if self.args.zone:
             self.configure_prayer()
         self.resumed()
@@ -758,7 +788,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.10.0", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.11.0", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:

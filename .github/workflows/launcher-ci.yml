@@ -86,8 +86,8 @@ jobs:
       - name: Key screenshots in the log (on request)
         if: always() && inputs.log_screenshots
         run: |
-          [ -f native-preview/native-report.json ] && python3 -c "import json;r=json.load(open('native-preview/native-report.json'));print('REPORT',json.dumps({k:r.get(k) for k in ('status','azanScreenOverApp','error')}))"
-          for f in azan-overlay azan-over-app; do
+          [ -f native-preview/native-report.json ] && python3 -c "import json;r=json.load(open('native-preview/native-report.json'));print('REPORT',json.dumps({k:r.get(k) for k in ('status','watchNext','error')}))"
+          for f in watch-next home-prayer-zone; do
             [ -f "native-preview/$f.png" ] || continue
             echo "=== SCREENSHOT $f"; base64 -w 900 "native-preview/$f.png"; echo; echo "=== END $f"
           done
