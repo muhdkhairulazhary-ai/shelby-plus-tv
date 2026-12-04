@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Shelby+">
+<title>Shelby+ Remote</title>
+<style>
+:root{--ink:#0b0f12;--card:#141a1e;--line:#232b30;--white:#f2f4f3;--muted:#8f9a9c;--accent:#d0f590;--danger:#ff8a80}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--ink);color:var(--white);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{padding:calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 28px);max-width:520px;margin:0 auto}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
+.brand{font-weight:600;font-size:20px;letter-spacing:.02em}.brand b{color:var(--accent);font-weight:600}
+.status{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:7px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}.dot.on{background:var(--accent)}
+.eyebrow{font-size:11px;letter-spacing:.16em;color:var(--muted);text-transform:uppercase;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px}
+.next{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.next .name{font-size:30px;font-weight:300}.next .time{color:var(--muted)}.next .left{color:var(--accent);margin-left:auto;font-variant-numeric:tabular-nums}
+.strip{display:grid;grid-template-columns:repeat(5,1fr);margin-top:14px;text-align:center;font-size:12px;color:var(--muted)}
+.strip div b{display:block;color:var(--white);font-weight:400;font-size:14px;margin-top:2px}.strip .is-next,.strip .is-next b{color:var(--accent)}
+.strip .past{opacity:.45}
+.pad{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+button,.btn{appearance:none;border:1px solid var(--line);background:var(--card);color:var(--white);border-radius:14px;padding:14px 10px;font:inherit;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px}
+button:active{transform:scale(.97);background:#1c2328}
+button.primary{background:var(--accent);color:#0b0f12;border-color:var(--accent);font-weight:600}
+button.home{grid-column:1/-1;min-height:64px;font-size:17px}
+button.ghost{background:transparent}
+button:disabled{opacity:.45}
+svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0;padding-top:0}
+.row .label{font-size:15px}.row .sub{font-size:12px;color:var(--muted);margin-top:2px;word-break:break-word}
+.switch{position:relative;width:52px;height:30px;border-radius:15px;background:#2a3338;border:0;padding:0;min-height:0;flex:none}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--white);transition:left .15s}
+.switch.on{background:var(--accent)}.switch.on::after{left:25px;background:#0b0f12}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{min-height:38px;padding:8px 14px;border-radius:19px;font-size:14px}.chip.on{background:var(--white);color:#0b0f12;border-color:var(--white)}
+.actions{display:flex;gap:8px;flex:none}.actions button{min-height:40px;padding:8px 14px;font-size:14px}
+.apps{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.app{flex-direction:column;gap:6px;padding:10px 4px;min-height:86px;font-size:11px;color:var(--muted);text-align:center;line-height:1.2}
+.app img{width:40px;height:40px;object-fit:contain}
+.app span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+select{width:100%;appearance:none;background:var(--ink);color:var(--white);border:1px solid var(--line);border-radius:12px;padding:13px;font:inherit;margin-bottom:10px}
+.progress{height:4px;border-radius:2px;background:var(--line);overflow:hidden;margin-top:10px;display:none}.progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+.note{font-size:12px;color:var(--muted);text-align:center;margin-top:18px}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 20px);transform:translateX(-50%) translateY(20px);background:var(--white);color:#0b0f12;padding:12px 18px;border-radius:14px;font-size:14px;opacity:0;transition:.2s;pointer-events:none;max-width:90%;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}.toast.err{background:var(--danger)}
+#pair{text-align:center;padding-top:8vh}
+#pair h1{font-weight:300;font-size:30px;margin:0 0 8px}#pair p{color:var(--muted);margin:0 0 26px}
+#code{width:100%;font-size:34px;letter-spacing:.4em;text-align:center;padding:16px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--white);margin-bottom:14px;font-variant-numeric:tabular-nums}
+.playing{border-color:var(--accent)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="brand">shelby<b>+</b></div><div class="status"><span class="dot" id="dot"></span><span id="conn">Menyambung…</span></div></header>
+
+<section id="pair" hidden>
+  <h1>Sambung ke TV</h1>
+  <p>Buka <b>Tetapan → Remote telefon</b> di TV,<br>kemudian masukkan kod 6 digit.</p>
+  <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••">
+  <button class="primary" style="width:100%" id="pairBtn">Sambung</button>
+</section>
+
+<main id="app" hidden>
+  <div class="card" id="prayerCard">
+    <p class="eyebrow" id="zoneLabel">Solat seterusnya</p>
+    <div class="next"><span class="name" id="nextName">—</span><span class="time" id="nextTime"></span><span class="left" id="nextLeft"></span></div>
+    <div class="strip" id="strip"></div>
+  </div>
+
+  <div class="card">
+    <div class="pad">
+      <button class="home" data-key="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+      <button data-key="vol_down" aria-label="Perlahan"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 12h4"/></svg></button>
+      <button data-key="mute" aria-label="Senyap"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg></button>
+      <button data-key="vol_up" aria-label="Kuat"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 12h4M19 10v4"/></svg></button>
+    </div>
+  </div>
+
+  <div class="card" id="azanCard">
+    <p class="eyebrow">Azan</p>
+    <div class="row"><div><div class="label">Azan automatik</div><div class="sub" id="azanSub"></div></div><button class="switch" id="azanSwitch" aria-label="Azan"></button></div>
+    <div class="row"><div class="label">Uji</div><div class="actions"><button id="testBtn">Uji azan</button><button id="stopBtn" class="primary" hidden>Hentikan</button></div></div>
+    <div class="row" style="display:block"><div class="label" style="margin-bottom:10px">Kelantangan azan</div><div class="chips" id="volChips"></div></div>
+    <div class="row"><div><div class="label">Suara azan</div><div class="sub" id="soundSub"></div></div><div class="actions"><button data-upload="default">Upload</button><button data-clear="default" hidden>Buang</button></div></div>
+    <div class="row"><div><div class="label">Azan Subuh</div><div class="sub" id="fajrSub"></div></div><div class="actions"><button data-upload="fajr">Upload</button><button data-clear="fajr" hidden>Buang</button></div></div>
+    <div class="progress" id="progress"><i></i></div>
+    <input type="file" id="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg" hidden>
+  </div>
+
+  <div class="card"><p class="eyebrow">Aplikasi</p><div class="apps" id="apps"></div></div>
+
+  <div class="card">
+    <p class="eyebrow">Zon waktu solat</p>
+    <select id="stateSel"></select><select id="zoneSel"></select>
+    <button class="primary" style="width:100%" id="zoneBtn">Simpan zon</button>
+  </div>
+
+  <p class="note">Untuk anak panah, OK dan Kembali, guna remote dalam aplikasi Google Home.</p>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=id=>document.getElementById(id);let S=null,skew=0,uploadKind=null,timer=null;
+function toast(msg,err){const t=$('toast');t.textContent=msg;t.className='toast show'+(err?' err':'');clearTimeout(t._h);t._h=setTimeout(()=>t.className='toast',2600);}
+async function api(path,body,opts={}){
+  const r=await fetch(path,{method:body===undefined?'GET':'POST',credentials:'same-origin',headers:body===undefined?{}:{'X-Shelby':'1','Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),...opts});
+  let data={};try{data=await r.json();}catch(e){}
+  if(r.status===401&&path!=='/api/pair'){show(false);throw new Error('unpaired');}
+  if(!r.ok)throw new Error(data.error||'Ralat '+r.status);return data;
+}
+function show(paired){$('pair').hidden=paired;$('app').hidden=!paired;$('dot').className='dot'+(paired?' on':'');$('conn').textContent=paired?'Disambung':'Belum disambung';}
+function hm(ms){ms=Math.max(0,ms);const s=Math.floor(ms/1000);return Math.floor(s/3600)+':'+String(Math.floor(s/60)%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
+function tick(){if(!S)return;const now=Date.now()+skew;$('nextLeft').textContent=S.next.at>0?'dalam '+hm(S.next.at-now):'';
+  [...$('strip').children].forEach(d=>d.classList.toggle('past',+d.dataset.at<=now&&!d.classList.contains('is-next')));}
+function render(s){
+  S=s;skew=s.now-Date.now();show(true);
+  $('zoneLabel').textContent=s.zone?'Solat seterusnya · '+s.zone:'Waktu solat';
+  $('nextName').textContent=s.next.at>0?s.next.label:(s.zone?'Jadual belum tersedia':'Pilih zon di bawah');
+  $('nextTime').textContent=s.next.at>0?new Date(s.next.at).toLocaleTimeString('en-MY',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Kuala_Lumpur'}):'';
+  $('strip').innerHTML='';s.prayers.forEach(p=>{const d=document.createElement('div');d.dataset.at=p.at;if(p.at===s.next.at)d.className='is-next';d.innerHTML='<span></span><b></b>';d.firstChild.textContent=p.label;d.lastChild.textContent=p.time;$('strip').appendChild(d);});
+  const a=s.azan;$('azanSwitch').className='switch'+(a.enabled?' on':'');
+  $('azanSub').textContent=a.enabled?(a.prayers.length===5?'Hidup · 5 waktu':'Hidup · '+a.prayers.length+' waktu'):'Mati';
+  $('azanCard').classList.toggle('playing',!!a.playing);$('testBtn').hidden=!!a.playing;$('stopBtn').hidden=!a.playing;
+  $('volChips').innerHTML='';[40,60,80,100].forEach(v=>{const b=document.createElement('button');b.className='chip'+(a.volume===v?' on':'');b.textContent=v+'%';b.onclick=()=>post('/api/azan/settings',{volume:v},'Kelantangan '+v+'%');$('volChips').appendChild(b);});
+  const desc=(x,fallback)=>x.custom?(x.name||'Fail anda')+(x.seconds?' · '+Math.floor(x.seconds/60)+':'+String(x.seconds%60).padStart(2,'0'):''):x.bundled?'Azan terbina dalam APK':fallback;
+  $('soundSub').textContent=desc(a.sound,'Bunyi loceng asas');$('fajrSub').textContent=desc(a.fajr,'Sama seperti azan biasa');
+  document.querySelector('[data-clear="default"]').hidden=!a.sound.custom;document.querySelector('[data-clear="fajr"]').hidden=!a.fajr.custom;
+  const apps=$('apps');if(apps.dataset.sig!==s.apps.map(x=>x.pkg).join()){apps.dataset.sig=s.apps.map(x=>x.pkg).join();apps.innerHTML='';
+    s.apps.slice(0,12).forEach(x=>{const b=document.createElement('button');b.className='app';const i=document.createElement('img');i.alt='';i.loading='lazy';i.src='/api/icon?pkg='+encodeURIComponent(x.pkg);const n=document.createElement('span');n.textContent=x.name;b.append(i,n);b.onclick=()=>post('/api/launch',{pkg:x.pkg},'Membuka '+x.name);apps.appendChild(b);});}
+  const st=$('stateSel');if(!st.options.length){s.states.forEach((x,i)=>st.add(new Option(x.name,i)));const cur=s.states.findIndex(x=>x.zones.some(z=>z.code===s.zone));st.value=cur<0?0:cur;fillZones();if(s.zone)$('zoneSel').value=s.zone;}
+  tick();
+}
+function fillZones(){const z=$('zoneSel');z.innerHTML='';S.states[+$('stateSel').value].zones.forEach(x=>z.add(new Option(x.code+' · '+x.areas,x.code)));}
+async function refresh(){try{const r=await fetch('/api/state',{credentials:'same-origin'});const d=await r.json();if(r.status===401||!d.paired){show(false);return;}render(d);}catch(e){$('dot').className='dot';$('conn').textContent='TV tidak dapat dicapai';}}
+async function post(path,body,ok){try{const d=await api(path,body);if(d&&d.paired)render(d);if(ok)toast(ok);setTimeout(refresh,600);}catch(e){if(e.message!=='unpaired')toast(e.message,true);}}
+document.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>post('/api/key',{key:b.dataset.key}));
+$('azanSwitch').onclick=()=>post('/api/azan/settings',{enabled:!S.azan.enabled},S.azan.enabled?'Azan dimatikan':'Azan dihidupkan');
+$('testBtn').onclick=()=>post('/api/azan/test',{},'Azan diuji di TV');
+$('stopBtn').onclick=()=>post('/api/azan/stop',{},'Azan dihentikan');
+document.querySelectorAll('[data-upload]').forEach(b=>b.onclick=()=>{uploadKind=b.dataset.upload;$('file').value='';$('file').click();});
+document.querySelectorAll('[data-clear]').forEach(b=>b.onclick=()=>{if(confirm('Buang fail ini?'))post('/api/azan/clear?kind='+b.dataset.clear,{},'Dibuang');});
+$('file').onchange=()=>{const f=$('file').files[0];if(!f)return;if(f.size>40*1024*1024){toast('Fail mesti di bawah 40 MB',true);return;}
+  const x=new XMLHttpRequest();const bar=$('progress');bar.style.display='block';bar.firstChild.style.width='0';
+  x.open('POST','/api/azan/upload?kind='+uploadKind+'&name='+encodeURIComponent(f.name));x.setRequestHeader('X-Shelby','1');x.setRequestHeader('Content-Type',f.type||'audio/mpeg');
+  x.upload.onprogress=e=>{if(e.lengthComputable)bar.firstChild.style.width=(e.loaded/e.total*100)+'%';};
+  x.onload=()=>{bar.style.display='none';let d={};try{d=JSON.parse(x.responseText);}catch(e){}if(x.status===200){render(d);toast(uploadKind==='fajr'?'Azan Subuh disimpan di TV':'Azan disimpan di TV');}else toast(d.error||'Upload gagal',true);};
+  x.onerror=()=>{bar.style.display='none';toast('Sambungan terputus',true);};x.send(f);};
+$('stateSel').onchange=fillZones;
+$('zoneBtn').onclick=()=>post('/api/zone',{code:$('zoneSel').value},'Mengambil jadual '+$('zoneSel').value+'…');
+$('pairBtn').onclick=async()=>{try{await api('/api/pair',{code:$('code').value});toast('Disambung');refresh();}catch(e){toast(e.message,true);}};
+$('code').oninput=()=>{$('code').value=$('code').value.replace(/\D/g,'').slice(0,6);if($('code').value.length===6)$('pairBtn').click();};
+function loop(){clearInterval(timer);timer=setInterval(()=>{if(document.visibilityState==='visible')refresh();},3000);}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh();});
+setInterval(tick,1000);refresh();loop();
+</script>
+</body>
+</html>

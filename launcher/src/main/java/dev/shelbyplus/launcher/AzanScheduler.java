@@ -13,7 +13,7 @@ final class AzanScheduler {
     /** One action for every alarm so the PendingIntent always matches; the type is an extra. */
     static final String ACTION_ALARM="dev.shelbyplus.launcher.AZAN_ALARM";
     static final String ACTION_STOP="dev.shelbyplus.launcher.AZAN_STOP";
-    static final String EXTRA_TYPE="type",TYPE_AZAN="azan",TYPE_REFRESH="refresh";
+    static final String EXTRA_TYPE="type",TYPE_AZAN="azan",TYPE_REFRESH="refresh",TYPE_TEST="test";
     static final String EXTRA_KEY="key",EXTRA_LABEL="label",EXTRA_AT="at",EXTRA_ZONE="zone";
     private AzanScheduler(){}
 
@@ -40,6 +40,16 @@ final class AzanScheduler {
             // Without exact-alarm access Android may deliver late; the receiver then skips a stale azan.
             alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,at,operation);
         }catch(RuntimeException ignored){}
+    }
+    /**
+     * Test azan requested from the phone while another app is on screen. Android only lets a
+     * background app start a media service from an exact alarm, so the test goes through one.
+     */
+    static void testSoon(Context context){
+        Context app=context.getApplicationContext();AlarmManager alarms=(AlarmManager)app.getSystemService(Context.ALARM_SERVICE);
+        PendingIntent operation=PendingIntent.getBroadcast(app,43,new Intent(app,AzanAlarmReceiver.class).setAction(ACTION_ALARM).putExtra(EXTRA_TYPE,TYPE_TEST),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        if(alarms!=null&&exactAllowed(alarms)){try{alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,System.currentTimeMillis()+300,operation);return;}catch(SecurityException ignored){}}
+        AzanService.start(app,"test","Uji azan",System.currentTimeMillis(),"");
     }
     static boolean exactAllowed(Context context){AlarmManager alarms=(AlarmManager)context.getSystemService(Context.ALARM_SERVICE);return alarms!=null&&exactAllowed(alarms);}
     private static boolean exactAllowed(AlarmManager alarms){return Build.VERSION.SDK_INT<Build.VERSION_CODES.S||alarms.canScheduleExactAlarms();}

@@ -41,14 +41,36 @@ final class AzanSound {
         try(android.content.res.AssetFileDescriptor fd=c.getAssets().openFd(name)){return fd.getLength()>0;}catch(IOException|RuntimeException e){return false;}
     }
     static void copy(Context c,Uri source,String kind)throws IOException{
-        File target=file(c,kind),temp=new File(c.getFilesDir(),"azan-"+kind+".tmp");long total=0;
-        try(InputStream in=c.getContentResolver().openInputStream(source);OutputStream out=new FileOutputStream(temp)){
+        try(InputStream in=c.getContentResolver().openInputStream(source)){
             if(in==null)throw new IOException("Fail tidak dapat dibuka");
+            copy(c,in,kind);
+        }
+    }
+    static final long MAX_UPLOAD=MAX_BYTES;
+    /** Saves an audio stream (picker or phone upload) only if it really is audio. */
+    static void copy(Context c,InputStream in,String kind)throws IOException{
+        File target=file(c,kind),temp=new File(c.getFilesDir(),"azan-"+kind+".tmp");long total=0;
+        try(OutputStream out=new FileOutputStream(temp)){
             byte[] buffer=new byte[64*1024];int count;
             while((count=in.read(buffer))!=-1){total+=count;if(total>MAX_BYTES)throw new IOException("Fail terlalu besar (had 40 MB)");out.write(buffer,0,count);}
         }catch(IOException|RuntimeException e){temp.delete();throw e instanceof IOException?(IOException)e:new IOException("Fail tidak dapat dibaca",e);}
         if(total==0){temp.delete();throw new IOException("Fail kosong");}
+        if(!playable(temp)){temp.delete();throw new IOException("Bukan fail audio yang boleh dimainkan (cuba MP3 atau M4A)");}
         if(!temp.renameTo(target)){temp.delete();throw new IOException("Fail tidak dapat disimpan");}
+    }
+    /** Rejects e.g. an HTML page saved as .mp3 by a download site. */
+    static boolean playable(File f){
+        android.media.MediaMetadataRetriever r=new android.media.MediaMetadataRetriever();
+        try{r.setDataSource(f.getAbsolutePath());String audio=r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO);String ms=r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION);
+            return "yes".equals(audio)||(ms!=null&&Long.parseLong(ms)>0);}
+        catch(RuntimeException e){return false;}
+        finally{try{r.release();}catch(Exception ignored){}}
+    }
+    static long durationMs(File f){
+        android.media.MediaMetadataRetriever r=new android.media.MediaMetadataRetriever();
+        try{r.setDataSource(f.getAbsolutePath());String ms=r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION);return ms==null?0:Long.parseLong(ms);}
+        catch(RuntimeException e){return 0;}
+        finally{try{r.release();}catch(Exception ignored){}}
     }
     static void clear(Context c,String kind){file(c,kind).delete();}
 

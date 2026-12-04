@@ -38,6 +38,11 @@ final class LauncherPreferences {
     /** Minutes of no remote input on Home before the clock screen; 0 = off. */
     int clockSaver(){int v=preferences.getInt("clockSaver",10);return v==0||v==5||v==10||v==30?v:10;}
     void clockSaver(int minutes){preferences.edit().putInt("clockSaver",minutes).apply();}
+    // Phone remote: off until the owner turns it on; paired phones are kept only as token hashes.
+    boolean remote(){return preferences.getBoolean("remote",false);}
+    void remote(boolean on){preferences.edit().putBoolean("remote",on).commit();}
+    List<String> remoteTokens(){List<String> out=new ArrayList<>();try{JSONArray a=new JSONArray(preferences.getString("remoteTokens","[]"));for(int i=0;i<a.length();i++)out.add(a.getString(i));}catch(Exception ignored){}return out;}
+    void remoteTokens(List<String> hashes){JSONArray a=new JSONArray();for(String h:hashes)a.put(h);preferences.edit().putString("remoteTokens",a.toString()).commit();}
     String azanSoundName(String kind){return preferences.getString("azanSound."+kind,"");}
     void azanSoundName(String kind,String name){preferences.edit().putString("azanSound."+kind,name).commit();}
 }

@@ -286,6 +286,87 @@ class NativeSmoke:
         self.report["azan"] = {"testServiceStarted": True, "overlayShown": True, "backStops": True, "volumeAndClockRows": True,
                                "audio": "built-in generated chime; no recording bundled"}
 
+    def http(self, method: str, path: str, body: bytes | None = None, headers: dict | None = None):
+        import urllib.error, urllib.request
+        request = urllib.request.Request("http://127.0.0.1:18642" + path, data=body, method=method, headers=headers or {})
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return response.status, response.read(), response.headers
+        except urllib.error.HTTPError as error:
+            return error.code, error.read(), error.headers
+
+    def remote_checks(self):
+        # Real settings row -> real server on the emulator, reached through adb forward (loopback).
+        import struct, wave, io, math
+        self.key("KEYCODE_MENU")
+        root = self.settings_row("Remote telefon", "remote-settings")
+        self.tap_node(root, "Remote telefon")
+        root = self.wait_for("Lupakan semua telefon", "remote-dialog")
+        self.screenshot("remote-dialog")
+        code = next((n.get("content-desc", "")[4:] for n in root.iter("node") if re.fullmatch(r"Kod [0-9]{6}", n.get("content-desc", ""))), "")
+        if not code:
+            raise AssertionError("Remote pairing code is not shown on the TV")
+        self.run("forward", "tcp:18642", "tcp:8642")
+        status, page, _ = self.http("GET", "/")
+        if status != 200 or b"Shelby+ Remote" not in page:
+            raise AssertionError(f"Remote page not served ({status})")
+        if self.http("GET", "/api/state")[0] != 401:
+            raise AssertionError("Remote state readable without pairing")
+        wrong = "000000" if code != "000000" else "111111"
+        if self.http("POST", "/api/pair", json.dumps({"code": wrong}).encode(), {"X-Shelby": "1"})[0] != 401:
+            raise AssertionError("Wrong pairing code accepted")
+        status, _, headers = self.http("POST", "/api/pair", json.dumps({"code": code}).encode(), {"X-Shelby": "1"})
+        cookie = (headers.get("Set-Cookie") or "").split(";")[0]
+        if status != 200 or not cookie.startswith("shelby=") or "HttpOnly" not in (headers.get("Set-Cookie") or ""):
+            raise AssertionError("Pairing with the TV code failed")
+        auth = {"Cookie": cookie, "X-Shelby": "1", "Content-Type": "application/json"}
+        status, body, _ = self.http("GET", "/api/state", headers={"Cookie": cookie})
+        state = json.loads(body)
+        if status != 200 or not state.get("paired") or not state.get("apps"):
+            raise AssertionError("Paired state is incomplete")
+        if self.http("POST", "/api/key", b'{"key":"vol_up"}', {"Cookie": cookie, "Content-Type": "application/json"})[0] != 403:
+            raise AssertionError("Command without X-Shelby header was accepted")
+        if self.http("POST", "/api/key", b'{"key":"vol_up"}', {**auth, "Origin": "http://evil.example"})[0] != 403:
+            raise AssertionError("Cross-origin command was accepted")
+        if self.http("GET", "/api/state", headers={"Cookie": cookie, "Host": "evil.example:8642"})[0] != 403:
+            raise AssertionError("Non-IP Host header accepted (DNS rebinding)")
+        # Upload: a real 2-second WAV is accepted, an HTML page named .mp3 is refused.
+        buffer = io.BytesIO()
+        with wave.open(buffer, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000)
+            w.writeframes(b"".join(struct.pack("<h", int(8000 * math.sin(2 * math.pi * 660 * i / 16000))) for i in range(32000)))
+        status, body, _ = self.http("POST", "/api/azan/upload?kind=default&name=Ujian%20CI.wav", buffer.getvalue(), {**auth, "Content-Type": "audio/wav"})
+        if status != 200 or not json.loads(body)["azan"]["sound"]["custom"]:
+            raise AssertionError(f"Azan upload failed: {status} {body[:200]!r}")
+        status, body, _ = self.http("POST", "/api/azan/upload?kind=fajr&name=bad.mp3", b'<a href="https://example/">Moved Permanently</a>.', {**auth, "Content-Type": "audio/mpeg"})
+        if status != 400:
+            raise AssertionError("A non-audio upload was accepted")
+        self.key("KEYCODE_BACK", 0.8)
+        # From another app: remote Home must bring Shelby+ back; remote azan test must play.
+        self.shell("am", "start", "-W", "-a", "android.settings.SETTINGS")
+        time.sleep(1.5)
+        self.http("POST", "/api/azan/test", b"{}", auth)
+        playing = False
+        for _ in range(16):
+            time.sleep(0.5)
+            if "AzanService" in self.shell("dumpsys", "activity", "services", PACKAGE):
+                playing = True
+                break
+        self.http("POST", "/api/azan/stop", b"{}", auth)
+        status, _, _ = self.http("POST", "/api/key", b'{"key":"home"}', auth)
+        time.sleep(2)
+        top = self.shell("dumpsys", "activity", "activities")
+        home_back = bool(re.search(r"(topResumedActivity|mResumedActivity|ResumedActivity).*dev\.shelbyplus\.launcher", top))
+        self.report["remote"] = {"pagesServed": True, "pairing": True, "headerGuard": True, "originGuard": True,
+                                 "dnsRebindingGuard": True, "audioUpload": True, "nonAudioRejected": True,
+                                 "azanTestFromBackground": playing, "homeFromBackground": home_back}
+        self.run("forward", "--remove", "tcp:18642", check=False)
+        if not playing:
+            raise AssertionError("Remote azan test did not start while another app was in front")
+        if not home_back:
+            self.shell("am", "start", "-W", "-n", COMPONENT)
+        self.screenshot("remote-after")
+
     def safe_area_checks(self):
         for percent,choice in [(7,"7% — lebih ruang tepi"),(5,"5% — biasa")]:
             self.key("KEYCODE_MENU")
@@ -408,6 +489,7 @@ class NativeSmoke:
         self.screenshot("settings")
         self.key("KEYCODE_BACK")
         self.azan_checks()
+        self.remote_checks()
         self.safe_area_checks()
         if self.args.zone:
             self.configure_prayer()
@@ -437,7 +519,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.4.1", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.4.2", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:
