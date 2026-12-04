@@ -73,7 +73,7 @@ public final class MainActivity extends Activity {
     private FrameLayout root;
     private LinearLayout home;
     private MacDock macDock;
-    private SettingsPanel settingsPanel;
+    private SettingsPanel settingsPanel,tvPanel;
     private static final int DOCK_APPS=9;
     private TextView clock,date,heroEyebrow,heroTitle,heroTime,heroLeft,footballSub,weatherLabel,weatherTemp,weatherCond,weatherSub,ramadanLabel,ramadanValue,ramadanNote;
     private LinearLayout heroMeta,today,footballRow;
@@ -127,13 +127,13 @@ public final class MainActivity extends Activity {
     @Override protected void onResume(){super.onResume();if(failed)return;Screenshots.home=this::captureHome;{String z=Prayers.zone(this);if(!z.isEmpty())Weather.refresh(this,z,this::updateClockAndPrayer);}resumed=true;lastInput=android.os.SystemClock.elapsedRealtime();handler.removeCallbacks(tick);handler.post(tick);Prayers.ensureFresh(this,this::updateClockAndPrayer);football.refresh();}
     @Override protected void onPause(){homeFront=false;if(failed){super.onPause();return;}resumed=false;handler.removeCallbacks(tick);super.onPause();}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elapsedRealtime();if(clockSaver!=null)hideClockSaver();if(azanOverlay!=null)return;if(settingsPanel!=null)closeSettings();if(appGrid!=null)closeGrid();focusDock(true);}
-    @Override public void onBackPressed(){if(failed){super.onBackPressed();return;}if(azanOverlay!=null)AzanService.stop(this);else if(settingsPanel!=null)settingsPanel.back();else if(appGrid!=null)closeGrid();else if(macDock!=null&&macDock.first()!=null)macDock.first().requestFocus();}
+    @Override public void onBackPressed(){if(failed){super.onBackPressed();return;}if(azanOverlay!=null)AzanService.stop(this);else if(tvPanel!=null)tvPanel.back();else if(settingsPanel!=null)settingsPanel.back();else if(appGrid!=null)closeGrid();else if(macDock!=null&&macDock.first()!=null)macDock.first().requestFocus();}
     @Override public boolean onKeyDown(int code,KeyEvent event){if(failed)return super.onKeyDown(code,event);if(code==KeyEvent.KEYCODE_MENU&&azanOverlay==null){if(settingsPanel!=null)closeSettings();else showSettings();return true;}return super.onKeyDown(code,event);}
     @Override protected void onDestroy(){resumed=false;if(Screenshots.home!=null)Screenshots.home=null;handler.removeCallbacksAndMessages(null);if(receiverRegistered)unregisterReceiver(packageChanges);if(failed){work.shutdownNow();super.onDestroy();return;}work.shutdownNow();football.close();super.onDestroy();}
 
     // ---------- screenshot of Home itself (instant, no permission) ----------
     private volatile boolean homeFront;
-    @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);homeFront=focus&&resumed&&!failed;if(focus&&settingsPanel!=null)settingsPanel.refresh(); /* a settings sub-dialog just closed */}
+    @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);homeFront=focus&&resumed&&!failed;if(focus)refreshSettings(); /* a settings sub-dialog just closed */}
     private boolean captureHome(){
         if(!homeFront)return false;
         handler.post(()->{
@@ -489,11 +489,12 @@ public final class MainActivity extends Activity {
         settingsPanel.focusStart();
     }
     private void closeSettings(){
+        closeTvSettings();
         if(settingsPanel==null)return;root.removeView(settingsPanel);settingsPanel=null;
         home.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         View back=gridReturn!=null&&gridReturn.isAttachedToWindow()?gridReturn:null;if(back!=null)back.requestFocus();else focusDock(false);
     }
-    private void refreshSettings(){if(settingsPanel!=null)settingsPanel.refresh();}
+    private void refreshSettings(){if(tvPanel!=null)tvPanel.refresh();else if(settingsPanel!=null)settingsPanel.refresh();}
     private List<SettingsPanel.Category> settingsCategories(){
         List<SettingsPanel.Category> out=new ArrayList<>();
         out.add(new SettingsPanel.Category("Waktu solat & Azan","azan",()->{
@@ -531,7 +532,11 @@ public final class MainActivity extends Activity {
             if(preferences.remote())r.add(SettingsPanel.Row.of("Matikan remote","Telefon tidak boleh mengawal TV",()->{preferences.remote(false);RemoteServer.sync(this);toast("Remote telefon dimatikan.");refreshSettings();}));
             if(remote.devices()>0)r.add(SettingsPanel.Row.of("Lupakan semua telefon",remote.devices()+" telefon disambung",()->{remote.forgetAll();toast("Semua telefon dilupakan.");refreshSettings();}));
             return r;}));
-        out.add(new SettingsPanel.Category("Tetapan TV","tv",()->TvHub.rows(this,apps.size(),intent->safeIntent(intent,null))));
+        out.add(new SettingsPanel.Category("Tetapan TV","tv",()->{
+            List<SettingsPanel.Row> r=new ArrayList<>();List<SettingsPanel.Category> pages=tvPages();String[] summary=tvSummaries();
+            for(int i=0;i<pages.size();i++){int page=i;r.add(new SettingsPanel.Row(pages.get(i).name(),summary[i],null,()->showTvSettings(page),pages.get(i).glyph()));}
+            r.add(new SettingsPanel.Row("Menu tetapan Android","Tetapan asal TV",null,()->safeIntent(new Intent(Settings.ACTION_SETTINGS),"Tetapan TV tidak tersedia"),"tetapan"));
+            return r;}));
         out.add(new SettingsPanel.Category("ADB Tools","dev",this::adbRows));
         out.add(new SettingsPanel.Category("Kemas kini","kemas",()->{
             List<SettingsPanel.Row> r=new ArrayList<>();r.add(SettingsPanel.Row.of("Kemas kini Shelby+",updateSummary(),this::runUpdate));return r;}));
@@ -571,7 +576,7 @@ public final class MainActivity extends Activity {
         toast("Menyambung ke ADB TV…  Jika TV bertanya, pilih Benarkan.");
         AdbTools.get(this).connect(error->{if(isFinishing()||isDestroyed())return;refreshSettings();
             if(error!=null){new AlertDialog.Builder(this).setTitle("Tidak dapat bersambung").setMessage(error).setPositiveButton("Cara bermula",(d,w)->adbHelp()).setNegativeButton("Tutup",null).show();return;}
-            toast("ADB bersambung.");if(then!=null)then.run();});
+            toast("ADB bersambung.");TvControl.get(this).grantSelf();if(then!=null)then.run();});
     }
     private void withAdb(Runnable action){if(AdbTools.get(this).connected())action.run();else adbConnect(action);}
     private void adbPairing(){
@@ -647,6 +652,130 @@ public final class MainActivity extends Activity {
             toast("Memasang…");AdbTools.get(this).install(in,bytes,result->{if(isFinishing()||isDestroyed())return;
                 String problem=result.ok()?AdbPolicy.outcome(result.output()):result.error();toast(problem.isEmpty()?"APK dipasang.":problem);});
         });
+    }
+    // ---------- Tetapan TV: Shelby+'s own pages (iPad-style), backed by TvControl ----------
+    private String[] tvSummaries(){
+        TvControl tv=TvControl.get(this);Boolean bt=tv.bluetoothOn();
+        return new String[]{TvHub.network(this),bt==null?"Alat & remote":bt?"Hidup":"Mati",TvHub.volume(this),TvHub.display(this),
+            java.util.TimeZone.getDefault().getID(),apps.size()+" aplikasi",TvHub.storage(this),TvHub.about()};
+    }
+    private void showTvSettings(int page){
+        if(tvPanel!=null||settingsPanel==null)return;
+        TvControl tv=TvControl.get(this);tv.listen(this::refreshSettings);
+        tvPanel=new SettingsPanel(this,unit,"","",tvPages(),this::closeTvSettings,"‹  TETAPAN TV",false);
+        settingsPanel.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);settingsPanel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        root.addView(tvPanel,SettingsPanel.fill());
+        if(!preferences.reducedMotion()){tvPanel.setTranslationX(u(60));tvPanel.setAlpha(0);tvPanel.animate().translationX(0).alpha(1).setDuration(180).start();}
+        tvPanel.open(page);
+    }
+    private void closeTvSettings(){
+        if(tvPanel==null)return;root.removeView(tvPanel);tvPanel=null;TvControl.get(this).listen(null);
+        if(settingsPanel!=null){settingsPanel.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);settingsPanel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);settingsPanel.refresh();settingsPanel.focusStart();}
+    }
+    /** A row that needs ADB Tools first. */
+    private SettingsPanel.Row needAdb(){return new SettingsPanel.Row("Sambung ADB Tools","Diperlukan untuk tetapan ini",null,()->adbConnect(this::refreshSettings),"kunci");}
+    private void report(String error,String success){if(error!=null)toast(error);else if(success!=null)toast(success);refreshSettings();}
+    private static String bars(int n){StringBuilder b=new StringBuilder();for(int i=0;i<4;i++)b.append(i<n?"●":"○");return b.toString();}
+    private List<SettingsPanel.Category> tvPages(){
+        TvControl tv=TvControl.get(this);List<SettingsPanel.Category> out=new ArrayList<>();
+        out.add(new SettingsPanel.Category("Wi-Fi","wifi",()->{
+            List<SettingsPanel.Row> r=new ArrayList<>();
+            if(!tv.adbReady()){r.add(SettingsPanel.Row.of("Rangkaian",TvHub.network(this),null));r.add(needAdb());
+                r.add(new SettingsPanel.Row("Tetapan Wi-Fi Android","Menu asal",null,()->safeIntent(new Intent(Settings.ACTION_WIFI_SETTINGS),"Tidak tersedia"),"tetapan"));return r;}
+            tv.refreshWifi(false);TvParse.WifiStatus w=tv.wifi();
+            if(w==null){r.add(SettingsPanel.Row.of("Membaca Wi-Fi…","",null));return r;}
+            r.add(SettingsPanel.Row.toggle("Wi-Fi",w.enabled(),()->tv.wifiPower(!w.enabled(),e->report(e,w.enabled()?"Wi-Fi dimatikan.":"Wi-Fi dihidupkan."))));
+            if(!w.enabled())return r;
+            if(!w.ssid().isEmpty()){String ip=RemoteServer.address(this).replace("http://","").replaceAll(":[0-9]+$","");
+                r.add(SettingsPanel.Row.of("✓  "+w.ssid(),bars(new TvParse.Network(w.ssid(),w.rssi(),"").bars())+(ip.isEmpty()?"":"   "+ip),null));}
+            r.add(SettingsPanel.Row.caption("Rangkaian lain"));
+            int shown=0;
+            for(TvParse.Network n:tv.networks()){if(n.ssid().equals(w.ssid())||shown>=12)continue;shown++;
+                r.add(SettingsPanel.Row.of(n.ssid(),(n.security().equals("open")?"Terbuka  ":"🔒  ")+bars(n.bars()),()->joinWifi(n)));}
+            if(shown==0)r.add(SettingsPanel.Row.of("Tiada rangkaian lain ditemui","",null));
+            r.add(new SettingsPanel.Row("Imbas semula","",null,()->{tv.refreshWifi(true);toast("Mengimbas Wi-Fi…");},"segar"));
+            r.add(new SettingsPanel.Row("Tetapan Wi-Fi Android","Rangkaian tersembunyi, proksi, lupakan rangkaian",null,()->safeIntent(new Intent(Settings.ACTION_WIFI_SETTINGS),"Tidak tersedia"),"tetapan"));
+            return r;}));
+        out.add(new SettingsPanel.Category("Bluetooth","bluetooth",()->{
+            List<SettingsPanel.Row> r=new ArrayList<>();Boolean on=tv.bluetoothOn();
+            if(on!=null)r.add(SettingsPanel.Row.toggle("Bluetooth",on,()->{if(on)confirm("Matikan Bluetooth?","Remote atau alat Bluetooth akan terputus. Jika remote TV anda guna Bluetooth, anda perlu remote telefon atau butang TV untuk menghidupkannya semula.","Matikan",()->tv.bluetoothPower(false,e->report(e,"Bluetooth dimatikan.")));else tv.bluetoothPower(true,e->report(e,"Bluetooth dihidupkan."));}));
+            List<String[]> paired=tv.paired();
+            r.add(SettingsPanel.Row.caption("Alat dipasangkan"));
+            if(paired==null)r.add(tv.adbReady()?SettingsPanel.Row.of("Senarai belum dibenarkan","Sambung semula ADB Tools",()->adbConnect(this::refreshSettings)):needAdb());
+            else if(paired.isEmpty())r.add(SettingsPanel.Row.of("Tiada alat dipasangkan","",null));
+            else for(String[] d:paired)r.add(SettingsPanel.Row.of(d[0],d[1],null));
+            r.add(new SettingsPanel.Row("Pasangkan alat baharu","Menu Bluetooth Android",null,()->safeIntent(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS),"Tidak tersedia"),"tetapan"));
+            return r;}));
+        out.add(new SettingsPanel.Category("Bunyi","bunyi",()->{
+            List<SettingsPanel.Row> r=new ArrayList<>();
+            r.add(SettingsPanel.Row.slider("Kelantangan",tv.volume(),tv.maxVolume(),1,tv::volume));
+            r.add(SettingsPanel.Row.toggle("Senyap",tv.muted(),()->{tv.mute(!tv.muted());refreshSettings();}));
+            boolean clicks=tv.clickSounds();
+            r.add(SettingsPanel.Row.toggle("Bunyi klik menu",clicks,()->tv.put("system","sound_effects_enabled",clicks?"0":"1",e->report(e,null))));
+            r.add(new SettingsPanel.Row("Output audio & bunyi sekeliling","Menu bunyi Android",null,()->safeIntent(new Intent(Settings.ACTION_SOUND_SETTINGS),"Tidak tersedia"),"tetapan"));
+            return r;}));
+        out.add(new SettingsPanel.Category("Paparan","paparan",()->{
+            List<SettingsPanel.Row> r=new ArrayList<>();
+            r.add(SettingsPanel.Row.of("Resolusi",TvHub.display(this),()->safeIntent(new Intent(Settings.ACTION_DISPLAY_SETTINGS),"Tidak tersedia")));
+            tv.refreshDensity();
+            if(tv.density()!=null)r.add(SettingsPanel.Row.segment("Saiz teks & paparan",new String[]{"Kecil","Biasa","Besar"},tv.densityChoice(),i->tv.density(i,e->report(e,"Saiz paparan ditukar."))));
+            else r.add(tv.adbReady()?SettingsPanel.Row.of("Saiz teks & paparan","Membaca…",null):SettingsPanel.Row.of("Saiz teks & paparan","Perlukan ADB Tools",()->adbConnect(this::refreshSettings)));
+            float a=tv.animation();int at=a==0?0:a<=0.5f?1:2;
+            r.add(SettingsPanel.Row.segment("Kelajuan animasi",new String[]{"Mati","0.5×","1×"},at,i->tv.putAll("global",new String[]{"animator_duration_scale","transition_animation_scale","window_animation_scale"},i==0?"0":i==1?"0.5":"1",e->{if(e!=null)toast(e);})));
+            int off=tv.screenOffMinutes();
+            r.add(SettingsPanel.Row.of("Penyelamat skrin selepas",off>=24*60?"Tidak pernah":off+" minit",()->{
+                int[] mins={5,15,30,60};String[] labels={"5 minit","15 minit","30 minit","1 jam"};int sel=-1;for(int i=0;i<mins.length;i++)if(mins[i]==off)sel=i;
+                new AlertDialog.Builder(this).setTitle("Penyelamat skrin selepas").setSingleChoiceItems(labels,sel,(d,w)->{d.dismiss();tv.put("system","screen_off_timeout",String.valueOf(mins[w]*60_000),e->report(e,null));}).setNegativeButton("Batal",null).show();}));
+            r.add(SettingsPanel.Row.caption("Kelajuan animasi 0.5× buat TV terasa lebih laju"));
+            return r;}));
+        out.add(new SettingsPanel.Category("Tarikh & masa","kalendar",()->{
+            List<SettingsPanel.Row> r=new ArrayList<>();boolean auto=tv.autoTime(),h24=tv.clock24();
+            r.add(SettingsPanel.Row.toggle("Masa automatik",auto,()->tv.put("global","auto_time",auto?"0":"1",e->report(e,null))));
+            r.add(SettingsPanel.Row.toggle("Format 24 jam (sistem)",h24,()->tv.put("system","time_12_24",h24?"12":"24",e->report(e,null))));
+            r.add(SettingsPanel.Row.of("Zon waktu",java.util.TimeZone.getDefault().getID(),()->safeIntent(new Intent(Settings.ACTION_DATE_SETTINGS),"Tidak tersedia")));
+            r.add(SettingsPanel.Row.of("Jam Home Shelby+",preferences.clock24()?"24 jam":"12 jam",()->{preferences.toggle("clock24");updateClockAndPrayer();refreshSettings();}));
+            return r;}));
+        out.add(new SettingsPanel.Category("Aplikasi","apps",()->{
+            List<SettingsPanel.Row> r=new ArrayList<>();
+            r.add(new SettingsPanel.Row("TV Debloat","Aplikasi sistem",null,()->withAdb(this::debloat),"apps"));
+            r.add(SettingsPanel.Row.caption(apps.size()+" aplikasi dipasang"));
+            for(AppsCatalog.App a:apps)r.add(SettingsPanel.Row.of(a.name(),a.pkg(),()->manageApp(a)));
+            return r;}));
+        out.add(new SettingsPanel.Category("Storan","storan",()->{
+            List<SettingsPanel.Row> r=new ArrayList<>();
+            r.add(SettingsPanel.Row.of("Storan dalaman",TvHub.storage(this),null));
+            r.add(new SettingsPanel.Row("Kosongkan cache","Semua aplikasi · data anda kekal",null,()->withAdb(()->confirm("Kosongkan cache?","Fail sementara semua aplikasi dibuang.","Kosongkan",()->adbRun(AdbPolicy.TRIM_CACHES,"Cache dikosongkan."))),"storan"));
+            r.add(new SettingsPanel.Row("Tetapan storan Android","Menu asal",null,()->safeIntent(new Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS),"Tidak tersedia"),"tetapan"));
+            return r;}));
+        out.add(new SettingsPanel.Category("Tentang TV","tentang",()->{
+            List<SettingsPanel.Row> r=new ArrayList<>();
+            r.add(SettingsPanel.Row.of("Model",TvHub.about().split(" · ")[0],null));
+            r.add(SettingsPanel.Row.of("Android",Build.VERSION.RELEASE+"  ·  API "+Build.VERSION.SDK_INT,null));
+            r.add(SettingsPanel.Row.of("Binaan",Build.DISPLAY,null));
+            r.add(SettingsPanel.Row.of("Paparan",TvHub.display(this),null));
+            r.add(SettingsPanel.Row.of("Rangkaian",TvHub.network(this),null));
+            r.add(SettingsPanel.Row.of("Shelby+",versionName()+(tv.adbReady()?"  ·  ADB bersambung":""),null));
+            return r;}));
+        return out;
+    }
+    private void joinWifi(TvParse.Network n){
+        TvControl tv=TvControl.get(this);
+        if(!n.supported()){new AlertDialog.Builder(this).setTitle(n.ssid()).setMessage("Rangkaian jenis ini ("+n.security()+") perlu disambung melalui menu Wi-Fi Android.").setPositiveButton("Buka menu Wi-Fi",(d,w)->safeIntent(new Intent(Settings.ACTION_WIFI_SETTINGS),null)).setNegativeButton("Tutup",null).show();return;}
+        if(n.security().equals("open")){confirm("Sambung ke "+n.ssid()+"?","Rangkaian terbuka (tanpa kata laluan).","Sambung",()->{toast("Menyambung…");tv.connect(n,null,e->report(e,"Menyambung ke "+n.ssid()+"…"));});return;}
+        LinearLayout box=vertical();box.setPadding(dp(22),dp(8),dp(22),0);
+        EditText pass=new EditText(this);pass.setSingleLine(true);pass.setHint("Kata laluan Wi-Fi");pass.setTextColor(WHITE);pass.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);box.addView(pass);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(n.ssid()).setView(box).setNegativeButton("Batal",null).setPositiveButton("Sambung",null).create();
+        dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{String p=pass.getText().toString();if(p.length()<8){pass.setError("Sekurang-kurangnya 8 aksara");return;}
+            dialog.dismiss();toast("Menyambung ke "+n.ssid()+"…");tv.connect(n,p,e->report(e,null));}));
+        dialog.show();pass.requestFocus();
+    }
+    private void manageApp(AppsCatalog.App a){
+        List<String> options=new ArrayList<>();List<Runnable> actions=new ArrayList<>();
+        options.add("Buka");actions.add(()->{if(!AppsCatalog.launch(this,a.pkg()))toast("Tidak dapat dibuka.");});
+        options.add("Paksa henti");actions.add(()->withAdb(()->confirm("Paksa henti "+a.name()+"?","Aplikasi ditutup serta-merta.","Paksa henti",()->adbRun(AdbPolicy.forceStop(a.pkg()),a.name()+" dihentikan."))));
+        if(!AdbPolicy.isProtected(a.pkg(),getPackageName(),keyboardPackage())){options.add("Matikan (boleh dihidupkan semula di TV Debloat)");actions.add(()->withAdb(()->confirm("Matikan "+a.name()+"?","Aplikasi dimatikan sahaja, tidak dibuang.","Matikan",()->adbRun(AdbPolicy.disable(a.pkg()),a.name()+" dimatikan."))));}
+        options.add("Maklumat aplikasi (Android)");actions.add(()->safeIntent(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+a.pkg())),"Tidak tersedia"));
+        new AlertDialog.Builder(this).setTitle(a.name()).setItems(options.toArray(new String[0]),(d,w)->actions.get(w).run()).setNegativeButton("Tutup",null).show();
     }
     private void showRemote(){
         if(!preferences.remote()){preferences.remote(true);RemoteServer.sync(this);}

@@ -87,6 +87,39 @@ final class AdbPolicy {
     static String setHome(String component){if(!component.matches(PACKAGE+"/(\\.?"+"[A-Za-z0-9_.]+)"))throw new IllegalArgumentException("Komponen tidak sah");return "cmd package set-home-activity "+component;}
     static final String LIST_SYSTEM="pm list packages -s",LIST_DISABLED="pm list packages -d",TRIM_CACHES="pm trim-caches 999G",REBOOT="reboot";
     static String install(long size){if(size<=0||size>2_000_000_000L)throw new IllegalArgumentException("Saiz APK tidak sah");return "exec:cmd package install -r -S "+size;}
+    /** One shell word in single quotes; refuses characters a shell line cannot carry safely. */
+    static String quote(String s){
+        if(s==null||s.isEmpty()||s.length()>64||s.indexOf('\0')>=0||s.indexOf('\n')>=0||s.indexOf('\r')>=0)throw new IllegalArgumentException("Teks tidak sah");
+        return "'"+s.replace("'","'\\''")+"'";
+    }
+    // Wi-Fi, Bluetooth, display: fixed verbs only.
+    static String wifi(boolean on){return "svc wifi "+(on?"enable":"disable");}
+    static final String WIFI_SCAN="cmd wifi start-scan",WIFI_RESULTS="cmd wifi list-scan-results",WIFI_STATUS="cmd wifi status",DENSITY="wm density",DENSITY_RESET="wm density reset";
+    static String wifiConnect(String ssid,String security,String password){
+        if(!security.equals("open")&&!security.equals("wpa2")&&!security.equals("wpa3"))throw new IllegalArgumentException("Jenis keselamatan tidak disokong");
+        if(!security.equals("open")&&(password==null||password.length()<8))throw new IllegalArgumentException("Kata laluan sekurang-kurangnya 8 aksara");
+        return "cmd wifi connect-network "+quote(ssid)+" "+security+(security.equals("open")?"":" "+quote(password));
+    }
+    static String bluetooth(boolean on,boolean legacy){return legacy?"cmd bluetooth_manager "+(on?"enable":"disable"):"svc bluetooth "+(on?"enable":"disable");}
+    static String density(int dpi){if(dpi<120||dpi>640)throw new IllegalArgumentException("Kepadatan tidak sah");return "wm density "+dpi;}
+    /** Settings Shelby+ may change for the user; nothing else. */
+    static final java.util.Set<String> SETTINGS=new java.util.TreeSet<>(Arrays.asList(
+        "global/animator_duration_scale","global/transition_animation_scale","global/window_animation_scale","global/auto_time","global/auto_time_zone",
+        "system/screen_off_timeout","system/sound_effects_enabled","system/time_12_24","secure/sleep_timeout"));
+    static String setting(String namespace,String key,String value){
+        if(!SETTINGS.contains(namespace+"/"+key))throw new IllegalArgumentException("Tetapan tidak dibenarkan");
+        if(value==null||!value.matches("[0-9A-Za-z._-]{1,16}"))throw new IllegalArgumentException("Nilai tidak sah");
+        return "settings put "+namespace+" "+key+" "+value;
+    }
+    /** One-off grants to Shelby+ itself so it can change those settings without ADB later. */
+    static List<String> grants(String own,int sdk){
+        checked(own);List<String> out=new ArrayList<>();
+        out.add("pm grant "+own+" android.permission.WRITE_SECURE_SETTINGS");
+        out.add("appops set "+own+" WRITE_SETTINGS allow");
+        out.add("pm grant "+own+" android.permission.ACCESS_FINE_LOCATION");
+        if(sdk>=31)out.add("pm grant "+own+" android.permission.BLUETOOTH_CONNECT");
+        return out;
+    }
     private static String checked(String pkg){if(!valid(pkg))throw new IllegalArgumentException("Nama pakej tidak sah");return pkg;}
 
     /** Turns command output into a short Malay message. */

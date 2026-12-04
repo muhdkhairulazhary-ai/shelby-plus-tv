@@ -300,6 +300,17 @@ class NativeSmoke:
             self.key("KEYCODE_DPAD_DOWN", 0.3)
         raise AssertionError(f"Row not reachable with D-pad: {value}")
 
+    def row_inside(self, root: ET.Element, title: str, row: str):
+        node = next(n for n in root.iter("node") if n.get("focused") == "true")
+        x1, y1, x2, y2 = map(int, re.findall(r"[0-9]+", node.get("bounds")))
+        width = max(int(re.findall(r"[0-9]+", n.get("bounds"))[2]) for n in root.iter("node") if n.get("bounds"))
+        heading = next((n for n in root.iter("node") if n.get("text") == title and int(re.findall(r"[0-9]+", n.get("bounds"))[0]) > width * 0.3), None)
+        hint = next((n for n in root.iter("node") if (n.get("text") or "").startswith("▲ ▼")), None)
+        top = int(re.findall(r"[0-9]+", heading.get("bounds"))[3]) if heading is not None else 0
+        bottom = int(re.findall(r"[0-9]+", hint.get("bounds"))[1]) if hint is not None else 10**6
+        if y1 < top - 2 or y2 > bottom + 2:
+            raise AssertionError(f"Focused settings row '{row}' is cut off: {node.get('bounds')} not within {top}..{bottom}")
+
     def close_settings(self):
         for _ in range(3):
             if not self.nodes(self.hierarchy("settings-close"), "Tetapan"):
@@ -662,8 +673,43 @@ class NativeSmoke:
         self.wait_for("Tetapan", "settings")
         time.sleep(0.5)
         self.screenshot("settings")
-        self.settings_row("Rangkaian", "settings-tv", "Tetapan TV")
+        # A long page: the focused row must never be cut by the title or the hint (real-TV report).
+        for row in ("Cara bermula", "Sambungan"):
+            root = self.settings_row(row, "adb-rows", "ADB Tools")
+            if row == "Cara bermula":
+                time.sleep(0.6)
+                root = self.hierarchy("adb-rows-settled")
+            self.row_inside(root, "ADB Tools", row)
+        self.screenshot("settings-adb-scrolled")
+        self.settings_row("Wi-Fi", "settings-tv", "Tetapan TV")
         self.screenshot("settings-tv")
+        self.key("KEYCODE_DPAD_CENTER")
+        self.wait_for("‹  TETAPAN TV", "tv-pages")
+        time.sleep(0.6)
+        self.screenshot("tv-wifi")
+        for _ in range(2):
+            self.key("KEYCODE_DPAD_DOWN", 0.4)
+        root = self.hierarchy("tv-bunyi")
+        if self.focus(root, "tv-bunyi") != "Bunyi":
+            raise AssertionError("Tetapan TV pages: D-pad did not reach Bunyi")
+        self.key("KEYCODE_DPAD_RIGHT", 0.5)
+        before = self.focus(self.hierarchy("tv-volume"), "tv-volume")
+        if not before.startswith("Kelantangan,"):
+            raise AssertionError("Bunyi page did not focus the volume slider")
+        self.key("KEYCODE_DPAD_LEFT", 0.5)
+        after = self.focus(self.hierarchy("tv-volume-after"), "tv-volume-after")
+        self.report["tvPages"] = {"volumeBefore": before, "volumeAfter": after}
+        self.screenshot("tv-bunyi")
+        self.key("KEYCODE_DPAD_RIGHT", 0.3)  # put the volume back
+        self.key("KEYCODE_BACK", 0.5)
+        self.key("KEYCODE_DPAD_DOWN", 0.5)
+        if self.focus(self.hierarchy("tv-paparan"), "tv-paparan") != "Paparan":
+            raise AssertionError("Tetapan TV pages: D-pad did not reach Paparan")
+        time.sleep(0.6)
+        self.screenshot("tv-paparan")
+        self.key("KEYCODE_BACK", 0.6)
+        if self.nodes(self.hierarchy("tv-closed"), "‹  TETAPAN TV"):
+            raise AssertionError("BACK did not close the Tetapan TV pages")
         self.settings_row("Pasukan kegemaran", "settings-football", "Bola sepak")
         self.screenshot("settings-football")
         self.close_settings()
@@ -699,7 +745,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.7.0", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.8.0", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:
