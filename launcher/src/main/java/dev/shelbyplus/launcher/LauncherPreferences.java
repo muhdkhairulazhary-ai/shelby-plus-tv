@@ -55,4 +55,8 @@ final class LauncherPreferences {
     void wallpaperMode(String mode){preferences.edit().putString("wallpaperMode",mode).commit();}
     String azanSoundName(String kind){return preferences.getString("azanSound."+kind,"");}
     void azanSoundName(String kind,String name){preferences.edit().putString("azanSound."+kind,name).commit();}
+    // Favourite football team (TheSportsDB id); Johor Darul Ta'zim unless the owner picks another.
+    String teamId(){String v=preferences.getString("teamId",TeamData.DEFAULT_ID);return v.matches("[0-9]{1,12}")?v:TeamData.DEFAULT_ID;}
+    String teamName(){return preferences.getString("teamName",TeamData.DEFAULT_NAME);}
+    void team(String id,String name){preferences.edit().putString("teamId",id).putString("teamName",name).commit();}
 }
