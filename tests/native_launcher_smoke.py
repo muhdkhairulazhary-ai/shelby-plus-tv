@@ -548,8 +548,20 @@ class NativeSmoke:
             self.key("KEYCODE_DPAD_CENTER")
             deadline = time.monotonic() + 70
             prompted = connected = False
+            dump_errors = 0
             while time.monotonic() < deadline:
-                root = self.hierarchy("adb-connect")
+                try:
+                    root = self.hierarchy("adb-connect")
+                except Exception as dump_error:  # uiautomator can miss a frame while a system prompt opens
+                    dump_errors += 1
+                    info["dumpError"] = str(dump_error)[-160:]
+                    if dump_errors == 2:
+                        try:
+                            self.screenshot("adb-prompt")
+                        except Exception:
+                            pass
+                    time.sleep(1.5)
+                    continue
                 texts = [(n.get("text", "") or "") for n in root.iter("node")]
                 always = next((t for t in texts if t.lower().startswith("always allow") or t.startswith("Sentiasa benarkan")), None)
                 if always:
