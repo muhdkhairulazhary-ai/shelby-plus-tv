@@ -190,7 +190,7 @@ public final class MainActivity extends Activity {
         if(ready){
             setTextChanged(prayerEyebrow,"SOLAT SETERUSNYA  ·  "+snapshot.zone());setTextChanged(nextName,snapshot.nextLabel());
             setTextChanged(nextTime,Instant.ofEpochMilli(snapshot.nextEpochMillis()).atZone(PrayerTimes.ZONE).format(DateTimeFormatter.ofPattern("h:mm a",Locale.ENGLISH)));
-            long seconds=Math.max(0,(snapshot.nextEpochMillis()-System.currentTimeMillis())/1000);setTextChanged(countdown,String.format(Locale.ROOT,"−%d:%02d:%02d",seconds/3600,(seconds/60)%60,seconds%60));
+            long seconds=Math.max(0,(snapshot.nextEpochMillis()-System.currentTimeMillis())/1000);setTextChanged(countdown,String.format(Locale.ROOT,"dalam %d:%02d:%02d",seconds/3600,(seconds/60)%60,seconds%60));
         }else{boolean hasToday=snapshot.times()!=null&&!snapshot.times().isEmpty();setTextChanged(prayerEyebrow,hasToday?"SOLAT SETERUSNYA  ·  "+snapshot.zone():"WAKTU SOLAT");setTextChanged(nextName,snapshot.zone().isEmpty()?"Pilih zon waktu solat":hasToday?"Waktu seterusnya belum tersedia":"Jadual belum tersedia");setTextChanged(nextTime,"");setTextChanged(countdown,"");}
         // Without a zone the prayer row below already invites a choice; keep the hero to time and date.
         int visibility=snapshot.zone().isEmpty()?View.GONE:View.VISIBLE;if(nextBlock.getVisibility()!=visibility){nextBlock.setVisibility(visibility);prayerEyebrow.setVisibility(visibility);}
