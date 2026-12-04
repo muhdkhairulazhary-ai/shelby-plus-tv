@@ -72,8 +72,9 @@ jobs:
       - name: Preview screenshots in the log (artifact downloads are not always reachable)
         if: always()
         run: |
-          for f in home dock-focused all-apps settings azan-overlay zone-states home-prayer-zone home-football; do
+          for f in home all-apps settings azan-overlay zone-states home-prayer-zone; do
             [ -f "native-preview/$f.png" ] || continue
-            convert "native-preview/$f.png" -resize 960x -quality 78 "/tmp/$f.jpg"
-            echo "=== SCREENSHOT $f"; base64 -w0 "/tmp/$f.jpg"; echo; echo "=== END $f"
+            out="native-preview/$f.png"
+            if command -v ffmpeg >/dev/null && ffmpeg -loglevel error -y -i "$out" -vf scale=960:-1 -q:v 4 "/tmp/$f.jpg"; then out="/tmp/$f.jpg"; fi
+            echo "=== SCREENSHOT $f"; base64 -w0 "$out"; echo; echo "=== END $f"
           done
