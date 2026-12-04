@@ -47,6 +47,7 @@ jobs:
           SHELBY_LAUNCHER_KEY_PASSWORD: ${{ secrets.SHELBY_LAUNCHER_KEYSTORE_PASSWORD }}
           SHELBY_LAUNCHER_KEY_ALIAS: shelby-launcher
         run: |
+          set -o pipefail
           for attempt in 1 2 3; do
             bash ./gradlew --no-daemon --console=plain :launcher:testReleaseUnitTest :launcher:assembleRelease :launcher:lintRelease 2>&1 | tee gradle.log && break
             grep -q "status code 429" gradle.log || exit 1
