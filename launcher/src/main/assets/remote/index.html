@@ -67,6 +67,12 @@ select{width:100%;appearance:none;background:var(--ink);color:var(--white);borde
 </section>
 
 <main id="app" hidden>
+  <div class="card" id="adbCard" hidden>
+    <p class="eyebrow">Pasangan ADB (Wireless debugging)</p>
+    <p class="sub" style="margin:0 0 12px;color:var(--muted);font-size:13px">Masukkan kod 6 digit yang TV tunjuk di skrin "Pasangkan peranti dengan kod". Jangan tutup skrin itu di TV.</p>
+    <input id="adbCode" inputmode="numeric" maxlength="6" placeholder="Kod 6 digit" style="width:100%;font-size:26px;letter-spacing:.3em;text-align:center;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--ink);color:var(--white);margin-bottom:12px">
+    <button class="primary" style="width:100%" id="adbPairBtn">Pasangkan TV</button>
+  </div>
   <div class="card" id="prayerCard">
     <p class="eyebrow" id="zoneLabel">Solat seterusnya</p>
     <div class="next"><span class="name" id="nextName">—</span><span class="time" id="nextTime"></span><span class="left" id="nextLeft"></span></div>
@@ -139,7 +145,7 @@ function hm(ms){ms=Math.max(0,ms);const s=Math.floor(ms/1000);return Math.floor(
 function tick(){if(!S)return;const now=Date.now()+skew;$('nextLeft').textContent=S.next.at>0?'dalam '+hm(S.next.at-now):'';
   [...$('strip').children].forEach(d=>d.classList.toggle('past',+d.dataset.at<=now&&!d.classList.contains('is-next')));}
 function render(s){
-  S=s;skew=s.now-Date.now();show(true);
+  S=s;skew=s.now-Date.now();show(true);$('adbCard').hidden=!s.adbPairing;
   $('zoneLabel').textContent=s.zone?'Solat seterusnya · '+s.zone:'Waktu solat';
   $('nextName').textContent=s.next.at>0?s.next.label:(s.zone?'Jadual belum tersedia':'Pilih zon di bawah');
   $('nextTime').textContent=s.next.at>0?new Date(s.next.at).toLocaleTimeString('en-MY',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Kuala_Lumpur'}):'';
@@ -197,6 +203,10 @@ $('stateSel').onchange=fillZones;
 $('zoneBtn').onclick=()=>post('/api/zone',{code:$('zoneSel').value},'Mengambil jadual '+$('zoneSel').value+'…');
 $('pairBtn').onclick=async()=>{try{await api('/api/pair',{code:$('code').value});toast('Disambung');refresh();}catch(e){toast(e.message,true);}};
 $('code').oninput=()=>{$('code').value=$('code').value.replace(/\D/g,'').slice(0,6);if($('code').value.length===6)$('pairBtn').click();};
+$('adbPairBtn').onclick=async()=>{const code=$('adbCode').value.trim();if(!/^[0-9]{6}$/.test(code)){toast('Kod mesti 6 digit',true);return;}
+  const b=$('adbPairBtn');b.disabled=true;b.textContent='Memasangkan…';
+  try{const d=await api('/api/adb/pair',{code});$('adbCode').value='';render(d);toast(d.adbMessage||'Dipasangkan');}catch(e){if(e.message!=='unpaired')toast(e.message,true);}
+  finally{b.disabled=false;b.textContent='Pasangkan TV';}};
 function loop(){clearInterval(timer);timer=setInterval(()=>{if(document.visibilityState==='visible')refresh();},3000);}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh();});
 setInterval(tick,1000);refresh();loop();
