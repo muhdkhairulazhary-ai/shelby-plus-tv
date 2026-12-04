@@ -76,5 +76,5 @@ jobs:
             [ -f "native-preview/$f.png" ] || continue
             out="native-preview/$f.png"
             if command -v ffmpeg >/dev/null && ffmpeg -loglevel error -y -i "$out" -vf scale=960:-1 -q:v 4 "/tmp/$f.jpg"; then out="/tmp/$f.jpg"; fi
-            echo "=== SCREENSHOT $f"; base64 -w0 "$out"; echo; echo "=== END $f"
+            echo "=== SCREENSHOT $f"; base64 -w 900 "$out"; echo; echo "=== END $f"
           done
