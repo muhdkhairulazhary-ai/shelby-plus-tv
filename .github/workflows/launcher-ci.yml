@@ -12,6 +12,10 @@ on:
         description: Also print key screenshots into the job log (base64)
         type: boolean
         default: false
+      log_apk:
+        description: Also print the debug review APK into the job log (base64)
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -89,3 +93,8 @@ jobs:
             [ -f "native-preview/$f.png" ] || continue
             echo "=== SCREENSHOT $f"; base64 -w 900 "native-preview/$f.png"; echo; echo "=== END $f"
           done
+      - name: Debug review APK in the log (on request)
+        if: always() && inputs.log_apk
+        run: |
+          sha256sum launcher/build/outputs/apk/debug/launcher-debug.apk
+          echo "=== SCREENSHOT launcher-debug"; base64 -w 900 launcher/build/outputs/apk/debug/launcher-debug.apk; echo; echo "=== END launcher-debug"
