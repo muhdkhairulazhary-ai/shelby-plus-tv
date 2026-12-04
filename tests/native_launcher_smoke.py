@@ -547,6 +547,18 @@ class NativeSmoke:
         self.key("KEYCODE_DPAD_RIGHT")
 
     def watch_next_checks(self):
+        # Baru dibuka: an app opened outside Shelby+ shows once usage access is granted (stand-in for ADB Tools).
+        self.shell("appops", "set", PACKAGE, "GET_USAGE_STATS", "allow", check=False)
+        self.shell("am", "start", "-W", "-n", "dev.shelbyplus.dockfixture.dock02/dev.shelbyplus.dockfixture.MainActivity")
+        time.sleep(2)
+        self.shell("am", "start", "-W", "-n", COMPONENT)
+        root = self.wait_for("Baru dibuka", "recent-apps", timeout=25)
+        recent = [n.get("content-desc", "") for n in root.iter("node") if n.get("content-desc", "").startswith("Ujian Dock 02,")]
+        if not recent:
+            raise AssertionError("Baru dibuka did not list the app that was just opened")
+        self.report["recentApps"] = {"shown": True, "card": recent[0]}
+        time.sleep(0.8)
+        self.screenshot("recent-apps")
         # A real app (test fixture) publishes a Watch Next row through Android's TV provider.
         fixture = "dev.shelbyplus.dockfixture.dock01/dev.shelbyplus.dockfixture.MainActivity"
         self.shell("am", "start", "-W", "-n", fixture, "--ez", "watchnext", "true")
@@ -788,7 +800,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.11.0", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.11.1", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:

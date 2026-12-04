@@ -47,6 +47,6 @@ public class TvParseTest {
         try{AdbPolicy.setting("global","adb_enabled","0");fail();}catch(IllegalArgumentException expected){}
         try{AdbPolicy.setting("system","screen_off_timeout","1; reboot");fail();}catch(IllegalArgumentException expected){}
         assertEquals("wm density 288",AdbPolicy.density(288));
-        assertEquals(5,AdbPolicy.grants("dev.shelbyplus.launcher",33).size());assertEquals(4,AdbPolicy.grants("dev.shelbyplus.launcher",30).size());
+        assertEquals(6,AdbPolicy.grants("dev.shelbyplus.launcher",33).size());assertEquals(5,AdbPolicy.grants("dev.shelbyplus.launcher",30).size());
     }
 }

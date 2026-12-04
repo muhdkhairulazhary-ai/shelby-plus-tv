@@ -41,7 +41,7 @@ final class AppsCatalog {
     static boolean launch(Context context,String pkg){
         Intent launch=context.getPackageManager().getLeanbackLaunchIntentForPackage(pkg);
         if(launch==null)return false;
-        try{context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));return true;}catch(RuntimeException e){return false;}
+        try{context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));RecentApps.record(context,pkg);return true;}catch(RuntimeException e){return false;}
     }
     /** Pinned/preferred apps lead; every other launchable TV app remains reachable. */
     static List<App> dock(List<App> apps,List<String> pins,boolean explicitlySet){
