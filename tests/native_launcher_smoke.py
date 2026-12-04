@@ -532,10 +532,10 @@ class NativeSmoke:
         # with network debugging, then connect from the real ADB Tools row and accept the real prompt.
         info = {"attempted": True}
         try:
-            info["tcpip"] = self.run("tcpip", "5555", timeout=30, check=False)
-            time.sleep(8)
-            self.run("wait-for-device", timeout=90)
-            time.sleep(4)
+            # The emulator's adbd does not open TCP 5555 inside the guest, but the emulator exposes that same
+            # adbd on the host's port 5555; tunnel the guest's 127.0.0.1:5555 there (real adbd, real prompt).
+            info["reverse"] = self.run("reverse", "tcp:5555", "tcp:5555", timeout=30, check=False)
+            time.sleep(2)
             info["tcpPort"] = self.shell("getprop", "service.adb.tcp.port", check=False)
             listening = self.shell("cat", "/proc/net/tcp", "/proc/net/tcp6", check=False)
             info["listening5555"] = ":15B3 " in listening and " 0A " in listening
