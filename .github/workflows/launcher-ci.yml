@@ -33,6 +33,7 @@ jobs:
       - name: Unit tests, debug APK and lint (all required)
         # Maven Central sometimes answers 429 to shared runners; retry only that dependency step.
         run: |
+          set -o pipefail
           for attempt in 1 2 3; do
             bash ./gradlew --no-daemon --console=plain :launcher:testDebugUnitTest :launcher:assembleDebug :launcher:lintDebug :dockfixtures:assembleDebug 2>&1 | tee gradle.log && exit 0
             grep -q "status code 429" gradle.log || exit 1

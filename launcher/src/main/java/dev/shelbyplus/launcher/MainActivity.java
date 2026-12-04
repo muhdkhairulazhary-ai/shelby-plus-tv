@@ -80,7 +80,7 @@ public final class MainActivity extends Activity {
     private List<AppsCatalog.App> dockApps=new ArrayList<>();
     private View clockSaver;private TextView saverClock,saverDate,saverPrayer;private long lastInput=android.os.SystemClock.elapsedRealtime(),saverMoved;
     private View appGrid,azanOverlay,lastDockFocus,settingsButton,allAppsButton,inputsButton;
-    private boolean compact,resumed,loading;
+    private boolean compact,resumed,loading,failed,receiverRegistered;
     private int reloadGeneration;
     private long nextDataRefresh;
     private Bitmap wallpaper;
@@ -96,17 +96,29 @@ public final class MainActivity extends Activity {
         preferences=new LauncherPreferences(this);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         compact=getResources().getDisplayMetrics().heightPixels/getResources().getDisplayMetrics().density<620;
-        buildHome();loadWallpaper();loadApps();
+        try{buildHome();}catch(RuntimeException e){CrashLog.save(this,e);failed=true;showStartupError(e);return;}
+        loadWallpaper();loadApps();
         IntentFilter filter=new IntentFilter();filter.addAction(Intent.ACTION_PACKAGE_ADDED);filter.addAction(Intent.ACTION_PACKAGE_REMOVED);filter.addAction(Intent.ACTION_PACKAGE_CHANGED);filter.addDataScheme("package");
         if(Build.VERSION.SDK_INT>=33)registerReceiver(packageChanges,filter,Context.RECEIVER_EXPORTED);else registerReceiver(packageChanges,filter);
-        AzanScheduler.schedule(this);
+        AzanScheduler.schedule(this);receiverRegistered=true;
+        String previous=CrashLog.takePrevious(this);
+        if(!previous.isEmpty())handler.postDelayed(()->{if(!isFinishing())new AlertDialog.Builder(this).setTitle("Launcher terhenti sebelum ini").setMessage(previous).setPositiveButton("Tutup",null).show();},1200);
     }
-    @Override protected void onResume(){super.onResume();resumed=true;lastInput=android.os.SystemClock.elapsedRealtime();handler.removeCallbacks(tick);handler.post(tick);Prayers.ensureFresh(this,this::updateClockAndPrayer);football.refresh();}
-    @Override protected void onPause(){resumed=false;handler.removeCallbacks(tick);super.onPause();}
-    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);lastInput=android.os.SystemClock.elapsedRealtime();if(clockSaver!=null)hideClockSaver();if(azanOverlay!=null)return;if(appGrid!=null)closeGrid();if(!dockViews.isEmpty())dockViews.get(Math.min(1,dockViews.size()-1)).requestFocus();}
-    @Override public void onBackPressed(){if(azanOverlay!=null)AzanService.stop(this);else if(appGrid!=null)closeGrid();else if(!dockViews.isEmpty())dockViews.get(0).requestFocus();}
-    @Override public boolean onKeyDown(int code,KeyEvent event){if(code==KeyEvent.KEYCODE_MENU&&azanOverlay==null){showSettings();return true;}return super.onKeyDown(code,event);}
-    @Override protected void onDestroy(){resumed=false;handler.removeCallbacksAndMessages(null);unregisterReceiver(packageChanges);work.shutdownNow();football.close();super.onDestroy();}
+    /** If Home cannot be built, show why (readable on the TV, no ADB needed) instead of a crash loop. */
+    private void showStartupError(Throwable error){
+        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(dp(48),dp(36),dp(48),dp(36));box.setBackgroundColor(INK);
+        TextView title=new TextView(this);title.setText("Shelby+ tidak dapat dibuka");title.setTextSize(24);title.setTextColor(WHITE);box.addView(title);
+        TextView hint=new TextView(this);hint.setText("Ambil gambar skrin ini dan hantar kepada pembangun. Tekan OK untuk Tetapan TV.");hint.setTextSize(14);hint.setTextColor(MUTED);hint.setPadding(0,dp(8),0,dp(16));box.addView(hint);
+        TextView trace=new TextView(this);trace.setText(CrashLog.describe(this,error));trace.setTextSize(12);trace.setTextColor(WHITE);trace.setTypeface(Typeface.MONOSPACE);
+        ScrollView scroll=new ScrollView(this);scroll.addView(trace);scroll.setFocusable(true);scroll.setOnClickListener(v->safeIntent(new Intent(Settings.ACTION_SETTINGS),null));box.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        setContentView(box);scroll.requestFocus();
+    }
+    @Override protected void onResume(){super.onResume();if(failed)return;resumed=true;lastInput=android.os.SystemClock.elapsedRealtime();handler.removeCallbacks(tick);handler.post(tick);Prayers.ensureFresh(this,this::updateClockAndPrayer);football.refresh();}
+    @Override protected void onPause(){if(failed){super.onPause();return;}resumed=false;handler.removeCallbacks(tick);super.onPause();}
+    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elapsedRealtime();if(clockSaver!=null)hideClockSaver();if(azanOverlay!=null)return;if(appGrid!=null)closeGrid();if(!dockViews.isEmpty())dockViews.get(Math.min(1,dockViews.size()-1)).requestFocus();}
+    @Override public void onBackPressed(){if(failed){super.onBackPressed();return;}if(azanOverlay!=null)AzanService.stop(this);else if(appGrid!=null)closeGrid();else if(!dockViews.isEmpty())dockViews.get(0).requestFocus();}
+    @Override public boolean onKeyDown(int code,KeyEvent event){if(failed)return super.onKeyDown(code,event);if(code==KeyEvent.KEYCODE_MENU&&azanOverlay==null){showSettings();return true;}return super.onKeyDown(code,event);}
+    @Override protected void onDestroy(){resumed=false;handler.removeCallbacksAndMessages(null);if(receiverRegistered)unregisterReceiver(packageChanges);if(failed){work.shutdownNow();super.onDestroy();return;}work.shutdownNow();football.close();super.onDestroy();}
 
     // ---------- small view helpers ----------
     private int dp(float value){return Math.round(value*getResources().getDisplayMetrics().density);}
