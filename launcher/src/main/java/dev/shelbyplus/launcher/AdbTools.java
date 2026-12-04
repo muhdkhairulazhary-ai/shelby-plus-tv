@@ -166,7 +166,7 @@ final class AdbTools {
             }catch(Exception e){k=null;x=null;}
             if(k==null||x==null){
                 KeyPairGenerator g=KeyPairGenerator.getInstance("RSA");g.initialize(2048,new SecureRandom());KeyPair pair=g.generateKeyPair();
-                org.bouncycastle.asn1.x500.X500Name name=new org.bouncycastle.asn1.x500.X500Name("CN=Shelby+ Launcher");
+                org.bouncycastle.asn1.x500.X500Name name=new org.bouncycastle.asn1.x500.X500Name("CN=Shelby Plus Launcher") // "+" is special in X.500 names;
                 Date from=new Date(System.currentTimeMillis()-86_400_000L),to=new Date(System.currentTimeMillis()+30L*365*86_400_000L);
                 org.bouncycastle.cert.X509v3CertificateBuilder b=new org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder(name,new BigInteger(64,new SecureRandom()),from,to,name,pair.getPublic());
                 org.bouncycastle.operator.ContentSigner signer=new org.bouncycastle.operator.jcajce.JcaContentSignerBuilder("SHA256withRSA").build(pair.getPrivate());
