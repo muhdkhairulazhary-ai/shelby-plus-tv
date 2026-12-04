@@ -18,7 +18,26 @@ final class FootballData {
         String source(){return this==EPL?"ESPN":"TheSportsDB";}
     }
     record Match(String id,long kickoff,String home,String away,String homeScore,String awayScore,
-                 String penalties,String state,String type,String detail,boolean completed,boolean timeConfirmed) {
+                 String penalties,String state,String type,String detail,boolean completed,boolean timeConfirmed,
+                 String homeLogo,String awayLogo) {
+        boolean hasScore(){return !score().equals("vs");}
+        /** +1 home won, -1 away won, 0 draw or no final result. */
+        int winner(){
+            if(!completed||!hasScore())return 0;
+            int h=Integer.parseInt(homeScore),a=Integer.parseInt(awayScore);
+            if(h==a&&!penalties.isEmpty()){java.util.regex.Matcher p=java.util.regex.Pattern.compile("\\(([0-9]+)–([0-9]+) pen\\)").matcher(penalties);if(p.find()){h=Integer.parseInt(p.group(1));a=Integer.parseInt(p.group(2));}}
+            return Integer.compare(h,a);
+        }
+        /** Few words for the Home card; the full wording stays in details and accessibility. */
+        String shortStatus(long now,long fetched){
+            if(special()||(!state.equals("in")&&!completed&&!state.equals("pre")))return status(now,fetched).split(" · ")[0];
+            if(state.equals("in"))return live(now,fetched)?"LANGSUNG · "+detail:type.equals("STATUS_PERIODIC_PROGRESS")?"Berlangsung":"Tersimpan";
+            if(completed)return now-kickoff>48*3_600_000L?"Rekod lama · "+date(kickoff):"Tamat"+(detail.equals("PEN")?" (pen)":detail.equals("AET")?" (AET)":"");
+            if(kickoff<now)return "Belum dikemas kini";
+            java.time.LocalDate day=Instant.ofEpochMilli(kickoff).atZone(ZONE).toLocalDate(),today=Instant.ofEpochMilli(now).atZone(ZONE).toLocalDate();
+            String when=day.equals(today)?"Hari ini":day.equals(today.plusDays(1))?"Esok":Instant.ofEpochMilli(kickoff).atZone(ZONE).format(DateTimeFormatter.ofPattern("EEE, d MMM",MS));
+            return timeConfirmed?when+" · "+time(kickoff):when;
+        }
         boolean special(){return type.contains("POSTPON")||type.contains("CANCEL")||type.contains("SUSPEND")||type.contains("ABANDON")||type.contains("DELAY");}
         boolean live(long now,long fetched){return state.equals("in")&&!type.equals("STATUS_PERIODIC_PROGRESS")&&!special()&&now>=fetched&&now-fetched<120_000&&now>=kickoff-15*60_000L&&now-kickoff<6*3_600_000L;}
         String score(){return !special()&&(state.equals("in")||completed)&&!homeScore.isEmpty()&&!awayScore.isEmpty()?homeScore+" – "+awayScore+penalties:"vs";}
@@ -63,7 +82,8 @@ final class FootballData {
             String hp=score(home.optString("shootoutScore")),ap=score(away.optString("shootoutScore"));
             String penalties=hp.isEmpty()||ap.isEmpty()?"":" ("+hp+"–"+ap+" pen)";
             result.add(new Match(id,kickoff,name(home),name(away),score(home.optString("score")),score(away.optString("score")),penalties,state,
-                    type.optString("name"),clean(type.optString("shortDetail",status.optString("displayClock")),36),type.optBoolean("completed"),c.optBoolean("timeValid",false)));
+                    type.optString("name"),clean(type.optString("shortDetail",status.optString("displayClock")),36),type.optBoolean("completed"),c.optBoolean("timeValid",false),
+                    logoUrl(logo(home)),logoUrl(logo(away))));
         }catch(Exception ignored){ /* Skip malformed events, never substitute teams or scores. */ }
         if(events.length()>0&&result.isEmpty())throw new IllegalArgumentException("Rekod perlawanan tidak sah");
         return Collections.unmodifiableList(result);
@@ -95,7 +115,8 @@ final class FootballData {
                 default:type="STATUS_UNKNOWN";state="post";
             }
             // V1 is a periodically updated database; never promote its status to live feed.
-            result.add(new Match(id,kickoff,home,away,score(e.optString("intHomeScore")),score(e.optString("intAwayScore")),"",state,type,status,completed,confirmed));
+            result.add(new Match(id,kickoff,home,away,score(e.optString("intHomeScore")),score(e.optString("intAwayScore")),"",state,type,status,completed,confirmed,
+                    logoUrl(e.optString("strHomeTeamBadge")),logoUrl(e.optString("strAwayTeamBadge"))));
         }catch(Exception ignored){}
         if(events.length()>0&&result.isEmpty())throw new IllegalArgumentException("Rekod Liga Super tidak sah");
         return Collections.unmodifiableList(result);
@@ -103,6 +124,23 @@ final class FootballData {
     private static String name(JSONObject competitor)throws Exception{
         JSONObject team=competitor.getJSONObject("team");String name=clean(team.optString("shortDisplayName",team.optString("displayName")),60);
         if(name.isEmpty())throw new IllegalArgumentException("Nama pasukan tiada");return name;
+    }
+    private static String logo(JSONObject competitor){JSONObject team=competitor.optJSONObject("team");return team==null?"":team.optString("logo");}
+    /** Only HTTPS images from the two score providers' own CDNs; anything else shows a monogram. */
+    static String logoUrl(String value){
+        if(value==null||value.length()>300||value.equals("null"))return "";
+        try{
+            java.net.URI uri=new java.net.URI(value.trim());String host=uri.getHost()==null?"":uri.getHost().toLowerCase(Locale.ROOT);
+            if(!"https".equals(uri.getScheme())||uri.getUserInfo()!=null||(uri.getPort()!=-1&&uri.getPort()!=443))return "";
+            boolean trusted=host.equals("a.espncdn.com")||host.endsWith(".espncdn.com")||host.equals("thesportsdb.com")||host.endsWith(".thesportsdb.com");
+            return trusted?uri.toString():"";
+        }catch(java.net.URISyntaxException e){return "";}
+    }
+    /** Up to two letters for a team without a logo: "Kelantan Red Warrior" -> "KR". */
+    static String monogram(String team){
+        StringBuilder out=new StringBuilder();
+        for(String word:team.trim().split("\\s+"))if(!word.isEmpty()&&Character.isLetterOrDigit(word.codePointAt(0))&&out.length()<2)out.appendCodePoint(Character.toUpperCase(word.codePointAt(0)));
+        return out.length()==0?"?":out.toString();
     }
     private static String score(String value){return value.matches("[0-9]{1,2}")?value:"";}
     private static String clean(String value,int max){String s=value.replaceAll("[\\p{Cntrl}]"," ").trim();return s.substring(0,Math.min(max,s.length()));}

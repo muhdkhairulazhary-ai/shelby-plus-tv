@@ -7,6 +7,11 @@ on:
     paths: ['launcher/**', 'dockfixtures/**', 'tests/native_launcher_smoke.py', '.github/workflows/launcher-ci.yml', '*.gradle', 'gradle/**']
   pull_request:
   workflow_dispatch:
+    inputs:
+      log_screenshots:
+        description: Also print key screenshots into the job log (base64)
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -69,3 +74,10 @@ jobs:
           path: native-preview/
           if-no-files-found: warn
           retention-days: 14
+      - name: Key screenshots in the log (on request)
+        if: always() && inputs.log_screenshots
+        run: |
+          for f in home-prayer-zone home-football football-epl football-malaysia; do
+            [ -f "native-preview/$f.png" ] || continue
+            echo "=== SCREENSHOT $f"; base64 -w 900 "native-preview/$f.png"; echo; echo "=== END $f"
+          done

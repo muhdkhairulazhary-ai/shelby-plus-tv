@@ -17,6 +17,7 @@ final class FootballPanel {
     private final Activity activity;
     private final boolean compact;
     private final FootballRepository repository;
+    private final FootballLogos logos;
     private final LinearLayout home;
     private final Map<FootballData.League,Card> cards=new EnumMap<>(FootballData.League.class);
     private Dialog details;
@@ -24,17 +25,16 @@ final class FootballPanel {
     private TextView detailNote;
     private FootballData.League selected=FootballData.League.EPL;
     FootballPanel(Activity activity,boolean compact){
-        this.activity=activity;this.compact=compact;repository=new FootballRepository(activity);
+        this.activity=activity;this.compact=compact;repository=new FootballRepository(activity);logos=new FootballLogos(activity,dp(48));logos.onChanged(this::render);
         home=vertical();home.setGravity(Gravity.CENTER_VERTICAL);home.setClipChildren(false);
-        TextView heading=text("BOLA SEPAK",10,MUTED);heading.setLetterSpacing(.16f);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));home.addView(heading);space(home,9);
+        TextView heading=text("BOLA SEPAK",10,MUTED);heading.setLetterSpacing(.16f);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));home.addView(heading);space(home,10);
         for(FootballData.League league:FootballData.League.values()){
-            Card card=new Card();card.setOnClickListener(v->show(league));cards.put(league,card);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(compact?83:99));p.bottomMargin=dp(8);home.addView(card,p);
+            Card card=new Card(false);card.setOnClickListener(v->show(league));cards.put(league,card);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(compact?92:108));p.bottomMargin=dp(8);home.addView(card,p);
         }
-        TextView source=text("Waktu Malaysia  ·  OK untuk butiran",compact?9:10,MUTED);source.setAlpha(.8f);home.addView(source);
         home.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
-            int available=(b-t)-dp(44),height=Math.max(dp(64),Math.min(dp(compact?83:99),available/2));
-            for(Card card:cards.values()){card.status.setMaxLines(height<dp(78)?1:2);android.view.ViewGroup.LayoutParams params=card.getLayoutParams();if(params.height!=height){params.height=height;card.setLayoutParams(params);}}
+            int available=(b-t)-dp(30),height=Math.max(dp(80),Math.min(dp(compact?92:108),available/2));
+            for(Card card:cards.values()){android.view.ViewGroup.LayoutParams params=card.getLayoutParams();if(params.height!=height){params.height=height;card.setLayoutParams(params);}}
         });
         render();
     }
@@ -47,7 +47,7 @@ final class FootballPanel {
         for(Card c:cards.values()){c.setNextFocusLeftId(c.getId());c.setNextFocusRightId(c.getId());}
     }
     void refresh(){repository.refresh(false,this::render);render();}
-    void close(){if(details!=null)details.dismiss();repository.close();}
+    void close(){if(details!=null)details.dismiss();repository.close();logos.close();}
     private void render(){
         if(activity.isDestroyed()||activity.isFinishing())return;
         long now=System.currentTimeMillis();
@@ -90,7 +90,7 @@ final class FootballPanel {
             detailRows.addView(text(s.loading()?"Menyemak perlawanan…":s.fetchedAt()==0?"Data belum tersedia. Tekan Kemas kini untuk cuba semula.":"Tiada perlawanan diterbitkan dalam respons sumber. Jadual baharu belum disahkan.",16,WHITE));return;
         }
         for(FootballData.Match m:ordered){
-            Card row=new Card();row.bind(selected.title,m,s,now);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(compact?86:100));p.bottomMargin=dp(9);detailRows.addView(row,p);
+            Card row=new Card(true);row.bind(selected.title,m,s,now);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(compact?92:106));p.bottomMargin=dp(9);detailRows.addView(row,p);
         }
         if(focusedRow>=0&&detailRows.getChildCount()>0)detailRows.getChildAt(Math.min(focusedRow,detailRows.getChildCount()-1)).requestFocus();
     }
@@ -103,29 +103,62 @@ final class FootballPanel {
     private GradientDrawable background(boolean focused,int radius){
         GradientDrawable d=new GradientDrawable();d.setColor(focused?0x29FFFFFF:0x14FFFFFF);d.setCornerRadius(dp(radius));if(focused)d.setStroke(dp(2),WHITE);return d;
     }
+    /** Scoreboard card: league and status on top, one row per team with crest and score. */
     private final class Card extends LinearLayout {
-        final TextView league,teams,score,status;
-        Card(){
-            super(activity);setOrientation(VERTICAL);setGravity(Gravity.CENTER_VERTICAL);setPadding(dp(16),dp(10),dp(16),dp(10));setFocusable(true);setFocusableInTouchMode(true);setId(View.generateViewId());focusBackground(this,13);
-            league=text("",compact?10:11,MUTED);addView(league);space(this,5);
-            LinearLayout row=new LinearLayout(activity);row.setGravity(Gravity.CENTER_VERTICAL);
-            teams=text("",compact?13:16,WHITE);teams.setMaxLines(1);teams.setEllipsize(android.text.TextUtils.TruncateAt.END);teams.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));row.addView(teams,new LinearLayout.LayoutParams(0,-2,1));
-            score=text("",compact?17:21,WHITE);score.setPadding(dp(8),0,0,0);score.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));row.addView(score);addView(row);
-            space(this,5);status=text("",compact?9:11,MUTED);status.setMaxLines(2);status.setEllipsize(android.text.TextUtils.TruncateAt.END);addView(status);
+        final TextView league,status;final Team home,away;final boolean detail;
+        Card(boolean detail){
+            super(activity);this.detail=detail;setOrientation(VERTICAL);setGravity(Gravity.CENTER_VERTICAL);setPadding(dp(16),dp(10),dp(16),dp(10));setFocusable(true);setFocusableInTouchMode(true);setId(View.generateViewId());focusBackground(this,14);
+            LinearLayout top=new LinearLayout(activity);top.setGravity(Gravity.CENTER_VERTICAL);
+            league=text("",compact?10:11,MUTED);league.setLetterSpacing(.08f);league.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));league.setMaxLines(1);top.addView(league,new LinearLayout.LayoutParams(-2,-2));
+            status=text("",compact?10:11,MUTED);status.setGravity(Gravity.END);status.setMaxLines(1);status.setEllipsize(android.text.TextUtils.TruncateAt.END);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(0,-2,1);sp.leftMargin=dp(12);top.addView(status,sp);
+            addView(top);space(this,compact?7:9);home=new Team(this);space(this,compact?4:6);away=new Team(this);
         }
         void bind(String title,FootballData.Match match,FootballData.Snapshot snapshot,long now){
-            changed(league,title.toUpperCase(new Locale("ms","MY"))+(snapshot.fetchedAt()>0?"  ·  "+FootballData.time(snapshot.fetchedAt())+" MYT":""));status.setTextColor(MUTED);
-            if(match==null){changed(teams,snapshot.loading()?"Menyemak perlawanan…":"Data belum tersedia");changed(score,"");changed(status,snapshot.error().isEmpty()?snapshot.fetchedAt()==0?"Keputusan & jadual perlawanan":"Jadual baharu belum diterbitkan":snapshot.error());}
-            else{
-                changed(teams,match.home()+"  /  "+match.away());changed(score,match.score());
-                long verified=snapshot.error().isEmpty()?snapshot.fetchedAt():0;
-                String state=match.status(now,verified);
-                if(!snapshot.error().isEmpty())state+=" · Luar talian / sumber gagal";
-                else if(snapshot.stale(now))state+=" · Tersimpan";
-                changed(status,state);status.setTextColor(match.live(now,verified)?ACCENT:MUTED);
+            changed(league,title.toUpperCase(new Locale("ms","MY")));status.setTextColor(MUTED);
+            if(match==null){
+                changed(status,"");home.empty(snapshot.loading()?"Menyemak perlawanan…":snapshot.error().isEmpty()?snapshot.fetchedAt()==0?"Data belum tersedia":"Jadual baharu belum diterbitkan":snapshot.error());away.row.setVisibility(GONE);
+            }else{
+                long verified=snapshot.error().isEmpty()?snapshot.fetchedAt():0;boolean live=match.live(now,verified);
+                String state=detail?match.status(now,verified):match.shortStatus(now,verified);
+                if(!snapshot.error().isEmpty())state+=" · luar talian";else if(snapshot.stale(now)&&!match.completed())state+=" · tersimpan";
+                changed(status,live?"●  "+state:state);status.setTextColor(live?ACCENT:MUTED);
+                int winner=match.winner();boolean scored=match.hasScore();
+                home.bind(match.home(),match.homeLogo(),scored?match.homeScore():"",winner<0);
+                away.bind(match.away(),match.awayLogo(),scored?match.awayScore():"",winner>0);away.row.setVisibility(VISIBLE);
             }
-            String desc=title+". "+teams.getText()+". "+score.getText()+". "+status.getText()+". "+snapshot.checked()+". Tekan OK untuk butiran.";
+            String scoreText=match==null||!match.hasScore()?"":" "+match.score()+".";
+            String desc=title+". "+(match==null?home.name.getText()+".":match.home()+" lawan "+match.away()+"."+scoreText+" "+match.status(now,snapshot.error().isEmpty()?snapshot.fetchedAt():0)+".")+" "+snapshot.checked()+". Tekan OK untuk butiran.";
             if(!desc.contentEquals(getContentDescription()==null?"":getContentDescription()))setContentDescription(desc);
+        }
+    }
+    private final class Team {
+        final LinearLayout row;final Crest crest;final TextView name,score;
+        Team(LinearLayout parent){
+            row=new LinearLayout(activity);row.setGravity(Gravity.CENTER_VERTICAL);int size=dp(compact?20:24);
+            crest=new Crest();row.addView(crest,new LinearLayout.LayoutParams(size,size));
+            name=text("",compact?13:15,WHITE);name.setMaxLines(1);name.setEllipsize(android.text.TextUtils.TruncateAt.END);LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(0,-2,1);np.leftMargin=dp(10);row.addView(name,np);
+            score=text("",compact?15:18,WHITE);score.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));score.setGravity(Gravity.END);score.setMinWidth(dp(22));row.addView(score);
+            parent.addView(row,new LinearLayout.LayoutParams(-1,-2));
+        }
+        void bind(String team,String logo,String goals,boolean lost){
+            changed(name,team);changed(score,goals);crest.set(team,logos.get(logo));crest.setVisibility(View.VISIBLE);
+            int color=lost?MUTED:WHITE;name.setTextColor(color);score.setTextColor(color);
+            name.setTypeface(Typeface.create(lost?"sans-serif":"sans-serif-medium",Typeface.NORMAL));
+        }
+        void empty(String message){changed(name,message);changed(score,"");crest.setVisibility(View.GONE);name.setTextColor(WHITE);name.setTypeface(Typeface.DEFAULT);}
+    }
+    /** Team crest, or a quiet monogram disc until (or unless) the crest is available. */
+    private final class Crest extends View {
+        private final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG|android.graphics.Paint.FILTER_BITMAP_FLAG);
+        private String letters="";private android.graphics.Bitmap logo;
+        Crest(){super(activity);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
+        void set(String team,android.graphics.Bitmap bitmap){String next=FootballData.monogram(team);if(next.equals(letters)&&bitmap==logo)return;letters=next;logo=bitmap;invalidate();}
+        @Override protected void onDraw(android.graphics.Canvas canvas){
+            float w=getWidth(),h=getHeight();
+            if(logo!=null){float scale=Math.min(w/logo.getWidth(),h/logo.getHeight());float lw=logo.getWidth()*scale,lh=logo.getHeight()*scale;canvas.drawBitmap(logo,null,new android.graphics.RectF((w-lw)/2,(h-lh)/2,(w+lw)/2,(h+lh)/2),paint);return;}
+            paint.setStyle(android.graphics.Paint.Style.FILL);paint.setColor(0x24FFFFFF);canvas.drawCircle(w/2,h/2,Math.min(w,h)/2,paint);
+            paint.setColor(WHITE);paint.setTextAlign(android.graphics.Paint.Align.CENTER);paint.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));paint.setTextSize(h*(letters.length()>1?.36f:.44f));
+            android.graphics.Paint.FontMetrics m=paint.getFontMetrics();canvas.drawText(letters,w/2,h/2-(m.ascent+m.descent)/2,paint);
         }
     }
     private static void changed(TextView view,String value){if(!value.contentEquals(view.getText()))view.setText(value);}
