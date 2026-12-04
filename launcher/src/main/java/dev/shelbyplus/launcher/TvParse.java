@@ -40,15 +40,19 @@ final class TvParse {
         return "open";
     }
     private static final Pattern CONNECTED=Pattern.compile("(?:connected to|SSID:) \"(.*?)\"");
+    private static final Pattern OLD_SSID=Pattern.compile("mWifiInfo SSID: ([^,\"]+),");
     private static final Pattern RSSI=Pattern.compile("RSSI: (-?\\d+)");
     /** {@code cmd wifi status}. */
     static WifiStatus status(String output){
-        String o=output==null?"":output;boolean enabled=o.contains("Wifi is enabled");
+        String o=output==null?"":output;boolean enabled=o.contains("Wifi is enabled")||o.contains("Wi-Fi is enabled");
         Matcher m=CONNECTED.matcher(o);String ssid=enabled&&m.find()?m.group(1):"";
+        if(enabled&&ssid.isEmpty()){Matcher old=OLD_SSID.matcher(o);if(old.find())ssid=old.group(1).trim();} // Android 9/10 dumpsys: unquoted
         if(ssid.equals("<unknown ssid>"))ssid="";
         Matcher r=RSSI.matcher(o);int rssi=r.find()?Integer.parseInt(r.group(1)):-127;
         return new WifiStatus(enabled,ssid,rssi);
     }
+    /** True when the output came from a tool that knows Wi-Fi state ({@code cmd wifi status} or dumpsys). */
+    static boolean knowsWifi(String output){return output!=null&&(output.contains("Wifi is ")||output.contains("Wi-Fi is "));}
     /** {@code wm density}: {physical, override or 0}. */
     static int[] density(String output){
         int physical=0,override=0;

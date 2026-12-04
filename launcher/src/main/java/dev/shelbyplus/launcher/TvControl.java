@@ -27,7 +27,7 @@ final class TvControl {
     private final Context app;private final Handler main=new Handler(Looper.getMainLooper());
     private Runnable listener;
     private volatile TvParse.WifiStatus wifi;private volatile List<TvParse.Network> networks=Collections.emptyList();
-    private volatile long wifiAt;private volatile boolean wifiBusy;private volatile int[] density;
+    private volatile long wifiAt;private volatile boolean wifiBusy,legacyWifi;private volatile int[] density;private volatile String wifiError="";
     private TvControl(Context app){this.app=app;}
     void listen(Runnable r){listener=r;}
     private void changed(){main.post(()->{if(listener!=null)listener.run();});}
@@ -46,6 +46,8 @@ final class TvControl {
     boolean autoTime(){return Settings.Global.getInt(cr(),Settings.Global.AUTO_TIME,1)==1;}
     boolean clock24(){String v=Settings.System.getString(cr(),Settings.System.TIME_12_24);return v==null?android.text.format.DateFormat.is24HourFormat(app):"24".equals(v);}
     TvParse.WifiStatus wifi(){return wifi;}
+    /** Why Wi-Fi could not be read (after an attempt), else "". */
+    String wifiError(){return wifiError;}
     List<TvParse.Network> networks(){return networks;}
     int[] density(){return density;}
     /** null when Bluetooth state cannot be read on this TV. */
@@ -111,10 +113,12 @@ final class TvControl {
         if(wifiBusy||!adbReady())return;
         if(!scan&&System.currentTimeMillis()-wifiAt<20_000)return;
         wifiBusy=true;
-        adb().shell(AdbPolicy.WIFI_STATUS,status->{
-            if(status.ok())wifi=TvParse.status(status.output());
-            Runnable results=()->adb().shell(AdbPolicy.WIFI_RESULTS,list->{if(list.ok())networks=TvParse.scan(list.output());wifiAt=System.currentTimeMillis();wifiBusy=false;changed();});
-            if(scan&&wifi!=null&&wifi.enabled())adb().shell(AdbPolicy.WIFI_SCAN,s->main.postDelayed(results,3500));else results.run();
+        adb().shell(legacyWifi?AdbPolicy.WIFI_STATUS_OLD:AdbPolicy.WIFI_STATUS,status->{
+            if(status.ok()&&TvParse.knowsWifi(status.output())){wifi=TvParse.status(status.output());wifiError="";}
+            else if(!legacyWifi&&status.ok()){legacyWifi=true;wifiBusy=false;refreshWifi(scan);return;} // "cmd wifi status" not on this TV
+            else{wifiError=status.ok()?"TV ini tidak melaporkan status Wi-Fi":status.error();wifiAt=System.currentTimeMillis();wifiBusy=false;changed();return;}
+            Runnable results=()->adb().shell(legacyWifi?AdbPolicy.WIFI_RESULTS_OLD:AdbPolicy.WIFI_RESULTS,list->{if(list.ok())networks=TvParse.scan(list.output());wifiAt=System.currentTimeMillis();wifiBusy=false;changed();});
+            if(scan&&wifi.enabled()&&!legacyWifi)adb().shell(AdbPolicy.WIFI_SCAN,s->main.postDelayed(results,3500));else results.run();
         });
     }
     void wifiPower(boolean on,Consumer<String> done){run(List.of(AdbPolicy.wifi(on)),e->{done.accept(e);main.postDelayed(()->refreshWifi(true),2500);});}
