@@ -76,7 +76,7 @@ final class SettingsPanel extends FrameLayout {
         scroll=new ScrollView(c);scroll.setVerticalScrollBarEnabled(false);scroll.setClipChildren(true);scroll.setClipToPadding(true);scroll.setPadding(0,0,0,0);
         scroll.setVerticalFadingEdgeEnabled(true);scroll.setFadingEdgeLength(u(48));
         rows=new LinearLayout(c);rows.setOrientation(LinearLayout.VERTICAL);rows.setClipChildren(false);rows.setClipToPadding(false);rows.setPadding(u(14),u(18),u(14),u(18));scroll.addView(rows);main.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        TextView hint=text(profile?"▲ ▼ pilih   ·   ◀ ▶ kategori / tetapan   ·   OK buka   ·   BACK tutup":"▲ ▼ pilih   ·   ◀ ▶ laras / kategori   ·   OK ubah   ·   BACK kembali",13,MUTED,"sans-serif");LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-2,-2);hp.topMargin=u(10);hp.leftMargin=u(12);main.addView(hint,hp);
+        TextView hint=text(profile?"▲ ▼ pilih   ·   ◀ ▶ kategori / tetapan   ·   OK buka   ·   BACK tutup":"▲ ▼ pilih   ·   ◀ ▶ laras / kategori   ·   OK ubah   ·   BACK kembali",13,MUTED,"sans-serif");LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-2,-2);hp.topMargin=u(16);hp.leftMargin=u(14);main.addView(hint,hp);
         render(0);
     }
     private int u(float v){return Math.round(v*unit);}
