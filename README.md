@@ -11,7 +11,7 @@ kepada TV pengguna.
 |---|---|
 | applicationId | dev.shelbyplus.launcher |
 | Aktiviti | dev.shelbyplus.launcher.MainActivity |
-| Versi | 0.4.2 / code 7 |
+| Versi | 0.5.0 / code 8 |
 | Modul | :launcher |
 | Minimum Android | 8 / API 26 |
 | compileSdk / targetSdk | 34 / 34 |
@@ -20,6 +20,9 @@ kepada TV pengguna.
 Pakej berasingan membolehkan ujian tanpa uninstall atau kehilangan data
 prototaip keluarga yang sudah dipasang. Tiada profil anak, kuiz, had masa,
 Accessibility service, pelayan web, port 8765 atau ADB dalaman dalam launcher ini.
+
+**Baharu dalam 0.5.0:** [rupa baharu, wallpaper ikut waktu solat, cuaca, Mod Ramadan,
+peringatan sebelum waktu dan kemas kini automatik](docs/LAUNCHER-0.5.0-MS.md).
 
 **Baharu dalam 0.4.2:** [remote telefon](docs/REMOTE-TELEFON-MS.md) melalui browser — Home,
 kelantangan, azan dan upload fail azan dari telefon.

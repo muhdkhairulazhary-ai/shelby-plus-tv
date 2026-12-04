@@ -13,6 +13,16 @@ public final class AzanAlarmReceiver extends BroadcastReceiver {
         if(!AzanScheduler.ACTION_ALARM.equals(intent.getAction()))return;
         long now=System.currentTimeMillis();
         if(AzanScheduler.TYPE_TEST.equals(intent.getStringExtra(AzanScheduler.EXTRA_TYPE))){AzanService.start(context,"test","Uji azan",now,"");return;}
+        if(AzanScheduler.TYPE_REMINDER.equals(intent.getStringExtra(AzanScheduler.EXTRA_TYPE))){
+            long at=intent.getLongExtra(AzanScheduler.EXTRA_AT,0),eventAt=intent.getLongExtra("eventAt",0);String label=intent.getStringExtra(AzanScheduler.EXTRA_LABEL);
+            // A short notice over whatever is on screen; skipped if late or the TV is in standby.
+            if(label!=null&&now<eventAt&&now-at<5*60_000L&&screenOn(context)){
+                long minutes=Math.max(1,Math.round((eventAt-now)/60_000.0));
+                String when=java.time.Instant.ofEpochMilli(eventAt).atZone(PrayerTimes.ZONE).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a",java.util.Locale.ENGLISH));
+                android.widget.Toast.makeText(context,label+" dalam "+minutes+" minit  ·  "+when,android.widget.Toast.LENGTH_LONG).show();
+            }
+            AzanScheduler.scheduleReminder(context,Math.max(now,at)+1);return;
+        }
         if(AzanScheduler.TYPE_AZAN.equals(intent.getStringExtra(AzanScheduler.EXTRA_TYPE))){
             String key=intent.getStringExtra(AzanScheduler.EXTRA_KEY),label=intent.getStringExtra(AzanScheduler.EXTRA_LABEL),zone=intent.getStringExtra(AzanScheduler.EXTRA_ZONE);
             long at=intent.getLongExtra(AzanScheduler.EXTRA_AT,0);

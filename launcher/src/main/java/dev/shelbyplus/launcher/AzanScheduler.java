@@ -13,12 +13,26 @@ final class AzanScheduler {
     /** One action for every alarm so the PendingIntent always matches; the type is an extra. */
     static final String ACTION_ALARM="dev.shelbyplus.launcher.AZAN_ALARM";
     static final String ACTION_STOP="dev.shelbyplus.launcher.AZAN_STOP";
-    static final String EXTRA_TYPE="type",TYPE_AZAN="azan",TYPE_REFRESH="refresh",TYPE_TEST="test";
+    static final String EXTRA_TYPE="type",TYPE_AZAN="azan",TYPE_REFRESH="refresh",TYPE_TEST="test",TYPE_REMINDER="reminder";
     static final String EXTRA_KEY="key",EXTRA_LABEL="label",EXTRA_AT="at",EXTRA_ZONE="zone";
     private AzanScheduler(){}
 
     /** Safe to call from any thread and as often as needed; never throws. */
-    static void schedule(Context context){schedule(context,System.currentTimeMillis());}
+    static void schedule(Context context){schedule(context,System.currentTimeMillis());scheduleReminder(context,System.currentTimeMillis());}
+    /** The separate "in N minutes" alarm (request code 44); independent of azan on/off. */
+    static void scheduleReminder(Context context,long after){
+        try{
+            Context app=context.getApplicationContext();AlarmManager alarms=(AlarmManager)app.getSystemService(Context.ALARM_SERVICE);if(alarms==null)return;
+            LauncherPreferences preferences=new LauncherPreferences(app);long now=Math.max(System.currentTimeMillis(),after);
+            AzanSchedule.Reminder r=Prayers.zone(app).isEmpty()?null:AzanSchedule.nextReminder(Prayers.days(app),now,preferences.reminderMinutes(),java.util.Arrays.asList(PrayerTimes.KEYS));
+            Intent intent=new Intent(app,AzanAlarmReceiver.class).setAction(ACTION_ALARM);
+            if(r==null){PendingIntent old=PendingIntent.getBroadcast(app,44,intent,PendingIntent.FLAG_NO_CREATE|PendingIntent.FLAG_IMMUTABLE);if(old!=null){alarms.cancel(old);old.cancel();}return;}
+            intent.putExtra(EXTRA_TYPE,TYPE_REMINDER).putExtra(EXTRA_LABEL,r.label()).putExtra(EXTRA_AT,r.at()).putExtra("eventAt",r.eventAt());
+            PendingIntent operation=PendingIntent.getBroadcast(app,44,intent,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+            if(exactAllowed(alarms)){try{alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,r.at(),operation);return;}catch(SecurityException ignored){}}
+            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,r.at(),operation);
+        }catch(RuntimeException ignored){}
+    }
     /** Schedules the first enabled prayer strictly after {@code after} (and after now). */
     static void schedule(Context context,long after){
         try{

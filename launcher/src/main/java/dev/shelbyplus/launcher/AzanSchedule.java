@@ -33,6 +33,20 @@ final class AzanSchedule {
         return now+RETRY_MS;
     }
 
+    record Reminder(String label,long at,long eventAt) {}
+    /**
+     * The next "in N minutes" notice: before each enabled prayer, and before Imsak on Ramadan
+     * days. Null when switched off (0 minutes) or nothing is cached.
+     */
+    static Reminder nextReminder(List<PrayerTimes.Day> days,long now,int minutes,Collection<String> enabled){
+        if(minutes<=0)return null;long lead=minutes*60_000L;Reminder best=null;
+        for(PrayerTimes.Day day:days){
+            for(PrayerTimes.Event e:PrayerTimes.events(day))if(enabled.contains(e.key())){long at=e.epochMillis()-lead;if(at>now&&(best==null||at<best.at()))best=new Reminder(e.label(),at,e.epochMillis());}
+            if(day.ramadan()&&day.imsakMillis()>0){long at=day.imsakMillis()-lead;if(at>now&&(best==null||at<best.at()))best=new Reminder("Imsak",at,day.imsakMillis());}
+        }
+        return best;
+    }
+
     /** A delayed alarm (TV asleep, process frozen) must not play azan long after the time. */
     static boolean onTime(long scheduled,long now){return scheduled>0&&now>=scheduled-60_000L&&now-scheduled<=LATE_TOLERANCE_MS;}
 }

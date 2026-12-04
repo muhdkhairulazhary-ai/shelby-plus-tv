@@ -10,8 +10,12 @@ on:
         description: Also print the signed APK into the job log (base64)
         type: boolean
         default: false
+      publish:
+        description: Publish as a GitHub release (main only) so TVs can update themselves
+        type: boolean
+        default: true
 permissions:
-  contents: read
+  contents: write
 env:
   EXPECTED_CERT_SHA256: a68870fd1d076cc885c33465b54a89e3f6b563208e9727360499e0e74ae51d4c
 jobs:
@@ -60,6 +64,8 @@ jobs:
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "$apk" | tee certs.txt
           grep -qi "SHA-256 digest: $EXPECTED_CERT_SHA256" certs.txt || { echo "::error::APK is not signed with the persistent Shelby+ key"; exit 1; }
           version=$(grep -oP "versionName '\K[^']+" launcher/build.gradle)
+          code=$(grep -oP "versionCode \K[0-9]+" launcher/build.gradle)
+          echo "VERSION=$version" >> "$GITHUB_ENV"; echo "VERSION_CODE=$code" >> "$GITHUB_ENV"
           mkdir -p release && cp "$apk" "release/shelby-plus-launcher-$version.apk"
           sha256sum release/*.apk
           rm -f "$RUNNER_TEMP/launcher.jks"
@@ -69,6 +75,18 @@ jobs:
           path: release/*.apk
           if-no-files-found: error
           retention-days: 90
+      - name: Publish GitHub release (read by Shelby+ "Kemas kini")
+        if: inputs.publish && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk="release/shelby-plus-launcher-$VERSION.apk"
+          sha=$(sha256sum "$apk" | cut -d' ' -f1)
+          if gh release view "launcher-v$VERSION" >/dev/null 2>&1; then
+            echo "::error::Release launcher-v$VERSION already exists; bump versionName/versionCode first"; exit 1
+          fi
+          printf 'Shelby+ Launcher %s\n\nversionCode: %s\nsha256: %s\n\nSigned with the persistent Shelby+ key (cert SHA-256 %s).\n' "$VERSION" "$VERSION_CODE" "$sha" "$EXPECTED_CERT_SHA256" > notes.txt
+          gh release create "launcher-v$VERSION" "$apk" --title "Shelby+ Launcher $VERSION" --notes-file notes.txt --target "$GITHUB_SHA"
       - name: Signed APK in the log (on request)
         if: inputs.log_apk
         run: |

@@ -86,7 +86,7 @@ jobs:
       - name: Key screenshots in the log (on request)
         if: always() && inputs.log_screenshots
         run: |
-          for f in home dock-focused remote-dialog home-prayer-zone; do
+          for f in home home-football-focus all-apps settings azan-overlay home-prayer-zone; do
             [ -f "native-preview/$f.png" ] || continue
             echo "=== SCREENSHOT $f"; base64 -w 900 "native-preview/$f.png"; echo; echo "=== END $f"
           done
