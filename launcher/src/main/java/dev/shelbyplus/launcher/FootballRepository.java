@@ -79,7 +79,7 @@ final class FootballRepository {
         List<FootballData.Match> recent=json.has("recent")?FootballData.parse(league,json.getJSONObject("recent")):Collections.emptyList();
         return FootballData.merge(FootballData.merge(recent,FootballData.parse(league,json.getJSONObject("nearby"))),FootballData.parse(league,json.getJSONObject("today")));
     }
-    private static JSONObject fetch(String address)throws Exception{
+    static JSONObject fetch(String address)throws Exception{
         HttpsURLConnection connection=(HttpsURLConnection)new URL(address).openConnection();
         connection.setConnectTimeout(8_000);connection.setReadTimeout(8_000);connection.setInstanceFollowRedirects(false);
         connection.setRequestProperty("User-Agent","ShelbyPlusLauncher/0.3 (personal TV scores)");connection.setRequestProperty("Accept","application/json");

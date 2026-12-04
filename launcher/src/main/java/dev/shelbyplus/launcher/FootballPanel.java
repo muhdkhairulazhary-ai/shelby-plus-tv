@@ -20,7 +20,12 @@ final class FootballPanel {
     private final float unit;
     private final FootballRepository repository;
     private final FootballLogos logos;
+    private final TeamRepository team;
+    private final LauncherPreferences preferences;
     private final List<Pill> pills=new ArrayList<>();
+    private TeamCard teamCard;
+    private Dialog teamDetails;
+    private LinearLayout teamRows;
     private Dialog details;
     private LinearLayout detailRows;
     private TextView detailNote;
@@ -28,18 +33,37 @@ final class FootballPanel {
     private Runnable changed;
     /** @param unit pixels per 1/720 of the screen height (the Home design grid) */
     FootballPanel(Activity activity,boolean compact,float unit){
-        this.activity=activity;this.compact=compact;this.unit=unit;repository=new FootballRepository(activity);logos=new FootballLogos(activity,dp(48));logos.onChanged(this::render);
+        this.activity=activity;this.compact=compact;this.unit=unit;repository=new FootballRepository(activity);team=new TeamRepository(activity);preferences=new LauncherPreferences(activity);logos=new FootballLogos(activity,dp(64));logos.onChanged(this::render);
     }
     private int u(float v){return Math.round(v*unit);}
-    /** Builds the fixed pill slots into {@code row}; hidden slots appear when data arrives. */
+    /** Builds the favourite-team card, then the fixed pill slots, into {@code row}; hidden slots appear when data arrives. */
     List<? extends View> pills(LinearLayout row,Runnable onChanged){
         changed=onChanged;
-        for(int i=0;i<PILLS;i++){Pill pill=new Pill();LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,u(76));if(i>0)p.leftMargin=u(14);row.addView(pill,p);pills.add(pill);}
+        teamCard=new TeamCard();row.addView(teamCard,new LinearLayout.LayoutParams(u(590),u(92)));
+        for(int i=0;i<PILLS;i++){Pill pill=new Pill();LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,u(76));p.leftMargin=u(14);row.addView(pill,p);pills.add(pill);}
         render();return pills;
     }
-    View first(){return pills.isEmpty()?null:pills.get(0);}
-    void refresh(){repository.refresh(false,this::render);render();}
-    void close(){if(details!=null)details.dismiss();repository.close();logos.close();}
+    View first(){return teamCard!=null?teamCard:pills.isEmpty()?null:pills.get(0);}
+    View firstPill(){return pills.isEmpty()?null:pills.get(0);}
+    void refresh(){repository.refresh(false,this::render);team.refresh(false,this::render);render();}
+    void close(){if(details!=null)details.dismiss();if(teamDetails!=null)teamDetails.dismiss();repository.close();team.close();logos.close();}
+    /** One line for the section heading: "JDT · Liga Super tempat ke-2 · 18 mata". */
+    String summary(){
+        TeamData.Snapshot s=team.snapshot();String name=TeamData.shortName(s.team());
+        if(s.standing()!=null)return "Kegemaran: "+name+"  ·  Liga Super tempat ke-"+s.standing().rank()+"  ·  "+s.standing().points()+" mata";
+        return "Kegemaran: "+name+"  ·  EPL  ·  Liga Super";
+    }
+    /** Lets the owner pick the favourite team (Liga Super clubs). */
+    void chooseTeam(Runnable done){
+        android.widget.Toast.makeText(activity,"Memuatkan senarai pasukan…",android.widget.Toast.LENGTH_SHORT).show();
+        team.teams(list->{
+            if(activity.isFinishing()||activity.isDestroyed())return;
+            String[] names=new String[list.size()];int at=-1;for(int i=0;i<names.length;i++){names[i]=list.get(i).name();if(list.get(i).id().equals(preferences.teamId()))at=i;}
+            new android.app.AlertDialog.Builder(activity).setTitle("Pasukan kegemaran").setSingleChoiceItems(names,at,(d,which)->{d.dismiss();
+                TeamData.Team t=list.get(which);preferences.team(t.id(),t.name());team.refresh(true,this::render);render();if(done!=null)done.run();})
+                .setNegativeButton("Batal",null).show();
+        });
+    }
     private void render(){
         if(activity.isDestroyed()||activity.isFinishing())return;
         long now=System.currentTimeMillis();
@@ -55,7 +79,9 @@ final class FootballPanel {
             if(i<entries.size()){Object[] e=entries.get(i);pill.bind((FootballData.League)e[0],(FootballData.Match)e[1],(FootballData.Snapshot)e[2],now);if(pill.getVisibility()!=View.VISIBLE)pill.setVisibility(View.VISIBLE);}
             else if(pill.getVisibility()!=View.GONE&&!pill.hasFocus())pill.setVisibility(View.GONE);
         }
+        if(teamCard!=null)teamCard.bind(team.snapshot(),now);
         if(details!=null&&details.isShowing())renderDetails();
+        if(teamDetails!=null&&teamDetails.isShowing())renderTeam();
         if(changed!=null)changed.run();
     }
     /** A rounded "pill": two overlapping crests, the fixture and a short status. */
@@ -90,6 +116,107 @@ final class FootballPanel {
             String desc=l.title+". "+match.home()+" lawan "+match.away()+". "+(match.hasScore()?match.score()+". ":"")+match.status(now,verified)+". "+s.checked()+". Tekan OK untuk butiran.";
             if(!desc.contentEquals(getContentDescription()==null?"":getContentDescription()))setContentDescription(desc);
         }
+    }
+    /** Favourite team: both crests, kickoff (or the latest score) in the middle, recent form as dots. */
+    private final class TeamCard extends LinearLayout {
+        final Crest left=new Crest(),right=new Crest();final TextView leftName,rightName,big,line,accent;final FormDots form=new FormDots();
+        TeamCard(){
+            super(activity);setOrientation(HORIZONTAL);setGravity(Gravity.CENTER_VERTICAL);setPadding(u(18),0,u(18),0);setFocusable(true);setFocusableInTouchMode(true);setId(View.generateViewId());
+            setBackground(cardBackground(false));setOnFocusChangeListener((v,f)->{setBackground(cardBackground(f));float to=f?1.03f:1f;animate().scaleX(to).scaleY(to).setDuration(150).start();});
+            leftName=side(left);
+            LinearLayout mid=new LinearLayout(activity);mid.setOrientation(VERTICAL);mid.setGravity(Gravity.CENTER_HORIZONTAL);
+            big=label(28,WHITE,"sans-serif-medium");line=label(12,MUTED,"sans-serif");accent=label(12,ACCENT,"sans-serif");
+            mid.addView(big);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.topMargin=u(4);mid.addView(line,lp);
+            LinearLayout bottom=new LinearLayout(activity);bottom.setGravity(Gravity.CENTER_VERTICAL);bottom.addView(accent);
+            LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(u(56),u(8));fp.leftMargin=u(8);bottom.addView(form,fp);
+            LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.topMargin=u(5);mid.addView(bottom,bp);
+            addView(mid,new LinearLayout.LayoutParams(0,-2,1));
+            rightName=side(right);
+            setOnClickListener(v->showTeam());
+        }
+        private TextView side(Crest crest){
+            LinearLayout col=new LinearLayout(activity);col.setOrientation(VERTICAL);col.setGravity(Gravity.CENTER_HORIZONTAL);
+            col.addView(crest,new LinearLayout.LayoutParams(u(42),u(42)));TextView name=label(13,0xFFE8ECEA,"sans-serif");name.setMaxLines(1);name.setEllipsize(android.text.TextUtils.TruncateAt.END);name.setGravity(Gravity.CENTER_HORIZONTAL);
+            LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2);np.topMargin=u(6);col.addView(name,np);addView(col,new LinearLayout.LayoutParams(u(118),-2));return name;
+        }
+        private TextView label(float px,int color,String family){TextView t=new TextView(activity);t.setTextColor(color);t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,u(px));t.setTypeface(Typeface.create(family,Typeface.NORMAL));t.setIncludeFontPadding(false);t.setFontFeatureSettings("tnum");t.setMaxLines(1);return t;}
+        void bind(TeamData.Snapshot s,long now){
+            String me=s.team();TeamData.Fixture f=s.next()!=null?s.next():s.last();form.set(s.standing()==null?"":s.standing().form());
+            String desc;
+            if(f==null){
+                left.set(me,null);changed(leftName,TeamData.shortName(me));right.setVisibility(INVISIBLE);changed(rightName,"");
+                changed(big,TeamData.shortName(me));changed(line,s.loading()?"Menyemak perlawanan…":s.error().isEmpty()?"Jadual belum tersedia":"Luar talian");changed(accent,"");
+                desc="Pasukan kegemaran "+me+". "+line.getText()+".";
+            }else{
+                right.setVisibility(VISIBLE);
+                left.set(f.home(),logos.get(f.homeLogo()));right.set(f.away(),logos.get(f.awayLogo()));changed(leftName,TeamData.shortName(f.home()));changed(rightName,TeamData.shortName(f.away()));
+                if(f==s.next()){
+                    changed(big,f.timeConfirmed()?FootballData.time(f.kickoff()):"vs");
+                    changed(line,TeamData.when(f.kickoff(),f.timeConfirmed(),now)+"  ·  "+f.competition());
+                    boolean started=f.kickoff()<=now;changed(accent,started?"Sedang / baru berlangsung":f.timeConfirmed()?TeamData.countdown(f.kickoff(),now):"Masa belum disahkan");
+                    desc="Pasukan kegemaran "+me+". Seterusnya: "+f.home()+" lawan "+f.away()+", "+line.getText()+(f.timeConfirmed()?", "+FootballData.time(f.kickoff()):"")+".";
+                }else{
+                    changed(big,f.homeScore()+" – "+f.awayScore());
+                    changed(line,"Keputusan terakhir  ·  "+f.competition());
+                    String o=f.outcome(me);changed(accent,o.equals("M")?"Menang":o.equals("S")?"Seri":o.equals("K")?"Kalah":"Tamat");
+                    desc="Pasukan kegemaran "+me+". Keputusan terakhir: "+f.home()+" "+f.homeScore()+", "+f.away()+" "+f.awayScore()+".";
+                }
+            }
+            if(s.standing()!=null)desc+=" Liga Super tempat ke-"+s.standing().rank()+", "+s.standing().points()+" mata.";
+            desc+=" Tekan OK untuk butiran.";
+            if(!desc.contentEquals(getContentDescription()==null?"":getContentDescription()))setContentDescription(desc);
+        }
+    }
+    /** Last five league results as small dots (W green, D grey, L red). */
+    private final class FormDots extends View {
+        private final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);private String form="";
+        FormDots(){super(activity);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
+        void set(String f){if(f.equals(form))return;form=f;setVisibility(f.isEmpty()?GONE:VISIBLE);invalidate();}
+        @Override protected void onDraw(android.graphics.Canvas c){
+            float r=getHeight()/2f,gap=r*1.2f,x=r;
+            for(char ch:form.toCharArray()){paint.setColor(ch=='W'?0xFF7BD88F:ch=='L'?0xFFFF8A80:0xFF9AA5A7);c.drawCircle(x,r,r,paint);x+=2*r+gap;}
+        }
+    }
+    private GradientDrawable cardBackground(boolean focused){
+        GradientDrawable d=new GradientDrawable();d.setCornerRadius(u(24));d.setColor(focused?0xD9283036:0xB8141A1E);d.setStroke(focused?u(2.5f):Math.max(1,u(1)),focused?WHITE:0x1FFFFFFF);return d;
+    }
+    private void showTeam(){
+        teamDetails=new Dialog(activity);teamDetails.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout box=vertical();box.setBackgroundColor(0xFF111619);box.setPadding(dp(24),dp(20),dp(24),dp(18));
+        TextView title=text(team.snapshot().team(),26,WHITE);title.setTypeface(Typeface.create("sans-serif-light",Typeface.NORMAL));box.addView(title);space(box,12);
+        LinearLayout controls=new LinearLayout(activity);controls.setGravity(Gravity.CENTER_VERTICAL);
+        TextView change=button("Tukar pasukan",()->chooseTeam(()->{if(teamDetails!=null)teamDetails.dismiss();}));controls.addView(change,new LinearLayout.LayoutParams(-2,dp(38)));
+        TextView again=button("Kemas kini",()->{team.refresh(true,this::render);render();});LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-2,dp(38));ap.leftMargin=dp(8);controls.addView(again,ap);
+        TextView close=button("Tutup",()->teamDetails.dismiss());LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-2,dp(38));cp.leftMargin=dp(8);controls.addView(close,cp);box.addView(controls);
+        space(box,14);teamRows=vertical();ScrollView scroll=new ScrollView(activity);scroll.addView(teamRows);box.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        space(box,8);box.addView(text("TheSportsDB (percuma) · Masa MYT · Sumber percuma mungkin hanya menunjukkan sebahagian jadual.",10,MUTED));
+        teamDetails.setContentView(box);teamDetails.setOnDismissListener(d->{teamDetails=null;teamRows=null;if(teamCard!=null)teamCard.requestFocus();});
+        teamDetails.show();Window w=teamDetails.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout(dp(compact?700:820),dp(compact?440:520));}
+        renderTeam();again.requestFocus();team.refresh(false,this::render);
+    }
+    private void renderTeam(){
+        if(teamRows==null)return;TeamData.Snapshot s=team.snapshot();long now=System.currentTimeMillis();teamRows.removeAllViews();
+        teamRows.addView(text(s.checked()+(s.loading()?" · Menyemak…":"")+(s.error().isEmpty()?"":" · "+s.error()),11,MUTED));space(teamRows,12);
+        section("PERLAWANAN SETERUSNYA");
+        if(s.next()!=null)fixtureRow(s.next(),s.team(),now,true);else note(s.loading()?"Menyemak…":"Belum ada perlawanan seterusnya dalam sumber.");
+        section("KEPUTUSAN TERAKHIR");
+        if(s.last()!=null)fixtureRow(s.last(),s.team(),now,false);else note("Tiada keputusan dalam sumber.");
+        section("LIGA SUPER");
+        if(s.standing()!=null){TeamData.Standing t=s.standing();note("Tempat ke-"+t.rank()+"  ·  "+t.points()+" mata  ·  "+t.played()+" perlawanan"+(t.form().isEmpty()?"":"  ·  Bentuk: "+t.form().replace('W','M').replace('D','S').replace('L','K')));}
+        else note("Kedudukan tidak tersedia (sumber percuma hanya memberi beberapa baris teratas).");
+    }
+    private void section(String title){space(teamRows,8);TextView t=text(title,11,MUTED);t.setLetterSpacing(.14f);teamRows.addView(t);space(teamRows,6);}
+    private void note(String value){teamRows.addView(text(value,15,WHITE));space(teamRows,4);}
+    private void fixtureRow(TeamData.Fixture f,String me,long now,boolean upcoming){
+        LinearLayout row=new LinearLayout(activity);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(14),dp(10),dp(14),dp(10));row.setFocusable(true);focusBackground(row,14);
+        Crest a=new Crest();a.set(f.home(),logos.get(f.homeLogo()));row.addView(a,new LinearLayout.LayoutParams(dp(28),dp(28)));
+        TextView names=text(f.home()+(upcoming||!f.hasScore()?"  vs  ":"  "+f.homeScore()+" – "+f.awayScore()+"  ")+f.away(),16,WHITE);LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(0,-2,1);np.leftMargin=dp(12);np.rightMargin=dp(12);row.addView(names,np);
+        Crest b=new Crest();b.set(f.away(),logos.get(f.awayLogo()));row.addView(b,new LinearLayout.LayoutParams(dp(28),dp(28)));
+        String when=TeamData.when(f.kickoff(),f.timeConfirmed(),now)+(f.timeConfirmed()?" · "+FootballData.time(f.kickoff()):"");
+        String o=f.outcome(me);
+        TextView meta=text(f.competition()+"  ·  "+when+(upcoming?"":o.isEmpty()?"":"  ·  "+(o.equals("M")?"Menang":o.equals("S")?"Seri":"Kalah")),12,MUTED);LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-2,-2);mp.leftMargin=dp(14);row.addView(meta,mp);
+        row.setContentDescription(names.getText()+". "+meta.getText());
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(6);teamRows.addView(row,p);
     }
     private GradientDrawable pillBackground(boolean focused){
         GradientDrawable d=new GradientDrawable();d.setCornerRadius(u(40));d.setColor(focused?0xD9283036:0xB8141A1E);d.setStroke(focused?u(2.5f):Math.max(1,u(1)),focused?WHITE:0x1FFFFFFF);return d;

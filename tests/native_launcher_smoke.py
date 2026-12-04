@@ -161,8 +161,8 @@ class NativeSmoke:
                                  "source": "live native settings -> JAKIM; no injected timetable"}
         try:
             self.key("KEYCODE_MENU")
-            root = self.settings_row("Zon waktu solat", "zone-settings")
-            self.tap_node(root, "Zon waktu solat")
+            self.settings_row("Zon waktu solat", "zone-settings", "Waktu solat & Azan")
+            self.key("KEYCODE_DPAD_CENTER")
             self.wait_for("Johor", "zone-states")
             self.screenshot("zone-states")
             root = self.scroll_to("Masukkan kod zon sendiri", "zone-states-end")
@@ -207,19 +207,39 @@ class NativeSmoke:
 
     def football_checks(self):
         # Reach sports from the actual dock using the remote; do not inject data.
-        self.key("KEYCODE_DPAD_UP")  # Apps row (from the favourites dock).
-        self.key("KEYCODE_DPAD_UP")  # Football pills; the first is always EPL.
-        root = self.hierarchy("football-epl-focus")
-        if not self.focus(root, "football-epl").startswith("EPL."):
-            raise AssertionError("D-pad UP did not reach the EPL match pill")
+        self.key("KEYCODE_DPAD_UP")  # From the dock to the favourite-team card.
+        root = self.hierarchy("team-focus")
+        if not self.focus(root, "team-card").startswith("Pasukan kegemaran"):
+            raise AssertionError("D-pad UP from the dock did not reach the favourite-team card")
         self.key("KEYCODE_DPAD_UP")
         root = self.hierarchy("chips-focus")
         if self.focus(root, "prayer-chips") != "Waktu solat. Tekan OK untuk memilih zon.":
             raise AssertionError("D-pad UP from football did not reach the prayer chips")
         self.key("KEYCODE_DPAD_DOWN")
-        root = self.hierarchy("football-back-focus")
-        if not self.focus(root, "football-epl-again").startswith("EPL."):
-            raise AssertionError("D-pad DOWN from prayer chips did not return to football")
+        root = self.hierarchy("team-back-focus")
+        if not self.focus(root, "team-card-again").startswith("Pasukan kegemaran"):
+            raise AssertionError("D-pad DOWN from prayer chips did not return to the team card")
+        # The team card's details (real TheSportsDB data, nothing injected).
+        self.key("KEYCODE_DPAD_CENTER")
+        root = self.wait_for("Tukar pasukan", "team-details")
+        deadline = time.monotonic() + 40
+        while not any(n.get("text", "").startswith("Disemak") for n in root.iter("node")) and time.monotonic() < deadline:
+            time.sleep(1)
+            root = self.hierarchy("team-fetch")
+        texts = [n.get("text", "") for n in root.iter("node")]
+        self.report["team"] = {"dataChecked": any(t.startswith("Disemak") for t in texts),
+                               "nextFixtureSection": "PERLAWANAN SETERUSNYA" in texts, "standingSection": "LIGA SUPER" in texts}
+        self.screenshot("team-details")
+        self.key("KEYCODE_BACK")
+        root = self.hierarchy("team-closed")
+        if self.nodes(root, "Tukar pasukan"):
+            raise AssertionError("BACK did not close the team details")
+        time.sleep(1)
+        self.screenshot("home-team-focus")
+        self.key("KEYCODE_DPAD_RIGHT")
+        root = self.hierarchy("football-epl-focus")
+        if not self.focus(root, "football-epl").startswith("EPL."):
+            raise AssertionError("D-pad RIGHT from the team card did not reach the EPL match pill")
         self.screenshot("home-football-focus")
         self.key("KEYCODE_DPAD_CENTER")
         root = self.wait_for("Bola sepak", "football-details")
@@ -258,10 +278,35 @@ class NativeSmoke:
             raise AssertionError("BACK did not close football details")
         self.screenshot("home-football")
 
-    def settings_row(self, value: str, name: str) -> ET.Element:
-        # Settings is a scrolling side sheet; move down with the remote until the row is on screen.
+    def settings_row(self, value: str, name: str, category: str) -> ET.Element:
+        # Two-pane settings: pick the category on the left with the remote, then the row on the right.
         self.wait_for("Tetapan", name)
-        return self.scroll_to(value, name)
+        self.key("KEYCODE_DPAD_LEFT", 0.3)  # From a row back to the categories (no-op on a category).
+        for _ in range(9):
+            self.key("KEYCODE_DPAD_UP", 0.15)
+        for _ in range(10):
+            root = self.hierarchy(name + "-category")
+            if self.focus(root, name + "-category") == category:
+                break
+            self.key("KEYCODE_DPAD_DOWN", 0.3)
+        else:
+            raise AssertionError(f"Settings category not reachable with D-pad: {category}")
+        self.key("KEYCODE_DPAD_RIGHT", 0.4)
+        for _ in range(16):
+            root = self.hierarchy(name)
+            label = self.focus(root, name)
+            if label == value or label.startswith(value + ","):
+                return root
+            self.key("KEYCODE_DPAD_DOWN", 0.3)
+        raise AssertionError(f"Row not reachable with D-pad: {value}")
+
+    def close_settings(self):
+        for _ in range(3):
+            if not self.nodes(self.hierarchy("settings-close"), "Tetapan"):
+                return
+            self.key("KEYCODE_BACK", 0.6)
+        if self.nodes(self.hierarchy("settings-close"), "Tetapan"):
+            raise AssertionError("BACK did not close settings")
 
     def scroll_to(self, value: str, name: str) -> ET.Element:
         for _ in range(18):
@@ -274,8 +319,9 @@ class NativeSmoke:
     def azan_checks(self):
         # The real settings row starts the real foreground service with the built-in chime.
         self.key("KEYCODE_MENU")
-        root = self.settings_row("Uji azan", "azan-settings")
-        self.tap_node(root, "Uji azan")
+        self.settings_row("Uji azan", "azan-settings", "Waktu solat & Azan")
+        self.screenshot("settings-azan")
+        self.key("KEYCODE_DPAD_CENTER")
         root = self.wait_for("UJIAN AZAN", "azan-overlay", timeout=12)
         self.screenshot("azan-overlay")
         services = self.shell("dumpsys", "activity", "services", PACKAGE)
@@ -287,9 +333,9 @@ class NativeSmoke:
         if self.nodes(root, "UJIAN AZAN"):
             raise AssertionError("BACK did not stop the azan overlay")
         self.key("KEYCODE_MENU")
-        self.settings_row("Kelantangan azan", "azan-volume-row")
-        self.settings_row("Mod jam", "clock-screen-row")
-        self.key("KEYCODE_BACK", 1.0)
+        self.settings_row("Kelantangan azan", "azan-volume-row", "Waktu solat & Azan")
+        self.settings_row("Mod jam", "clock-screen-row", "Paparan & Wallpaper")
+        self.close_settings()
         self.report["azan"] = {"testServiceStarted": True, "overlayShown": True, "backStops": True, "volumeAndClockRows": True,
                                "audio": "built-in generated chime; no recording bundled"}
 
@@ -306,8 +352,8 @@ class NativeSmoke:
         # Real settings row -> real server on the emulator, reached through adb forward (loopback).
         import struct, wave, io, math
         self.key("KEYCODE_MENU")
-        root = self.settings_row("Remote telefon", "remote-settings")
-        self.tap_node(root, "Remote telefon")
+        self.settings_row("Remote telefon", "remote-settings", "Remote telefon")
+        self.key("KEYCODE_DPAD_CENTER")
         root = self.wait_for("Lupakan semua telefon", "remote-dialog")
         self.screenshot("remote-dialog")
         code = next((n.get("content-desc", "")[4:] for n in root.iter("node") if re.fullmatch(r"Kod [0-9]{6}", n.get("content-desc", ""))), "")
@@ -420,8 +466,8 @@ class NativeSmoke:
     def safe_area_checks(self):
         for percent,choice in [(7,"7% — lebih ruang tepi"),(5,"5% — biasa")]:
             self.key("KEYCODE_MENU")
-            root=self.settings_row("Ruang tepi skrin","safe-area-settings")
-            self.tap_node(root,"Ruang tepi skrin")
+            self.settings_row("Ruang tepi skrin","safe-area-settings","Paparan & Wallpaper")
+            self.key("KEYCODE_DPAD_CENTER")
             root=self.wait_for(choice,"safe-area-options")
             self.tap_node(root,choice)
             root=self.hierarchy("safe-area-selected")
@@ -431,58 +477,54 @@ class NativeSmoke:
             self.key("KEYCODE_DPAD_LEFT",0.5)
             root=self.hierarchy("safe-area-home")
             label=self.focus(root,f"safe-area-{percent}")
-            if label!="Input TV":raise AssertionError("Safe-area test could not focus the first dock card")
+            if label!="Input TV":raise AssertionError("Safe-area test could not focus the first dock icon")
             node=next(n for n in root.iter("node") if n.get("focused")=="true")
             x1,y1,x2,y2=map(int,re.findall(r"[0-9]+",node.get("bounds")))
             width,height=map(int,re.findall(r"[0-9]+",self.report["screenSize"])[-2:])
-            grow=(x2-x1)*0.03  # focused cards scale 1.06
-            if x1<width*percent/100-3-grow or x1>width*percent/100+22+grow or y2>height*(1-percent/100)+3:
-                raise AssertionError("Focused card is outside the configured screen margins")
+            # The dock is centred; it must stay inside the side margins and above the bottom margin (70% of the side value).
+            if x1<width*percent/100-3 or x2>width*(1-percent/100)+3 or y2>height*(1-0.7*percent/100)+3 or y1<height*0.5:
+                raise AssertionError("Focused dock icon is outside the configured screen margins")
             self.screenshot(f"safe-area-{percent}")
         self.report["safeArea"]={"defaultPercent":5,"sevenPercentNativeSettingVerified":True,"restoredPercent":5,"changesTVSystemSettings":False}
 
     def dock_scroll_checks(self):
-        # Real installed test APKs, not invented PackageManager entries or app banners.
+        # Real installed test APKs, not invented PackageManager entries.
         visited=[]
-        root=self.hierarchy("dock-scroll-start")
-        label=self.focus(root,"dock-scroll-start")
+        root=self.hierarchy("dock-start")
+        label=self.focus(root,"dock-start")
         visited.append(label)
-        density_text=self.shell("wm","density")
-        density=int(re.findall(r"[0-9]+",density_text)[-1])/160
         screen_width,screen_height=map(int,re.findall(r"[0-9]+",self.report["screenSize"])[-2:])
-        for index in range(18):
+        for index in range(14):
             self.key("KEYCODE_DPAD_RIGHT",0.5)
-            root=self.hierarchy("dock-scroll-right")
+            root=self.hierarchy("dock-right")
             label=self.focus(root,f"dock-right-{index}")
             node=next(n for n in root.iter("node") if n.get("focused")=="true")
             x1,y1,x2,y2=map(int,re.findall(r"[0-9]+",node.get("bounds")))
-            if x2-x1 < screen_height*150/720*.96:
-                raise AssertionError("Focused dock card is horizontally clipped")
-            grow=(x2-x1)*0.03
-            if y2>screen_height*.95+3 or x1<screen_width*.05-3-grow or x2>screen_width*.95+3+grow:
-                raise AssertionError("Focused dock card escaped the default 5% safe area")
+            if x1<screen_width*.05-3 or x2>screen_width*.95+3 or y2>screen_height*.97:
+                raise AssertionError("Focused dock icon escaped the default safe area")
             if label in visited and label!=visited[-1]:
                 raise AssertionError("Dock focus jumped backwards during right traversal")
             visited.append(label)
-            if label=="Ujian Dock 08":break
-        if len(set(visited))<=5 or label!="Ujian Dock 08":
-            raise AssertionError("Right traversal did not reveal all eight installed regression apps")
-        self.screenshot("dock-last-app")
-        # A real package-replacement broadcast must not reset the selected card.
+            if label.startswith("Semua aplikasi"):break
+        if not label.startswith("Semua aplikasi") or len(set(visited))<6:
+            raise AssertionError(f"Right traversal did not reach the all-apps icon: {visited}")
+        time.sleep(0.4)
+        self.screenshot("dock-last")
+        self.key("KEYCODE_DPAD_LEFT",0.5)
+        keep=self.focus(self.hierarchy("dock-before-refresh"),"dock-before-refresh")
+        # A real package-replacement broadcast must not reset the selected icon.
         fixture=sorted(Path(self.args.fixture_dir).rglob("*-debug.apk"))[0]
         self.run("install","-r",str(fixture),timeout=120)
         time.sleep(2)
-        root=self.hierarchy("dock-package-refresh")
-        if self.focus(root,"dock-after-package-refresh")!="Ujian Dock 08":
-            raise AssertionError("Catalog refresh reset the selected app")
-        for index in range(18):
+        if self.focus(self.hierarchy("dock-package-refresh"),"dock-after-package-refresh")!=keep:
+            raise AssertionError("Catalog refresh reset the selected dock icon")
+        for index in range(14):
             self.key("KEYCODE_DPAD_LEFT",0.35)
-            root=self.hierarchy("dock-scroll-left")
-            label=self.focus(root,f"dock-left-{index}")
+            label=self.focus(self.hierarchy("dock-left"),f"dock-left-{index}")
             if label=="Input TV":break
-        if label!="Input TV":raise AssertionError("Left traversal did not return to the first card")
-        self.screenshot("dock-first-app")
-        self.report["dockScroll"]={"installedTestApps":8,"testAppPrefix":"dev.shelbyplus.dockfixture.","rightVisited":visited,"lastAppReached":True,"returnedToFirst":True,"focusedCardInsideSafeArea":True,"focusPreservedOnPackageRefresh":True}
+        if label!="Input TV":raise AssertionError("Left traversal did not return to the first icon")
+        self.screenshot("dock-first")
+        self.report["dockScroll"]={"installedTestApps":8,"visited":visited,"reachedAllApps":True,"returnedToFirst":True,"insideSafeArea":True,"focusPreservedOnPackageRefresh":True}
         self.key("KEYCODE_DPAD_RIGHT")
 
     def execute(self):
@@ -522,12 +564,9 @@ class NativeSmoke:
         for index, key in enumerate(["KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"]):
             self.key(key)
             self.focus(self.hierarchy("dock-navigation"), f"dock-{index}")
+        time.sleep(0.4)
         self.screenshot("dock-focused")
-        self.key("KEYCODE_DPAD_DOWN")  # Floating favourites dock.
-        fav = self.focus(self.hierarchy("favourites"), "favourites")
-        if "kegemaran" not in fav and fav != "Semua aplikasi":
-            raise AssertionError("D-pad DOWN from the apps row did not reach the favourites dock")
-        self.key("KEYCODE_DPAD_DOWN")  # DOWN from the bottom row opens all apps.
+        self.key("KEYCODE_DPAD_DOWN")  # DOWN from the dock opens all apps.
         root = self.wait_for("Kembali ke Home", "all-apps")
         self.focus(root, "grid-initial")
         self.screenshot("all-apps")
@@ -542,8 +581,13 @@ class NativeSmoke:
         self.football_checks()
         self.key("KEYCODE_MENU")
         self.wait_for("Tetapan", "settings")
+        time.sleep(0.5)
         self.screenshot("settings")
-        self.key("KEYCODE_BACK")
+        self.settings_row("Rangkaian", "settings-tv", "Tetapan TV")
+        self.screenshot("settings-tv")
+        self.settings_row("Pasukan kegemaran", "settings-football", "Bola sepak")
+        self.screenshot("settings-football")
+        self.close_settings()
         self.azan_checks()
         self.remote_checks()
         self.safe_area_checks()
@@ -560,7 +604,7 @@ class NativeSmoke:
         if PACKAGE in crashes and "FATAL EXCEPTION" in crashes:
             raise AssertionError("Native launcher crash was recorded")
         self.report["checks"] = ["exact APK install", "native activity resumed",
-                                  "D-pad dock/grid traversal", "football pills/prayer chips rows", "favourites dock", "azan test service/overlay/BACK", "horizontal dock beyond five apps", "grid BACK", "football cards/tabs/BACK", "settings MENU/BACK",
+                                  "D-pad macOS dock/grid traversal", "favourite team card/details", "football pills/prayer chips rows", "two-pane settings + TV hub", "azan test service/overlay/BACK", "horizontal dock beyond five apps", "grid BACK", "football cards/tabs/BACK", "settings MENU/BACK",
                                   "native screencap files", "process stable", "Home handler unchanged",
                                   "no launcher crash"]
         self.report["status"] = "passed"
@@ -575,7 +619,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.5.1", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.6.0", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:

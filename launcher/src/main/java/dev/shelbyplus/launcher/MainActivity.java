@@ -71,19 +71,19 @@ public final class MainActivity extends Activity {
     private LauncherPreferences preferences;
     private Backdrop backdrop;
     private FrameLayout root;
-    private LinearLayout home,dock;
-    private HorizontalScrollView dockScroll;
-    private TextView clock,date,heroEyebrow,heroTitle,heroTime,heroLeft,appsSubtitle,weatherLabel,weatherTemp,weatherCond,weatherSub,ramadanLabel,ramadanValue,ramadanNote;
-    private LinearLayout heroMeta,today,footballRow,favDock;
+    private LinearLayout home;
+    private MacDock macDock;
+    private SettingsPanel settingsPanel;
+    private static final int DOCK_APPS=9;
+    private TextView clock,date,heroEyebrow,heroTitle,heroTime,heroLeft,footballSub,weatherLabel,weatherTemp,weatherCond,weatherSub,ramadanLabel,ramadanValue,ramadanNote;
+    private LinearLayout heroMeta,today,footballRow;
     private WeatherIcon weatherIcon;private ProgressLine ramadanBar;
-    private final List<View> favViews=new ArrayList<>();
-    private View lastPill,lastFav,remoteButton,gridReturn;
+    private View lastPill,remoteButton,gridReturn;
     private float unit=1f;
     private String wallpaperKey="";private int wallpaperVersion=-1;
     private FootballPanel football;
     private PrayerChips chips;
     private final List<AppsCatalog.App> apps=new ArrayList<>();
-    private final List<View> dockViews=new ArrayList<>();
     private List<AppsCatalog.App> dockApps=new ArrayList<>();
     private View clockSaver;private TextView saverClock,saverDate,saverPrayer;private long lastInput=android.os.SystemClock.elapsedRealtime(),saverMoved;
     private View appGrid,azanOverlay,lastDockFocus,settingsButton,allAppsButton,inputsButton;
@@ -126,14 +126,14 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onResume(){super.onResume();if(failed)return;Screenshots.home=this::captureHome;{String z=Prayers.zone(this);if(!z.isEmpty())Weather.refresh(this,z,this::updateClockAndPrayer);}resumed=true;lastInput=android.os.SystemClock.elapsedRealtime();handler.removeCallbacks(tick);handler.post(tick);Prayers.ensureFresh(this,this::updateClockAndPrayer);football.refresh();}
     @Override protected void onPause(){homeFront=false;if(failed){super.onPause();return;}resumed=false;handler.removeCallbacks(tick);super.onPause();}
-    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elapsedRealtime();if(clockSaver!=null)hideClockSaver();if(azanOverlay!=null)return;if(appGrid!=null)closeGrid();if(!dockViews.isEmpty())dockViews.get(Math.min(1,dockViews.size()-1)).requestFocus();}
-    @Override public void onBackPressed(){if(failed){super.onBackPressed();return;}if(azanOverlay!=null)AzanService.stop(this);else if(appGrid!=null)closeGrid();else if(!dockViews.isEmpty())dockViews.get(0).requestFocus();}
-    @Override public boolean onKeyDown(int code,KeyEvent event){if(failed)return super.onKeyDown(code,event);if(code==KeyEvent.KEYCODE_MENU&&azanOverlay==null){showSettings();return true;}return super.onKeyDown(code,event);}
+    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elapsedRealtime();if(clockSaver!=null)hideClockSaver();if(azanOverlay!=null)return;if(settingsPanel!=null)closeSettings();if(appGrid!=null)closeGrid();focusDock(true);}
+    @Override public void onBackPressed(){if(failed){super.onBackPressed();return;}if(azanOverlay!=null)AzanService.stop(this);else if(settingsPanel!=null)settingsPanel.back();else if(appGrid!=null)closeGrid();else if(macDock!=null&&macDock.first()!=null)macDock.first().requestFocus();}
+    @Override public boolean onKeyDown(int code,KeyEvent event){if(failed)return super.onKeyDown(code,event);if(code==KeyEvent.KEYCODE_MENU&&azanOverlay==null){if(settingsPanel!=null)closeSettings();else showSettings();return true;}return super.onKeyDown(code,event);}
     @Override protected void onDestroy(){resumed=false;if(Screenshots.home!=null)Screenshots.home=null;handler.removeCallbacksAndMessages(null);if(receiverRegistered)unregisterReceiver(packageChanges);if(failed){work.shutdownNow();super.onDestroy();return;}work.shutdownNow();football.close();super.onDestroy();}
 
     // ---------- screenshot of Home itself (instant, no permission) ----------
     private volatile boolean homeFront;
-    @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);homeFront=focus&&resumed&&!failed;}
+    @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);homeFront=focus&&resumed&&!failed;if(focus&&settingsPanel!=null)settingsPanel.refresh(); /* a settings sub-dialog just closed */}
     private boolean captureHome(){
         if(!homeFront)return false;
         handler.post(()->{
@@ -206,20 +206,19 @@ public final class MainActivity extends Activity {
 
         home.addView(new View(this),new LinearLayout.LayoutParams(1,0,1));
 
-        // Football pills.
-        TextView[] fsub=new TextView[1];sectionTitle(home,"Bola sepak",fsub);fsub[0].setText("EPL · Liga Super");
-        footballRow=horizontal();HorizontalScrollView fs=rowScroll(footballRow);LinearLayout.LayoutParams fl=lp(-1,u(76+16));fl.topMargin=u(4);home.addView(fs,fl);
+        // Football: the favourite-team card, then match pills.
+        TextView[] fsub=new TextView[1];sectionTitle(home,"Bola sepak",fsub);footballSub=fsub[0];
+        footballRow=horizontal();HorizontalScrollView fs=rowScroll(footballRow);LinearLayout.LayoutParams fl=lp(-1,u(92+16));fl.topMargin=u(4);home.addView(fs,fl);
         football=new FootballPanel(this,compact,unit);football.pills(footballRow,this::linkRows);
 
-        // Apps: every launchable TV app, banners as they ship.
-        TextView[] asub=new TextView[1];LinearLayout.LayoutParams gap=lp(-1,u(10));home.addView(new View(this),gap);sectionTitle(home,"Aplikasi",asub);appsSubtitle=asub[0];
-        dock=horizontal();dockScroll=rowScroll(dock);LinearLayout.LayoutParams dl=lp(-1,u(84+16));dl.topMargin=u(4);home.addView(dockScroll,dl);
-        dockScroll.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->v.setClipBounds(new android.graphics.Rect(-u(10),-u(10),r-l+u(10),b-t+u(10))));
-
-        // Floating favourites dock.
-        FrameLayout favWrap=new FrameLayout(this);favWrap.setClipChildren(false);LinearLayout.LayoutParams fw=lp(-1,u(64));fw.topMargin=u(10);home.addView(favWrap,fw);
-        favDock=horizontal();favDock.setPadding(u(14),u(8),u(14),u(8));favDock.setBackground(rounded(u(32),0xBF1E2428,0x24FFFFFF));favDock.setClipChildren(false);favDock.setClipToPadding(false);
-        favWrap.addView(favDock,new FrameLayout.LayoutParams(-2,-1,Gravity.CENTER));
+        // macOS-style dock: Input TV, favourite apps, then all apps after a divider.
+        FrameLayout dockWrap=new FrameLayout(this);dockWrap.setClipChildren(false);dockWrap.setClipToPadding(false);LinearLayout.LayoutParams dw=lp(-1,u(MacDock.base()+30));dw.topMargin=u(30);home.addView(dockWrap,dw);
+        macDock=new MacDock(this,unit,preferences.reducedMotion());
+        macDock.keys(new MacDock.Keys(){
+            @Override public boolean up(){View pill=lastPill!=null&&lastPill.getVisibility()==View.VISIBLE&&lastPill.isAttachedToWindow()?lastPill:football.first();if(pill==null)return false;pill.requestFocus();revealDockCard(pill);return true;}
+            @Override public boolean down(){showGrid();return true;}
+        });
+        dockWrap.addView(macDock,new FrameLayout.LayoutParams(-2,-1,Gravity.CENTER_HORIZONTAL|Gravity.BOTTOM));
         drawDock();updateClockAndPrayer();
     }
     private LinearLayout buildTodayCard(){
@@ -316,102 +315,62 @@ public final class MainActivity extends Activity {
         work.execute(()->{List<AppsCatalog.App> loaded=AppsCatalog.load(this);handler.post(()->{if(isFinishing()||isDestroyed())return;loading=false;apps.clear();apps.addAll(loaded);drawDock();if(appGrid!=null){closeGrid();showGrid();}});});
     }
     private void drawDock(){
-        if(dock==null)return;
-        View previous=getCurrentFocus();boolean restoreDockFocus=azanOverlay==null&&clockSaver==null&&(previous==null||previous.getParent()==dock);
-        Object restoreTag=previous!=null&&previous.getParent()==dock?previous.getTag():lastDockFocus==null?null:lastDockFocus.getTag();
-        dock.removeAllViews();dockViews.clear();dockApps=AppsCatalog.dock(apps,preferences.pins(),preferences.hasPins());
-        View input=shortcut("inputs","Input TV","HDMI & sumber",this::openInputs);input.setTag("__input");addDock(input);
-        for(AppsCatalog.App app:dockApps)addDock(appTile(app,false));
-        if(dockApps.isEmpty())addDock(shortcut("grid",loading?"Memuatkan aplikasi…":"Aplikasi anda","Buka semua aplikasi",this::showGrid));
-        for(int i=0;i<dockViews.size();i++){
-            View view=dockViews.get(i);view.setNextFocusLeftId(dockViews.get(Math.max(0,i-1)).getId());view.setNextFocusRightId(dockViews.get(Math.min(dockViews.size()-1,i+1)).getId());
-            final int index=i;
-            view.setOnKeyListener((v,key,event)->{
-                if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;
-                if(key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT){int next=Math.max(0,Math.min(dockViews.size()-1,index+(key==KeyEvent.KEYCODE_DPAD_RIGHT?1:-1)));dockViews.get(next).requestFocus();revealDockCard(dockViews.get(next));return true;}
-                if(key==KeyEvent.KEYCODE_DPAD_UP){View pill=lastPill!=null&&lastPill.getVisibility()==View.VISIBLE?lastPill:football.first();if(pill!=null){pill.requestFocus();return true;}}
-                if(key==KeyEvent.KEYCODE_DPAD_DOWN){View fav=lastFav!=null&&lastFav.isAttachedToWindow()?lastFav:favViews.isEmpty()?null:favViews.get(0);if(fav!=null){fav.requestFocus();return true;}}
-                return false;
-            });
-        }
-        drawFavourites();
-        setTextChanged(appsSubtitle,apps.isEmpty()?"":apps.size()+" dipasang  ·  tahan OK untuk susun");
-        if(!dockViews.isEmpty()){
-            lastDockFocus=dockViews.get(Math.min(1,dockViews.size()-1));
-            if(restoreTag!=null)for(View card:dockViews)if(restoreTag.equals(card.getTag())){lastDockFocus=card;break;}
-            if(restoreDockFocus){lastDockFocus.requestFocus();revealDockCard(lastDockFocus);}
-        }
+        if(macDock==null)return;
+        View previous=getCurrentFocus();boolean inDock=previous!=null&&previous.getParent()==macDock;
+        boolean restore=azanOverlay==null&&clockSaver==null&&appGrid==null&&settingsPanel==null&&(previous==null||inDock);
+        Object tag=inDock?previous.getTag():lastDockFocus==null?null:lastDockFocus.getTag();
+        dockApps=AppsCatalog.dock(apps,preferences.pins(),preferences.hasPins());
+        List<MacDock.Item> items=new ArrayList<>();int size=u(84);
+        items.add(new MacDock.Item("__input","Input TV",Icons.glyph("input",size),this::openInputs,null));
+        for(int i=0;i<Math.min(DOCK_APPS,dockApps.size());i++){AppsCatalog.App app=dockApps.get(i);
+            items.add(new MacDock.Item(app.pkg(),app.name(),Icons.app(app.pkg(),app.icon(),size),()->{if(!AppsCatalog.launch(this,app.pkg()))toast("Aplikasi ini tidak dapat dibuka. Cuba semula dari tetapan TV.");},()->appOptions(app)));}
+        int separator=items.size();
+        items.add(new MacDock.Item(apps.isEmpty()?"__loading":"__all",apps.isEmpty()&&loading?"Memuatkan aplikasi…":"Semua aplikasi ("+apps.size()+")",Icons.glyph("apps",size),this::showGrid,null));
+        macDock.set(items,separator,tag);
+        for(View icon:macDock.icons())icon.setOnFocusChangeListener(chain(icon.getOnFocusChangeListener(),(v,f)->{if(f)lastDockFocus=v;}));
+        lastDockFocus=macDock.focusedOrFirst();
+        if(restore&&lastDockFocus!=null)lastDockFocus.requestFocus();
         linkRows();
     }
-    /** Pinned apps (or the first few) as round icons, then the all-apps chevron. */
-    private void drawFavourites(){
-        Object focusedTag=getCurrentFocus()!=null&&getCurrentFocus().getParent()==favDock?getCurrentFocus().getTag():null;
-        favDock.removeAllViews();favViews.clear();
-        Tile more=roundButton("down","Semua aplikasi",this::showGrid);more.setTag("__more");LinearLayout.LayoutParams mp=lp(u(46),u(46));more.setLayoutParams(mp);more.outlined=false;favDock.addView(more);favViews.add(more);
-        int count=0;
-        for(AppsCatalog.App app:dockApps){
-            if(count>=6)break;if(app.icon()==null)continue;count++;
-            Tile dot=new Tile(this,u(23));dot.round=true;dot.setTag(app.pkg());dot.setContentDescription(app.name()+" (kegemaran)");
-            ImageView icon=new ImageView(this);icon.setImageBitmap(app.icon());icon.setScaleType(ImageView.ScaleType.FIT_CENTER);dot.addView(icon,new FrameLayout.LayoutParams(u(34),u(34),Gravity.CENTER));
-            dot.setOnClickListener(v->{if(!AppsCatalog.launch(this,app.pkg()))toast("Aplikasi ini tidak dapat dibuka.");});dot.setOnLongClickListener(v->{appOptions(app);return true;});
-            LinearLayout.LayoutParams p=lp(u(46),u(46));p.leftMargin=u(12);favDock.addView(dot,p);favViews.add(dot);
-        }
-        for(int i=0;i<favViews.size();i++){
-            View v=favViews.get(i);((Tile)v).setFocusAction(()->lastFav=v);v.setNextFocusLeftId(favViews.get(Math.max(0,i-1)).getId());v.setNextFocusRightId(favViews.get(Math.min(favViews.size()-1,i+1)).getId());
-            v.setOnKeyListener((view,key,event)->{
-                if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;
-                if(key==KeyEvent.KEYCODE_DPAD_DOWN){showGrid();return true;}
-                if(key==KeyEvent.KEYCODE_DPAD_UP){View back=lastDockFocus!=null&&lastDockFocus.isAttachedToWindow()?lastDockFocus:dockViews.isEmpty()?null:dockViews.get(0);if(back!=null){back.requestFocus();revealDockCard(back);return true;}}
-                return false;
-            });
-            if(focusedTag!=null&&focusedTag.equals(v.getTag()))v.requestFocus();
-        }
+    /** Focus the dock: the last focused icon, or (fresh) the first app after Input TV. */
+    private void focusDock(boolean fresh){
+        if(macDock==null)return;View v=!fresh&&lastDockFocus!=null&&lastDockFocus.isAttachedToWindow()?lastDockFocus:macDock.icons().size()>1?macDock.icons().get(1):macDock.first();
+        if(v!=null)v.requestFocus();
     }
-    /** Explicit vertical order: top buttons, prayer chips, football, apps, favourites. */
+    /** Explicit vertical order: top buttons, prayer chips, football, dock. */
     private void linkRows(){
         if(chips==null||football==null)return;
-        View firstPill=football.first();
+        View first=football.first();
         View[] headers={inputsButton,remoteButton,allAppsButton,settingsButton};
         for(int i=0;i<headers.length;i++){View h=headers[i];h.setNextFocusDownId(chips.getId());h.setNextFocusUpId(h.getId());h.setNextFocusLeftId(headers[Math.max(0,i-1)].getId());h.setNextFocusRightId(headers[Math.min(headers.length-1,i+1)].getId());}
         chips.setNextFocusUpId(settingsButton.getId());chips.setNextFocusLeftId(chips.getId());chips.setNextFocusRightId(chips.getId());
-        if(firstPill!=null)chips.setNextFocusDownId(firstPill.getId());
+        if(first!=null)chips.setNextFocusDownId(first.getId());
         for(int i=0;i<footballRow.getChildCount();i++){
             View pill=footballRow.getChildAt(i);pill.setNextFocusUpId(chips.getId());
             if(!(pill.getTag() instanceof String)){pill.setTag("__pill");
-                pill.setOnKeyListener((v,key,event)->{if(event.getAction()!=KeyEvent.ACTION_DOWN||key!=KeyEvent.KEYCODE_DPAD_DOWN)return false;View back=lastDockFocus!=null&&lastDockFocus.isAttachedToWindow()?lastDockFocus:dockViews.isEmpty()?null:dockViews.get(0);if(back==null)return false;back.requestFocus();revealDockCard(back);return true;});
+                pill.setOnKeyListener((v,key,event)->{if(event.getAction()!=KeyEvent.ACTION_DOWN||key!=KeyEvent.KEYCODE_DPAD_DOWN)return false;focusDock(false);return true;});
                 pill.setOnFocusChangeListener(chain(pill.getOnFocusChangeListener(),(v,f)->{if(f){lastPill=v;revealDockCard(v);}}));}
         }
+        if(footballSub!=null)setTextChanged(footballSub,football.summary());
     }
     private static View.OnFocusChangeListener chain(View.OnFocusChangeListener a,View.OnFocusChangeListener b){return (v,f)->{if(a!=null)a.onFocusChange(v,f);b.onFocusChange(v,f);};}
-    private void addDock(View card){LinearLayout.LayoutParams p=lp(u(150),-1);if(!dockViews.isEmpty())p.leftMargin=u(14);dock.addView(card,p);dockViews.add(card);}
-    private Tile shortcut(String icon,String title,String subtitle,Runnable action){
-        Tile card=new Tile(this,u(12));LinearLayout content=vertical();content.setGravity(Gravity.CENTER);Glyph glyph=new Glyph(this,icon);content.addView(glyph,lp(u(24),u(24)));
-        TextView t=utext(title,14,WHITE);t.setGravity(Gravity.CENTER);LinearLayout.LayoutParams p=lp(-2,-2);p.topMargin=u(8);content.addView(t,p);card.addView(content,new FrameLayout.LayoutParams(-1,-1));
-        card.setContentDescription(title);card.setOnClickListener(v->action.run());card.setFocusAction(()->setCaption(title+"  ·  "+subtitle));return card;
-    }
     private View appTile(AppsCatalog.App app,boolean grid){
         Tile card=new Tile(this,grid?dp(14):u(12));card.setTag(app.pkg());card.setContentDescription(app.name());
-        if(!grid&&app.banner()!=null){card.dimWhenIdle=true;ImageView art=new ImageView(this);art.setImageBitmap(app.banner());art.setScaleType(ImageView.ScaleType.CENTER_CROP);card.addView(art,new FrameLayout.LayoutParams(-1,-1));}
-        else{
+        {
             LinearLayout content=vertical();content.setGravity(Gravity.CENTER);
-            ImageView icon=new ImageView(this);icon.setImageBitmap(app.icon());icon.setScaleType(ImageView.ScaleType.FIT_CENTER);int size=grid?dp(44):u(36);content.addView(icon,new LinearLayout.LayoutParams(size,size));
+            int size=grid?dp(52):u(40);ImageView icon=new ImageView(this);icon.setImageBitmap(Icons.app(app.pkg(),app.icon(),size));icon.setScaleType(ImageView.ScaleType.FIT_CENTER);content.addView(icon,new LinearLayout.LayoutParams(size,size));
             TextView name=grid?text(app.name(),12,WHITE):utext(app.name(),12,WHITE);name.setMaxLines(1);name.setEllipsize(TextUtils.TruncateAt.END);name.setGravity(Gravity.CENTER);name.setPadding(u(8),0,u(8),0);LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2);np.topMargin=grid?dp(10):u(6);content.addView(name,np);
             card.addView(content,new FrameLayout.LayoutParams(-1,-1));
         }
         card.setOnClickListener(v->{lastDockFocus=card;if(!AppsCatalog.launch(this,app.pkg()))toast("Aplikasi ini tidak dapat dibuka. Cuba semula dari tetapan TV.");});
-        card.setOnLongClickListener(v->{appOptions(app);return true;});card.setFocusAction(()->setCaption(app.name()));return card;
+        card.setOnLongClickListener(v->{appOptions(app);return true;});return card;
     }
-    private void setCaption(String name){
-        if(appsSubtitle==null)return;View focused=getCurrentFocus();int index=dockViews.indexOf(focused);
-        if(index>=0)setTextChanged(appsSubtitle,name+"  ·  "+(index+1)+"/"+dockViews.size());
-    }
-
     private void showGrid(){
         if(appGrid!=null||azanOverlay!=null)return;gridReturn=getCurrentFocus();
         home.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         LinearLayout panel=vertical();panel.setPadding(home.getPaddingLeft(),home.getPaddingTop(),home.getPaddingRight(),home.getPaddingBottom());panel.setBackgroundColor(0xF50B0F12);panel.setClipChildren(false);
         LinearLayout heading=horizontal();TextView title=text("Semua aplikasi",compact?24:28,WHITE);title.setTypeface(face("sans-serif-light"));heading.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-        TextView count=text(apps.size()+" aplikasi  ·  tahan OK untuk pin",12,MUTED);LinearLayout.LayoutParams countParams=new LinearLayout.LayoutParams(-2,-2);countParams.rightMargin=dp(12);heading.addView(count,countParams);
+        TextView count=text(apps.size()+" aplikasi  ·  tahan OK untuk pin ke dok",12,MUTED);LinearLayout.LayoutParams countParams=new LinearLayout.LayoutParams(-2,-2);countParams.rightMargin=dp(12);heading.addView(count,countParams);
         View close=roundButton("back","Kembali ke Home",this::closeGrid);heading.addView(close);panel.addView(heading,new LinearLayout.LayoutParams(-1,dp(48)));spacer(panel,compact?12:18);
         ScrollView scroll=new ScrollView(this);scroll.setClipChildren(false);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         GridLayout grid=new GridLayout(this);grid.setColumnCount(5);grid.setClipChildren(false);grid.setPadding(dp(4),dp(6),dp(4),dp(12));scroll.addView(grid,new ScrollView.LayoutParams(-1,-2));
@@ -422,15 +381,15 @@ public final class MainActivity extends Activity {
         if(tiles.isEmpty()){TextView empty=text("Belum ada aplikasi TV yang boleh dibuka. Pasang aplikasi melalui Play Store pada TV anda.",16,MUTED);grid.addView(empty);}
         appGrid=panel;root.addView(panel,new FrameLayout.LayoutParams(-1,-1));if(!tiles.isEmpty())tiles.get(0).requestFocus();else close.requestFocus();
     }
-    private void closeGrid(){if(appGrid!=null){root.removeView(appGrid);appGrid=null;home.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);View back=gridReturn!=null&&gridReturn.isAttachedToWindow()?gridReturn:lastDockFocus;if(back!=null&&back.isAttachedToWindow())back.requestFocus();else if(!dockViews.isEmpty())dockViews.get(0).requestFocus();}}
+    private void closeGrid(){if(appGrid!=null){root.removeView(appGrid);appGrid=null;home.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);View back=gridReturn!=null&&gridReturn.isAttachedToWindow()?gridReturn:lastDockFocus;if(back!=null&&back.isAttachedToWindow())back.requestFocus();else focusDock(false);}}
     private void appOptions(AppsCatalog.App app){
         List<String> pins=new ArrayList<>(preferences.pins());boolean pinned=pins.contains(app.pkg());
-        List<String> options=new ArrayList<>();options.add(pinned?"Nyahpin":"Pin ke hadapan");if(pinned){options.add("Alih ke kiri");options.add("Alih ke kanan");}options.add("Maklumat aplikasi");
+        List<String> options=new ArrayList<>();options.add(pinned?"Buang dari dok":"Pin ke dok");if(pinned){options.add("Alih ke kiri");options.add("Alih ke kanan");}options.add("Maklumat aplikasi");
         new AlertDialog.Builder(this).setTitle(app.name()).setItems(options.toArray(new String[0]),(dialog,which)->{
             String choice=options.get(which);
             if(choice.equals("Maklumat aplikasi")){safeIntent(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+app.pkg())),"Maklumat aplikasi tidak tersedia");return;}
-            if(choice.equals("Pin ke hadapan")){pins.add(app.pkg());}
-            else if(choice.equals("Nyahpin"))pins.remove(app.pkg());
+            if(choice.equals("Pin ke dok")){if(!preferences.hasPins())for(int i=0;i<Math.min(DOCK_APPS,dockApps.size());i++)if(!pins.contains(dockApps.get(i).pkg()))pins.add(dockApps.get(i).pkg());if(!pins.contains(app.pkg()))pins.add(0,app.pkg());}
+            else if(choice.equals("Buang dari dok"))pins.remove(app.pkg());
             else{int at=pins.indexOf(app.pkg());int to=choice.equals("Alih ke kiri")?Math.max(0,at-1):Math.min(pins.size()-1,at+1);java.util.Collections.swap(pins,at,to);}
             preferences.pins(pins);drawDock();
         }).setNegativeButton("Tutup",null).show();
@@ -449,7 +408,7 @@ public final class MainActivity extends Activity {
     private void updateClockSaver(){
         long now=android.os.SystemClock.elapsedRealtime();int minutes=preferences.clockSaver();
         if(clockSaver==null){
-            if(minutes>0&&resumed&&hasWindowFocus()&&appGrid==null&&azanOverlay==null&&now-lastInput>=minutes*60_000L)showClockSaver();
+            if(minutes>0&&resumed&&hasWindowFocus()&&appGrid==null&&settingsPanel==null&&azanOverlay==null&&now-lastInput>=minutes*60_000L)showClockSaver();
             return;
         }
         ZonedDateTime time=ZonedDateTime.now(PrayerTimes.ZONE);
@@ -460,7 +419,6 @@ public final class MainActivity extends Activity {
         if(now-saverMoved>=60_000)moveClockSaver();
     }
     private void showClockSaver(){
-        lastDockFocus=getCurrentFocus()!=null&&getCurrentFocus().getParent()==dock?getCurrentFocus():lastDockFocus;
         FrameLayout screen=new FrameLayout(this);screen.setBackgroundColor(Color.BLACK);
         LinearLayout box=vertical();box.setGravity(Gravity.CENTER_HORIZONTAL);
         saverClock=text("",compact?84:104,WHITE);saverClock.setTypeface(face("sans-serif-thin"));saverClock.setAlpha(.82f);saverClock.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(saverClock,new LinearLayout.LayoutParams(-2,-2));
@@ -481,7 +439,7 @@ public final class MainActivity extends Activity {
     private void hideClockSaver(){
         if(clockSaver==null)return;root.removeView(clockSaver);clockSaver=null;
         home.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
-        if(lastDockFocus!=null&&lastDockFocus.isAttachedToWindow())lastDockFocus.requestFocus();else if(!dockViews.isEmpty())dockViews.get(0).requestFocus();
+        focusDock(false);
     }
 
     // ---------- azan on Home ----------
@@ -493,7 +451,7 @@ public final class MainActivity extends Activity {
     private void showAzanOverlay(AzanService.Playing playing){
         if(clockSaver!=null)hideClockSaver();
         if(appGrid!=null)closeGrid();
-        lastDockFocus=getCurrentFocus()!=null&&getCurrentFocus().getParent()==dock?getCurrentFocus():lastDockFocus;
+        if(settingsPanel!=null)closeSettings();
         home.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         boolean test="test".equals(playing.key());
         LinearLayout box=vertical();box.setGravity(Gravity.CENTER);box.setBackgroundColor(0xEB0B0F12);box.setFocusable(true);box.setFocusableInTouchMode(true);
@@ -516,44 +474,74 @@ public final class MainActivity extends Activity {
     private void hideAzanOverlay(){
         if(azanOverlay==null)return;root.removeView(azanOverlay);azanOverlay=null;
         home.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
-        if(lastDockFocus!=null&&lastDockFocus.isAttachedToWindow())lastDockFocus.requestFocus();else if(!dockViews.isEmpty())dockViews.get(0).requestFocus();
+        focusDock(false);
     }
 
     // ---------- settings ----------
     private void showSettings(){
-        Dialog dialog=new Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);LinearLayout box=vertical();box.setPadding(dp(28),dp(30),dp(28),dp(22));box.setBackgroundColor(0xFA111619);
-        TextView title=text("Tetapan",compact?24:28,WHITE);title.setTypeface(face("sans-serif-light"));box.addView(title);spacer(box,compact?16:22);
-        Prayers.Snapshot snapshot=Prayers.snapshot(this);
-        section(box,"WAKTU SOLAT & AZAN");
-        addSetting(box,"Zon waktu solat",snapshot.zone().isEmpty()?"Belum dipilih":snapshot.zone(),()->{dialog.dismiss();showZoneDialog();});
-        Set<String> enabled=preferences.azanPrayers();
-        addSetting(box,"Azan",!preferences.azan()?"Mati":enabled.isEmpty()?"Hidup  ·  tiada waktu dipilih":"Hidup  ·  "+prayerNames(enabled),()->{preferences.azan(!preferences.azan());AzanScheduler.schedule(this);if(!preferences.azan())AzanService.stop(this);dialog.dismiss();showSettings();});
-        addSetting(box,"Waktu azan",enabled.size()==PrayerTimes.KEYS.length?"Semua 5 waktu":enabled.size()+" daripada 5 waktu",()->{dialog.dismiss();choosePrayers();});
-        addSetting(box,"Suara azan",soundSummary(),()->{dialog.dismiss();chooseSound();});
-        addSetting(box,"Kelantangan azan",preferences.azanVolume()+"% daripada kelantangan TV  ·  naik perlahan-lahan",()->{dialog.dismiss();int[] levels={40,60,80,100};int at=3;for(int i=0;i<levels.length;i++)if(levels[i]==preferences.azanVolume())at=i;
-            new AlertDialog.Builder(this).setTitle("Kelantangan azan").setSingleChoiceItems(new String[]{"40% — perlahan","60%","80%","100% — sama seperti TV"},at,(d,which)->{preferences.azanVolume(levels[which]);d.dismiss();showSettings();}).setNegativeButton("Batal",(d,w)->showSettings()).show();});
-        addSetting(box,AzanService.current()==null?"Uji azan":"Hentikan azan","Main sekarang pada kelantangan TV",()->{dialog.dismiss();if(AzanService.current()!=null)AzanService.stop(this);else{AzanService.start(this,"test","Uji azan",System.currentTimeMillis(),"");handler.postDelayed(this::syncAzanOverlay,400);}});
-        addSetting(box,"Peringatan sebelum waktu",preferences.reminderMinutes()==0?"Mati":preferences.reminderMinutes()+" minit sebelum setiap waktu (dan Imsak ketika Ramadan)",()->{dialog.dismiss();int[] options={0,5,10,15};int at=2;for(int i=0;i<options.length;i++)if(options[i]==preferences.reminderMinutes())at=i;
-            new AlertDialog.Builder(this).setTitle("Peringatan sebelum waktu").setSingleChoiceItems(new String[]{"Mati","5 minit","10 minit","15 minit"},at,(d,which)->{preferences.reminderMinutes(options[which]);AzanScheduler.schedule(this);d.dismiss();showSettings();}).setNegativeButton("Batal",(d,w)->showSettings()).show();});
-                if(!AzanScheduler.exactAllowed(this)&&Build.VERSION.SDK_INT>=Build.VERSION_CODES.S)addSetting(box,"Benarkan penggera tepat","Supaya azan tepat pada waktunya",()->{dialog.dismiss();if(!safeIntent(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())),null))toast("Tetapan penggera tidak tersedia pada TV ini.");});
-        spacer(box,10);section(box,"TELEFON");
-        RemoteServer remote=RemoteServer.get(this);
-        addSetting(box,"Remote telefon",!preferences.remote()?"Mati  ·  kawal Home, kelantangan & azan dari telefon":!remote.error().isEmpty()?remote.error():"Hidup  ·  "+(remote.devices()==0?"belum ada telefon":remote.devices()+" telefon disambung"),()->{dialog.dismiss();showRemote();});
-        spacer(box,10);section(box,"PAPARAN");
-        addSetting(box,"Ruang tepi skrin",preferences.screenMargin()+"% — tambah jika paparan terpotong",()->{dialog.dismiss();new AlertDialog.Builder(this).setTitle("Ruang tepi skrin").setSingleChoiceItems(new String[]{"3% — lebih luas","5% — biasa","7% — lebih ruang tepi"},preferences.screenMargin()==3?0:preferences.screenMargin()==5?1:2,(choice,which)->{preferences.screenMargin(new int[]{3,5,7}[which]);applySafeArea(root.getWidth(),root.getHeight());choice.dismiss();}).setNegativeButton("Batal",null).show();});
-        addSetting(box,"Jam 24 jam",preferences.clock24()?"Aktif":"Format 12 jam",()->{preferences.toggle("clock24");updateClockAndPrayer();dialog.dismiss();showSettings();});
-        String wmode=preferences.wallpaperMode();
-        addSetting(box,"Wallpaper",wmode.equals(Wallpapers.AUTO)?"Automatik  ·  Bukit, Gurun, Gunung ikut waktu solat":wmode.equals(Wallpapers.CUSTOM)?"Gambar sendiri":wmode.equals(Wallpapers.NONE)?"Latar gelap biasa":Character.toUpperCase(wmode.charAt(0))+wmode.substring(1),()->{dialog.dismiss();chooseWallpaper();});
-        addSetting(box,"Mod jam",preferences.clockSaver()==0?"Mati":"Selepas "+preferences.clockSaver()+" minit tanpa remote di Home",()->{dialog.dismiss();int[] options={0,5,10,30};int at=2;for(int i=0;i<options.length;i++)if(options[i]==preferences.clockSaver())at=i;
-            new AlertDialog.Builder(this).setTitle("Mod jam").setSingleChoiceItems(new String[]{"Mati","5 minit","10 minit","30 minit"},at,(d,which)->{preferences.clockSaver(options[which]);lastInput=android.os.SystemClock.elapsedRealtime();d.dismiss();showSettings();}).setNegativeButton("Batal",(d,w)->showSettings()).show();});
-        addSetting(box,"Gerakan ringkas",preferences.reducedMotion()?"Aktif":"Animasi lembut",()->{preferences.toggle("reducedMotion");dialog.dismiss();showSettings();});
-        spacer(box,10);section(box,"TV");
-        addSetting(box,"Tetapan TV","Rangkaian, audio dan peranti",()->{dialog.dismiss();safeIntent(new Intent(Settings.ACTION_SETTINGS),"Tetapan TV tidak tersedia");});
-        addSetting(box,"Kemas kini Shelby+",updateSummary(),()->{dialog.dismiss();runUpdate();});
-        spacer(box,16);box.addView(text("Shelby+ Launcher  ·  "+versionName(),11,MUTED));
-        ScrollView scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);scroll.addView(box);dialog.setContentView(scroll);Window window=dialog.getWindow();
-        if(window!=null){window.setBackgroundDrawableResource(android.R.color.transparent);window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);WindowManager.LayoutParams params=window.getAttributes();params.dimAmount=.55f;window.setAttributes(params);window.setGravity(Gravity.END);window.setLayout(dp(compact?380:430),-1);}
-        dialog.show();if(window!=null)window.setLayout(dp(compact?380:430),-1);
+        if(settingsPanel!=null||azanOverlay!=null)return;
+        if(clockSaver!=null)hideClockSaver();if(appGrid!=null)closeGrid();
+        gridReturn=getCurrentFocus();
+        home.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        settingsPanel=new SettingsPanel(this,unit,"Shelby+",TvHub.about().split(" · ")[0]+"  ·  "+versionName(),settingsCategories(),this::closeSettings);
+        root.addView(settingsPanel,SettingsPanel.fill());settingsPanel.setPadding(0,0,0,0);
+        if(!preferences.reducedMotion()){settingsPanel.setAlpha(0);settingsPanel.animate().alpha(1).setDuration(180).start();}
+        settingsPanel.focusStart();
+    }
+    private void closeSettings(){
+        if(settingsPanel==null)return;root.removeView(settingsPanel);settingsPanel=null;
+        home.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        View back=gridReturn!=null&&gridReturn.isAttachedToWindow()?gridReturn:null;if(back!=null)back.requestFocus();else focusDock(false);
+    }
+    private void refreshSettings(){if(settingsPanel!=null)settingsPanel.refresh();}
+    private List<SettingsPanel.Category> settingsCategories(){
+        List<SettingsPanel.Category> out=new ArrayList<>();
+        out.add(new SettingsPanel.Category("Waktu solat & Azan","azan",()->{
+            List<SettingsPanel.Row> r=new ArrayList<>();Prayers.Snapshot snapshot=Prayers.snapshot(this);Set<String> enabled=preferences.azanPrayers();
+            WeatherInfo.Place place=WeatherInfo.place(snapshot.zone());
+            r.add(SettingsPanel.Row.of("Zon waktu solat",snapshot.zone().isEmpty()?"Belum dipilih":snapshot.zone()+(place==null?"":"  ·  "+place.name()),()->{closeSettings();showZoneDialog();}));
+            r.add(SettingsPanel.Row.toggle("Azan",preferences.azan(),()->{preferences.azan(!preferences.azan());AzanScheduler.schedule(this);if(!preferences.azan())AzanService.stop(this);refreshSettings();}));
+            r.add(SettingsPanel.Row.of("Waktu azan",enabled.size()==PrayerTimes.KEYS.length?"Semua 5 waktu":enabled.isEmpty()?"Tiada waktu dipilih":prayerNames(enabled),this::choosePrayers));
+            r.add(SettingsPanel.Row.of("Suara azan",soundSummary(),this::chooseSound));
+            r.add(SettingsPanel.Row.of("Kelantangan azan",preferences.azanVolume()+"%  ·  naik perlahan-lahan",()->{int[] levels={40,60,80,100};int at=3;for(int i=0;i<levels.length;i++)if(levels[i]==preferences.azanVolume())at=i;
+                new AlertDialog.Builder(this).setTitle("Kelantangan azan").setSingleChoiceItems(new String[]{"40% — perlahan","60%","80%","100% — sama seperti TV"},at,(d,which)->{preferences.azanVolume(levels[which]);d.dismiss();}).setNegativeButton("Batal",null).show();}));
+            r.add(SettingsPanel.Row.of("Peringatan sebelum waktu",preferences.reminderMinutes()==0?"Mati":preferences.reminderMinutes()+" minit (dan Imsak ketika Ramadan)",()->{int[] options={0,5,10,15};int at=2;for(int i=0;i<options.length;i++)if(options[i]==preferences.reminderMinutes())at=i;
+                new AlertDialog.Builder(this).setTitle("Peringatan sebelum waktu").setSingleChoiceItems(new String[]{"Mati","5 minit","10 minit","15 minit"},at,(d,which)->{preferences.reminderMinutes(options[which]);AzanScheduler.schedule(this);d.dismiss();}).setNegativeButton("Batal",null).show();}));
+            r.add(SettingsPanel.Row.of(AzanService.current()==null?"Uji azan":"Hentikan azan","Main sekarang",()->{closeSettings();if(AzanService.current()!=null)AzanService.stop(this);else{AzanService.start(this,"test","Uji azan",System.currentTimeMillis(),"");handler.postDelayed(this::syncAzanOverlay,400);}}));
+            if(!AzanScheduler.exactAllowed(this)&&Build.VERSION.SDK_INT>=Build.VERSION_CODES.S)r.add(SettingsPanel.Row.of("Benarkan penggera tepat","Supaya azan tepat pada waktunya",()->{if(!safeIntent(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())),null))toast("Tetapan penggera tidak tersedia pada TV ini.");}));
+            return r;}));
+        out.add(new SettingsPanel.Category("Bola sepak","bola",()->{
+            List<SettingsPanel.Row> r=new ArrayList<>();
+            r.add(new SettingsPanel.Row("Pasukan kegemaran",preferences.teamName(),null,()->football.chooseTeam(this::refreshSettings),"piala"));
+            r.add(new SettingsPanel.Row("Liga di Home","EPL  ·  Liga Super Malaysia",null,null,"bola"));
+            r.add(new SettingsPanel.Row("Kemas kini skor","Semak ESPN & TheSportsDB sekarang",null,()->{football.refresh();toast("Menyemak skor terkini…");},"segar"));
+            return r;}));
+        out.add(new SettingsPanel.Category("Paparan & Wallpaper","paparan",()->{
+            List<SettingsPanel.Row> r=new ArrayList<>();String wmode=preferences.wallpaperMode();
+            r.add(SettingsPanel.Row.of("Wallpaper",wmode.equals(Wallpapers.AUTO)?"Automatik ikut waktu solat":wmode.equals(Wallpapers.CUSTOM)?"Gambar sendiri":wmode.equals(Wallpapers.NONE)?"Latar gelap biasa":Character.toUpperCase(wmode.charAt(0))+wmode.substring(1),this::chooseWallpaper));
+            r.add(SettingsPanel.Row.of("Ruang tepi skrin",preferences.screenMargin()+"%  ·  tambah jika paparan terpotong",()->new AlertDialog.Builder(this).setTitle("Ruang tepi skrin").setSingleChoiceItems(new String[]{"3% — lebih luas","5% — biasa","7% — lebih ruang tepi"},preferences.screenMargin()==3?0:preferences.screenMargin()==5?1:2,(choice,which)->{preferences.screenMargin(new int[]{3,5,7}[which]);applySafeArea(root.getWidth(),root.getHeight());choice.dismiss();}).setNegativeButton("Batal",null).show()));
+            r.add(SettingsPanel.Row.toggle("Jam 24 jam",preferences.clock24(),()->{preferences.toggle("clock24");updateClockAndPrayer();refreshSettings();}));
+            r.add(SettingsPanel.Row.of("Mod jam",preferences.clockSaver()==0?"Mati":"Selepas "+preferences.clockSaver()+" minit tanpa remote",()->{int[] options={0,5,10,30};int at=2;for(int i=0;i<options.length;i++)if(options[i]==preferences.clockSaver())at=i;
+                new AlertDialog.Builder(this).setTitle("Mod jam").setSingleChoiceItems(new String[]{"Mati","5 minit","10 minit","30 minit"},at,(d,which)->{preferences.clockSaver(options[which]);lastInput=android.os.SystemClock.elapsedRealtime();d.dismiss();}).setNegativeButton("Batal",null).show();}));
+            r.add(SettingsPanel.Row.toggle("Gerakan ringkas",preferences.reducedMotion(),()->{preferences.toggle("reducedMotion");refreshSettings();}));
+            return r;}));
+        out.add(new SettingsPanel.Category("Remote telefon","remote",()->{
+            List<SettingsPanel.Row> r=new ArrayList<>();RemoteServer remote=RemoteServer.get(this);
+            r.add(SettingsPanel.Row.of("Remote telefon",!preferences.remote()?"Mati":!remote.error().isEmpty()?remote.error():"Hidup  ·  "+(remote.devices()==0?"belum ada telefon":remote.devices()+" telefon"),()->{closeSettings();showRemote();}));
+            if(preferences.remote())r.add(SettingsPanel.Row.of("Matikan remote","Telefon tidak boleh mengawal TV",()->{preferences.remote(false);RemoteServer.sync(this);toast("Remote telefon dimatikan.");refreshSettings();}));
+            if(remote.devices()>0)r.add(SettingsPanel.Row.of("Lupakan semua telefon",remote.devices()+" telefon disambung",()->{remote.forgetAll();toast("Semua telefon dilupakan.");refreshSettings();}));
+            return r;}));
+        out.add(new SettingsPanel.Category("Tetapan TV","tv",()->TvHub.rows(this,apps.size(),intent->safeIntent(intent,null))));
+        out.add(new SettingsPanel.Category("Kemas kini","kemas",()->{
+            List<SettingsPanel.Row> r=new ArrayList<>();r.add(SettingsPanel.Row.of("Kemas kini Shelby+",updateSummary(),this::runUpdate));return r;}));
+        out.add(new SettingsPanel.Category("Tentang","tentang",()->{
+            List<SettingsPanel.Row> r=new ArrayList<>();
+            r.add(SettingsPanel.Row.of("Versi","Shelby+ "+versionName(),null));
+            r.add(SettingsPanel.Row.of("TV",TvHub.about(),null));
+            r.add(SettingsPanel.Row.of("Sumber data","JAKIM e-Solat · Open-Meteo · ESPN · TheSportsDB",null));
+            r.add(SettingsPanel.Row.of("Kod sumber","github.com/muhdkhairulazhary-ai/shelby-plus-tv",null));
+            return r;}));
+        return out;
     }
     private void showRemote(){
         if(!preferences.remote()){preferences.remote(true);RemoteServer.sync(this);}
@@ -567,12 +555,6 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Remote telefon").setView(box).setPositiveButton("Selesai",null)
             .setNeutralButton("Lupakan semua telefon",(d,w)->{remote.forgetAll();toast("Semua telefon dilupakan.");})
             .setNegativeButton("Matikan remote",(d,w)->{preferences.remote(false);RemoteServer.sync(this);toast("Remote telefon dimatikan.");}).show();
-    }
-    private void section(LinearLayout box,String title){TextView v=label(title);v.setPadding(dp(4),0,0,dp(8));box.addView(v);}
-    private void addSetting(LinearLayout box,String title,String subtitle,Runnable action){
-        Tile row=new Tile(this,dp(12));row.quiet=true;LinearLayout lines=vertical();lines.setPadding(dp(16),dp(12),dp(16),dp(12));TextView heading=text(title,15,WHITE);lines.addView(heading);spacer(lines,5);
-        TextView sub=text(subtitle,12,MUTED);sub.setMaxLines(2);sub.setEllipsize(TextUtils.TruncateAt.END);lines.addView(sub);row.addView(lines);row.setContentDescription(title);row.setOnClickListener(v->action.run());
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(4);box.addView(row,p);
     }
     private String prayerNames(Set<String> keys){
         if(keys.size()==PrayerTimes.KEYS.length)return "5 waktu";
@@ -590,8 +572,8 @@ public final class MainActivity extends Activity {
         boolean[] checked=new boolean[PrayerTimes.KEYS.length];Set<String> enabled=preferences.azanPrayers();
         for(int i=0;i<checked.length;i++)checked[i]=enabled.contains(PrayerTimes.KEYS[i]);
         new AlertDialog.Builder(this).setTitle("Azan untuk waktu").setMultiChoiceItems(PrayerTimes.LABELS,checked,(d,which,on)->checked[which]=on)
-            .setPositiveButton("Simpan",(d,w)->{Set<String> keys=new LinkedHashSet<>();for(int i=0;i<checked.length;i++)if(checked[i])keys.add(PrayerTimes.KEYS[i]);preferences.azanPrayers(keys);AzanScheduler.schedule(this);showSettings();})
-            .setNegativeButton("Batal",(d,w)->showSettings()).show();
+            .setPositiveButton("Simpan",(d,w)->{Set<String> keys=new LinkedHashSet<>();for(int i=0;i<checked.length;i++)if(checked[i])keys.add(PrayerTimes.KEYS[i]);preferences.azanPrayers(keys);AzanScheduler.schedule(this);refreshSettings();})
+            .setNegativeButton("Batal",null).show();
     }
     private void chooseSound(){
         List<String> options=new ArrayList<>();List<Runnable> actions=new ArrayList<>();
@@ -748,7 +730,7 @@ public final class MainActivity extends Activity {
         boolean round,quiet,dimWhenIdle,outlined,badge;
         Tile(Context c,float radius){super(c);this.radius=radius;setWillNotDraw(false);setFocusable(true);setFocusableInTouchMode(true);setId(View.generateViewId());setClipChildren(true);setClipToOutline(true);
             setOutlineProvider(new android.view.ViewOutlineProvider(){@Override public void getOutline(View view,android.graphics.Outline outline){outline.setRoundRect(0,0,view.getWidth(),view.getHeight(),round?view.getHeight()/2f:radius);}});
-            setOnFocusChangeListener((v,focused)->{float to=focused&&!quiet?(round?1.08f:1.06f):1f;if(!preferences.reducedMotion())animate().scaleX(to).scaleY(to).setDuration(150).start();else{setScaleX(to);setScaleY(to);}setTranslationZ(focused&&!quiet?dp(8):0);invalidate();if(focused){if(focusAction!=null)focusAction.run();if(getParent()==dock)revealDockCard(this);}});}
+            setOnFocusChangeListener((v,focused)->{float to=focused&&!quiet?(round?1.08f:1.06f):1f;if(!preferences.reducedMotion())animate().scaleX(to).scaleY(to).setDuration(150).start();else{setScaleX(to);setScaleY(to);}setTranslationZ(focused&&!quiet?dp(8):0);invalidate();if(focused&&focusAction!=null)focusAction.run();});}
         void setFocusAction(Runnable callback){focusAction=callback;}
         private float corner(){return round?getHeight()/2f:radius;}
         @Override protected void onDraw(Canvas canvas){
