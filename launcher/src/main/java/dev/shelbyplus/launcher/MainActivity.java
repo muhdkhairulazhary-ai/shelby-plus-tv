@@ -72,6 +72,7 @@ public final class MainActivity extends Activity {
     private LinearLayout home,dock;
     private HorizontalScrollView dockScroll;
     private TextView clock,meridiem,date,nextName,nextTime,countdown,prayerEyebrow,caption,network;
+    private View nextBlock;
     private FootballPanel football;
     private PrayerStrip prayerStrip;
     private final List<AppsCatalog.App> apps=new ArrayList<>();
@@ -141,7 +142,7 @@ public final class MainActivity extends Activity {
         meridiem=text("",compact?14:17,MUTED);LinearLayout.LayoutParams amParams=new LinearLayout.LayoutParams(-2,-2);amParams.leftMargin=dp(10);amParams.bottomMargin=dp(compact?9:12);clockLine.addView(meridiem,amParams);left.addView(clockLine);
         spacer(left,compact?8:12);date=text("",compact?13:15,MUTED);date.setMaxLines(1);date.setEllipsize(TextUtils.TruncateAt.END);left.addView(date);
         spacer(left,compact?18:28);prayerEyebrow=label("SOLAT SETERUSNYA");left.addView(prayerEyebrow);spacer(left,compact?7:9);
-        LinearLayout nextLine=horizontal();nextLine.setGravity(Gravity.BOTTOM);
+        LinearLayout nextLine=horizontal();nextLine.setGravity(Gravity.BOTTOM);nextBlock=nextLine;
         nextName=text("Pilih zon waktu solat",compact?22:28,WHITE);nextName.setTypeface(face("sans-serif-light"));nextLine.addView(nextName);
         nextTime=text("",compact?14:16,MUTED);LinearLayout.LayoutParams timeParams=new LinearLayout.LayoutParams(-2,-2);timeParams.leftMargin=dp(12);timeParams.bottomMargin=dp(2);nextLine.addView(nextTime,timeParams);
         countdown=text("",compact?14:16,ACCENT);countdown.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);LinearLayout.LayoutParams countParams=new LinearLayout.LayoutParams(-2,-2);countParams.leftMargin=dp(12);countParams.bottomMargin=dp(2);nextLine.addView(countdown,countParams);left.addView(nextLine);
@@ -191,6 +192,8 @@ public final class MainActivity extends Activity {
             setTextChanged(nextTime,Instant.ofEpochMilli(snapshot.nextEpochMillis()).atZone(PrayerTimes.ZONE).format(DateTimeFormatter.ofPattern("h:mm a",Locale.ENGLISH)));
             long seconds=Math.max(0,(snapshot.nextEpochMillis()-System.currentTimeMillis())/1000);setTextChanged(countdown,String.format(Locale.ROOT,"−%d:%02d:%02d",seconds/3600,(seconds/60)%60,seconds%60));
         }else{boolean hasToday=snapshot.times()!=null&&!snapshot.times().isEmpty();setTextChanged(prayerEyebrow,hasToday?"SOLAT SETERUSNYA  ·  "+snapshot.zone():"WAKTU SOLAT");setTextChanged(nextName,snapshot.zone().isEmpty()?"Pilih zon waktu solat":hasToday?"Waktu seterusnya belum tersedia":"Jadual belum tersedia");setTextChanged(nextTime,"");setTextChanged(countdown,"");}
+        // Without a zone the prayer row below already invites a choice; keep the hero to time and date.
+        int visibility=snapshot.zone().isEmpty()?View.GONE:View.VISIBLE;if(nextBlock.getVisibility()!=visibility){nextBlock.setVisibility(visibility);prayerEyebrow.setVisibility(visibility);}
         prayerStrip.snapshot=snapshot;prayerStrip.invalidate();
         ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);NetworkCapabilities capabilities=cm==null?null:cm.getNetworkCapabilities(cm.getActiveNetwork());
         String status=capabilities==null?"Luar talian":capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)?"Ethernet":capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)?"Wi-Fi":"Rangkaian";setTextChanged(network,status);
@@ -294,11 +297,11 @@ public final class MainActivity extends Activity {
         home.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         boolean test="test".equals(playing.key());
         LinearLayout box=vertical();box.setGravity(Gravity.CENTER);box.setBackgroundColor(0xEB0B0F12);box.setFocusable(true);box.setFocusableInTouchMode(true);
-        TextView eyebrow=label(test?"UJIAN AZAN":"MASUK WAKTU");eyebrow.setTextColor(ACCENT);eyebrow.setTextSize(12);box.addView(eyebrow);spacer(box,18);
-        TextView name=text(test?"Azan":playing.label(),compact?64:80,WHITE);name.setTypeface(face("sans-serif-thin"));box.addView(name);spacer(box,14);
+        TextView eyebrow=label(test?"UJIAN AZAN":"MASUK WAKTU");eyebrow.setTextColor(ACCENT);eyebrow.setTextSize(12);eyebrow.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(eyebrow);spacer(box,18);
+        TextView name=text(test?"Azan":playing.label(),compact?64:80,WHITE);name.setTypeface(face("sans-serif-thin"));name.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(name);spacer(box,14);
         String when=Instant.ofEpochMilli(playing.at()).atZone(PrayerTimes.ZONE).format(DateTimeFormatter.ofPattern("h:mm a",Locale.ENGLISH));
-        box.addView(text(test?"Bunyi seperti yang akan dimainkan pada waktu solat":when+(playing.zone().isEmpty()?"":"   ·   "+playing.zone()),compact?14:16,MUTED));spacer(box,compact?40:56);
-        TextView hint=text("OK atau BACK untuk hentikan azan",compact?12:13,MUTED);hint.setAlpha(.8f);box.addView(hint);
+        TextView detail=text(test?"Bunyi seperti yang akan dimainkan pada waktu solat":when+(playing.zone().isEmpty()?"":"   ·   "+playing.zone()),compact?14:16,MUTED);detail.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(detail);spacer(box,compact?40:56);
+        TextView hint=text("OK atau BACK untuk hentikan azan",compact?12:13,MUTED);hint.setAlpha(.8f);hint.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(hint);
         box.setContentDescription((test?"Ujian azan":"Masuk waktu "+playing.label())+". Tekan OK atau BACK untuk hentikan azan.");
         box.setOnKeyListener((v,key,event)->{
             if(key==KeyEvent.KEYCODE_VOLUME_UP||key==KeyEvent.KEYCODE_VOLUME_DOWN||key==KeyEvent.KEYCODE_VOLUME_MUTE)return false;

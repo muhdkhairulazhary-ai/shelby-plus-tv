@@ -72,7 +72,8 @@ jobs:
       - name: Preview screenshots in the log (artifact downloads are not always reachable)
         if: always()
         run: |
-          for f in home all-apps settings azan-overlay zone-states home-prayer-zone; do
+          [ -f native-preview/native-report.json ] && python3 -c "import json;r=json.load(open('native-preview/native-report.json'));print('REPORT',json.dumps({k:r.get(k) for k in ('status','prayer','azan','error')},ensure_ascii=False))"
+          for f in home azan-overlay zone-states home-prayer-zone; do
             [ -f "native-preview/$f.png" ] || continue
             out="native-preview/$f.png"
             if command -v ffmpeg >/dev/null && ffmpeg -loglevel error -y -i "$out" -vf scale=960:-1 -q:v 4 "/tmp/$f.jpg"; then out="/tmp/$f.jpg"; fi

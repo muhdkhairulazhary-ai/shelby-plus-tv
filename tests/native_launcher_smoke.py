@@ -161,8 +161,9 @@ class NativeSmoke:
             self.key("KEYCODE_MENU")
             root = self.settings_row("Zon waktu solat", "zone-settings")
             self.tap_node(root, "Zon waktu solat")
-            root = self.wait_for("Masukkan kod zon sendiri", "zone-states")
+            self.wait_for("Johor", "zone-states")
             self.screenshot("zone-states")
+            root = self.scroll_to("Masukkan kod zon sendiri", "zone-states-end")
             self.tap_node(root, "Masukkan kod zon sendiri")
             root = self.wait_for("Simpan zon", "zone-dialog")
             field = next((n for n in root.iter("node") if n.get("class") == "android.widget.EditText"), None)
@@ -253,12 +254,15 @@ class NativeSmoke:
     def settings_row(self, value: str, name: str) -> ET.Element:
         # Settings is a scrolling side sheet; move down with the remote until the row is on screen.
         self.wait_for("Tetapan", name)
-        for _ in range(16):
+        return self.scroll_to(value, name)
+
+    def scroll_to(self, value: str, name: str) -> ET.Element:
+        for _ in range(18):
             root = self.hierarchy(name)
             if self.nodes(root, value):
                 return root
             self.key("KEYCODE_DPAD_DOWN", 0.3)
-        raise AssertionError(f"Settings row not reachable with D-pad: {value}")
+        raise AssertionError(f"Row not reachable with D-pad: {value}")
 
     def azan_checks(self):
         # The real settings row starts the real foreground service with the built-in chime.
