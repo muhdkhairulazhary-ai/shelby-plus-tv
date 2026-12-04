@@ -532,13 +532,15 @@ class NativeSmoke:
         # with network debugging, then connect from the real ADB Tools row and accept the real prompt.
         info = {"attempted": True}
         try:
-            self.run("tcpip", "5555", timeout=30, check=False)
-            time.sleep(6)
+            info["tcpip"] = self.run("tcpip", "5555", timeout=30, check=False)
+            time.sleep(8)
             self.run("wait-for-device", timeout=90)
             time.sleep(4)
             info["tcpPort"] = self.shell("getprop", "service.adb.tcp.port", check=False)
             listening = self.shell("cat", "/proc/net/tcp", "/proc/net/tcp6", check=False)
             info["listening5555"] = ":15B3 " in listening and " 0A " in listening
+            info["adbd"] = self.shell("ps", "-A", "-o", "PID,ARGS", check=False).count("adbd")
+            info["netLines"] = [l.strip()[:60] for l in listening.splitlines() if " 0A " in l][:8]
             self.shell("am", "start", "-W", "-n", COMPONENT, timeout=40)
             self.key("KEYCODE_MENU")
             self.settings_row("Sambungan", "adb-settings", "ADB Tools")
