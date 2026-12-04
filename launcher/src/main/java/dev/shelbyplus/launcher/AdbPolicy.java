@@ -144,6 +144,7 @@ final class AdbPolicy {
         out.add("appops set "+own+" WRITE_SETTINGS allow");
         out.add("appops set "+own+" SYSTEM_ALERT_WINDOW allow");
         out.add("pm grant "+own+" android.permission.READ_TV_LISTINGS");
+        out.add("appops set "+own+" GET_USAGE_STATS allow");
         if(sdk>=31)out.add("pm grant "+own+" android.permission.BLUETOOTH_CONNECT");
         return out;
     }

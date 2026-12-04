@@ -22,6 +22,8 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Teruskan menonton: read the Watch Next rows apps publish (asked once, or granted through ADB Tools). -->
     <uses-permission android:name="android.permission.READ_TV_LISTINGS" />
+    <!-- Baru dibuka: apps opened outside Shelby+ too (usage access, granted through ADB Tools). -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
