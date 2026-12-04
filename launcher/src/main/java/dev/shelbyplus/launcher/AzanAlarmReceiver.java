@@ -11,6 +11,8 @@ public final class AzanAlarmReceiver extends BroadcastReceiver {
         if(intent==null)return;
         if(AzanScheduler.ACTION_STOP.equals(intent.getAction())){AzanService.stop(context);return;}
         if(!AzanScheduler.ACTION_ALARM.equals(intent.getAction()))return;
+        String kind=intent.getStringExtra(AzanScheduler.EXTRA_TYPE);
+        if(MatchAlerts.TYPE_REMIND.equals(kind)||MatchAlerts.TYPE_POLL.equals(kind)){MatchAlerts.onAlarm(context,intent,goAsync());return;}
         long now=System.currentTimeMillis();
         if(AzanScheduler.TYPE_TEST.equals(intent.getStringExtra(AzanScheduler.EXTRA_TYPE))){AzanService.start(context,"test","Uji azan",now,"");return;}
         if(AzanScheduler.TYPE_REMINDER.equals(intent.getStringExtra(AzanScheduler.EXTRA_TYPE))){

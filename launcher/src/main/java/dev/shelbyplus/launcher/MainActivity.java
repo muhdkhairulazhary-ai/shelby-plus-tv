@@ -514,6 +514,8 @@ public final class MainActivity extends Activity {
         out.add(new SettingsPanel.Category("Bola sepak","bola",()->{
             List<SettingsPanel.Row> r=new ArrayList<>();
             r.add(new SettingsPanel.Row("Pasukan kegemaran",preferences.teamName(),null,()->football.chooseTeam(this::refreshSettings),"piala"));
+            r.add(SettingsPanel.Row.toggle("Pemberitahuan "+TeamData.shortName(preferences.teamName()),preferences.matchAlerts(),()->{preferences.matchAlerts(!preferences.matchAlerts());MatchAlerts.schedule(this);refreshSettings();}));
+            r.add(SettingsPanel.Row.caption("15 minit sebelum perlawanan, gol dan keputusan — muncul di atas apa-apa aplikasi"));
             r.add(new SettingsPanel.Row("Liga di Home","EPL  ·  Liga Super Malaysia",null,null,"bola"));
             r.add(new SettingsPanel.Row("Kemas kini skor","Semak ESPN & TheSportsDB sekarang",null,()->{football.refresh();toast("Menyemak skor terkini…");},"segar"));
             return r;}));
@@ -529,6 +531,10 @@ public final class MainActivity extends Activity {
         out.add(new SettingsPanel.Category("Remote telefon","remote",()->{
             List<SettingsPanel.Row> r=new ArrayList<>();RemoteServer remote=RemoteServer.get(this);
             r.add(SettingsPanel.Row.of("Remote telefon",!preferences.remote()?"Mati":!remote.error().isEmpty()?remote.error():"Hidup  ·  "+(remote.devices()==0?"belum ada telefon":remote.devices()+" telefon"),()->{closeSettings();showRemote();}));
+            boolean kb=preferences.phoneKeyboard();
+            r.add(SettingsPanel.Row.toggle("Papan kekunci & D-pad telefon",kb,()->{
+                if(kb){preferences.phoneKeyboard(false);refreshSettings();return;}
+                confirm("Benarkan papan kekunci telefon?","Telefon yang sudah disambung boleh menaip dan menekan anak panah/OK/Back di TV melalui ADB Tools. Hanya teks dan kekunci itu — tiada arahan lain.","Benarkan",()->withAdb(()->{preferences.phoneKeyboard(true);if(!preferences.remote()){preferences.remote(true);RemoteServer.sync(this);}refreshSettings();toast("Papan kekunci telefon dihidupkan.");}));}));
             if(preferences.remote())r.add(SettingsPanel.Row.of("Matikan remote","Telefon tidak boleh mengawal TV",()->{preferences.remote(false);RemoteServer.sync(this);toast("Remote telefon dimatikan.");refreshSettings();}));
             if(remote.devices()>0)r.add(SettingsPanel.Row.of("Lupakan semua telefon",remote.devices()+" telefon disambung",()->{remote.forgetAll();toast("Semua telefon dilupakan.");refreshSettings();}));
             return r;}));
@@ -656,7 +662,8 @@ public final class MainActivity extends Activity {
     // ---------- Tetapan TV: Shelby+'s own pages (iPad-style), backed by TvControl ----------
     private String[] tvSummaries(){
         TvControl tv=TvControl.get(this);Boolean bt=tv.bluetoothOn();
-        return new String[]{TvHub.network(this),bt==null?"Alat & remote":bt?"Hidup":"Mati",TvHub.volume(this),TvHub.display(this),
+        int ad=tv.adBlock();
+        return new String[]{TvHub.network(this),ad==-2?"Perlukan Android 9+":ad==0?"Mati":ad==1?"Hidup · iklan":ad==2?"Hidup · iklan & keluarga":"DNS lain",bt==null?"Alat & remote":bt?"Hidup":"Mati",TvHub.volume(this),TvHub.display(this),
             java.util.TimeZone.getDefault().getID(),apps.size()+" aplikasi",TvHub.storage(this),TvHub.about()};
     }
     private void showTvSettings(int page){
@@ -699,6 +706,17 @@ public final class MainActivity extends Activity {
             if(shown==0)r.add(SettingsPanel.Row.of("Tiada rangkaian lain ditemui","",null));
             r.add(new SettingsPanel.Row("Imbas semula","",null,()->{tv.refreshWifi(true);toast("Mengimbas Wi-Fi…");},"segar"));
             r.add(new SettingsPanel.Row("Tetapan Wi-Fi Android","Rangkaian tersembunyi, proksi, lupakan rangkaian",null,()->safeIntent(new Intent(Settings.ACTION_WIFI_SETTINGS),"Tidak tersedia"),"tetapan"));
+            return r;}));
+        out.add(new SettingsPanel.Category("Sekat iklan","perisai",()->{
+            List<SettingsPanel.Row> r=new ArrayList<>();int ad=tv.adBlock();
+            if(ad==-2){r.add(SettingsPanel.Row.of("Tidak disokong","Sekat iklan perlukan Android 9 atau lebih baharu",null));return r;}
+            r.add(SettingsPanel.Row.segment("Sekat iklan",new String[]{"Mati","Iklan","Iklan + keluarga"},Math.max(0,ad),i->tv.adBlock(i,e->report(e,i==0?"Sekat iklan dimatikan.":"Sekat iklan dihidupkan."))));
+            if(ad==-1)r.add(SettingsPanel.Row.of("Private DNS semasa",tv.privateDns(),null));
+            if(!tv.adbReady())r.add(needAdb());
+            r.add(SettingsPanel.Row.caption("Guna Private DNS Android (AdGuard DNS)"));
+            r.add(SettingsPanel.Row.of("Iklan","Sekat iklan & penjejak dalam kebanyakan aplikasi dan laman web",null));
+            r.add(SettingsPanel.Row.of("Iklan + keluarga","Juga sekat laman dewasa & carian selamat",null));
+            r.add(SettingsPanel.Row.caption("YouTube biasanya tidak tersekat. Jika internet terputus, pilih Mati."));
             return r;}));
         out.add(new SettingsPanel.Category("Bluetooth","bluetooth",()->{
             List<SettingsPanel.Row> r=new ArrayList<>();Boolean on=tv.bluetoothOn();

@@ -10,7 +10,7 @@ public final class AzanSystemReceiver extends BroadcastReceiver {
         String action=intent==null?null:intent.getAction();
         if(!Intent.ACTION_BOOT_COMPLETED.equals(action)&&!Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)
             &&!Intent.ACTION_TIME_CHANGED.equals(action)&&!Intent.ACTION_TIMEZONE_CHANGED.equals(action))return;
-        AzanScheduler.schedule(context);
+        AzanScheduler.schedule(context);MatchAlerts.schedule(context);
         if(!Prayers.zone(context).isEmpty()&&PrayerTimes.today(Prayers.days(context),System.currentTimeMillis())==null)Prayers.refresh(context,null);
     }
 }

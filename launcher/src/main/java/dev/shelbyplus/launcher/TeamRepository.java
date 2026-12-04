@@ -20,7 +20,11 @@ final class TeamRepository {
     private final Handler main=new Handler(Looper.getMainLooper());
     private TeamData.Snapshot snapshot;
     private long lastAttempt;private boolean fetching,closed;
+    private final Context appContext;
+    /** The favourite team's next fixture from the cache (for alarms; no network). */
+    static TeamData.Fixture cachedNext(Context c){LauncherPreferences p=new LauncherPreferences(c);return decode(p.teamId(),p.teamName(),c.getSharedPreferences("football-team",Context.MODE_PRIVATE).getString("data",""),"",false).next();}
     TeamRepository(Context c){
+        appContext=c.getApplicationContext();
         cache=c.getApplicationContext().getSharedPreferences("football-team",Context.MODE_PRIVATE);preferences=new LauncherPreferences(c);
         snapshot=decode(preferences.teamId(),preferences.teamName(),cache.getString("data",""),"",false);
     }
@@ -51,6 +55,7 @@ final class TeamRepository {
                 if(!id.equals(preferences.teamId())){changed.run();return;}
                 TeamData.Snapshot old=snapshot;
                 snapshot=result!=null?decode(id,name,result,"",false):new TeamData.Snapshot(id,name,old.next(),old.last(),old.standing(),old.fetchedAt(),"Sumber tidak dapat dicapai",false);
+                if(result!=null)MatchAlerts.schedule(appContext);
                 changed.run();});
         });
     }

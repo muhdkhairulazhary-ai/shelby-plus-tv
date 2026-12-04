@@ -72,6 +72,16 @@ final class TvControl {
         }
     }
 
+    /** -2 unsupported (Android < 9), -1 another Private DNS, 0 off, 1 ads, 2 ads + family. */
+    int adBlock(){if(Build.VERSION.SDK_INT<28)return -2;return AdbPolicy.adBlockChoice(Settings.Global.getString(cr(),"private_dns_mode"),Settings.Global.getString(cr(),"private_dns_specifier"));}
+    String privateDns(){String h=Settings.Global.getString(cr(),"private_dns_specifier");return h==null?"":h;}
+    void adBlock(int choice,Consumer<String> done){
+        String[][] steps=AdbPolicy.adBlock(choice);putSteps(steps,0,done);
+    }
+    private void putSteps(String[][] steps,int i,Consumer<String> done){
+        if(i>=steps.length){done.accept(null);changed();return;}
+        put(steps[i][0],steps[i][1],steps[i][2],e->{if(e!=null){done.accept(e);return;}putSteps(steps,i+1,done);});
+    }
     // ---------- changing ----------
     void volume(int v){try{audio().setStreamVolume(AudioManager.STREAM_MUSIC,Math.max(0,Math.min(maxVolume(),v)),0);}catch(RuntimeException ignored){}}
     void mute(boolean on){try{audio().adjustStreamVolume(AudioManager.STREAM_MUSIC,on?AudioManager.ADJUST_MUTE:AudioManager.ADJUST_UNMUTE,0);}catch(RuntimeException ignored){}}

@@ -132,6 +132,19 @@ final class RemoteServer {
                 if(r.length()<=0||r.length()>15L*1024*1024){json(out,413,new JSONObject().put("error","Gambar mesti di bawah 15 MB"));return;}
                 try{Wallpapers.saveCustom(app,r.body(),15L*1024*1024);}catch(IOException e){json(out,400,new JSONObject().put("error",e.getMessage()==null?"Gambar tidak dapat disimpan":e.getMessage()));return;}
                 json(out,200,state());return;}
+            case "/api/input":{ // Phone keyboard & D-pad: text or one named key, only when allowed on the TV.
+                if(!preferences.phoneKeyboard()){json(out,403,new JSONObject().put("error","Hidupkan \"Papan kekunci & D-pad telefon\" di TV (Tetapan → Remote telefon)"));return;}
+                JSONObject body=new JSONObject(new String(r.bodyBytes(2048),StandardCharsets.UTF_8));String command;
+                try{command=body.has("text")?AdbPolicy.inputText(body.optString("text")):AdbPolicy.inputKey(body.optString("key"));}
+                catch(IllegalArgumentException e){json(out,400,new JSONObject().put("error",e.getMessage()));return;}
+                AdbTools tools=AdbTools.get(app);
+                if(!tools.connected()){java.util.concurrent.CountDownLatch c=new java.util.concurrent.CountDownLatch(1);tools.connect(err->c.countDown());c.await(30,java.util.concurrent.TimeUnit.SECONDS);
+                    if(!tools.connected()){json(out,503,new JSONObject().put("error","ADB TV belum bersambung. Buka Tetapan → ADB Tools di TV."));return;}}
+                java.util.concurrent.CountDownLatch done=new java.util.concurrent.CountDownLatch(1);String[] error=new String[1];
+                tools.shell(command,res->{error[0]=res.ok()?AdbPolicy.outcome(res.output()):res.error();done.countDown();});
+                if(!done.await(15,java.util.concurrent.TimeUnit.SECONDS)){json(out,504,new JSONObject().put("error","TV lambat menjawab"));return;}
+                if(error[0]!=null&&!error[0].isEmpty()){json(out,400,new JSONObject().put("error",error[0]));return;}
+                json(out,200,new JSONObject().put("ok",true));return;}
             case "/api/adb/pair":{ // Only while the TV itself has opened a pairing window (ADB Tools stay TV-only).
                 AdbTools tools=AdbTools.get(app);if(!tools.pairingOpen()){json(out,403,new JSONObject().put("error","Buka \"Pasangkan Wireless debugging\" di TV dahulu"));return;}
                 String code=new JSONObject(new String(r.bodyBytes(256),StandardCharsets.UTF_8)).optString("code").trim();
@@ -196,7 +209,7 @@ final class RemoteServer {
             .put("next",new JSONObject().put("label",s.nextLabel()).put("at",s.nextEpochMillis())).put("prayers",prayers).put("hijri",s.hijriLabel())
             .put("azan",azan).put("apps",appList).put("states",states)
             .put("wallpaper",new JSONObject().put("mode",preferences.wallpaperMode()).put("custom",Wallpapers.customFile(app).isFile()||!preferences.wallpaperUri().isEmpty()))
-            .put("reminder",preferences.reminderMinutes()).put("adbPairing",AdbTools.get(app).pairingOpen());
+            .put("reminder",preferences.reminderMinutes()).put("adbPairing",AdbTools.get(app).pairingOpen()).put("keyboard",preferences.phoneKeyboard());
     }
     private JSONObject sound(String kind,String asset)throws Exception{
         boolean picked=AzanSound.has(app,kind);

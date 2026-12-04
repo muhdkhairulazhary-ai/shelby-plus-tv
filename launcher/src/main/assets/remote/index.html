@@ -67,6 +67,19 @@ select{width:100%;appearance:none;background:var(--ink);color:var(--white);borde
 </section>
 
 <main id="app" hidden>
+  <div class="card" id="kbCard">
+    <p class="eyebrow">Papan kekunci TV</p>
+    <div id="kbOff" class="sub" style="font-size:13px;color:var(--muted)">Hidupkan di TV: Tetapan → Remote telefon → Papan kekunci &amp; D-pad telefon (perlukan ADB Tools).</div>
+    <div id="kbOn" hidden>
+      <textarea id="kbText" rows="2" maxlength="200" placeholder="Taip di sini, kemudian Hantar" style="width:100%;font:inherit;font-size:17px;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--ink);color:var(--white);resize:none;margin-bottom:10px"></textarea>
+      <div class="actions" style="margin-bottom:12px"><button class="primary" id="kbSend" style="flex:1">Hantar</button><button data-in="del" aria-label="Padam">⌫</button><button data-in="enter" aria-label="Enter">↵</button></div>
+      <div class="pad">
+        <span></span><button data-in="up" aria-label="Atas">▲</button><span></span>
+        <button data-in="left" aria-label="Kiri">◀</button><button class="primary" data-in="ok">OK</button><button data-in="right" aria-label="Kanan">▶</button>
+        <button data-in="back">Back</button><button data-in="down" aria-label="Bawah">▼</button><button data-in="play" aria-label="Main/Jeda">⏯</button>
+      </div>
+    </div>
+  </div>
   <div class="card" id="adbCard" hidden>
     <p class="eyebrow">Pasangan ADB (Wireless debugging)</p>
     <p class="sub" style="margin:0 0 12px;color:var(--muted);font-size:13px">Masukkan kod 6 digit yang TV tunjuk di skrin "Pasangkan peranti dengan kod". Jangan tutup skrin itu di TV.</p>
@@ -145,7 +158,7 @@ function hm(ms){ms=Math.max(0,ms);const s=Math.floor(ms/1000);return Math.floor(
 function tick(){if(!S)return;const now=Date.now()+skew;$('nextLeft').textContent=S.next.at>0?'dalam '+hm(S.next.at-now):'';
   [...$('strip').children].forEach(d=>d.classList.toggle('past',+d.dataset.at<=now&&!d.classList.contains('is-next')));}
 function render(s){
-  S=s;skew=s.now-Date.now();show(true);$('adbCard').hidden=!s.adbPairing;
+  S=s;skew=s.now-Date.now();show(true);$('adbCard').hidden=!s.adbPairing;$('kbOn').hidden=!s.keyboard;$('kbOff').hidden=!!s.keyboard;
   $('zoneLabel').textContent=s.zone?'Solat seterusnya · '+s.zone:'Waktu solat';
   $('nextName').textContent=s.next.at>0?s.next.label:(s.zone?'Jadual belum tersedia':'Pilih zon di bawah');
   $('nextTime').textContent=s.next.at>0?new Date(s.next.at).toLocaleTimeString('en-MY',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Kuala_Lumpur'}):'';
@@ -207,6 +220,10 @@ $('adbPairBtn').onclick=async()=>{const code=$('adbCode').value.trim();if(!/^[0-
   const b=$('adbPairBtn');b.disabled=true;b.textContent='Memasangkan…';
   try{const d=await api('/api/adb/pair',{code});$('adbCode').value='';render(d);toast(d.adbMessage||'Dipasangkan');}catch(e){if(e.message!=='unpaired')toast(e.message,true);}
   finally{b.disabled=false;b.textContent='Pasangkan TV';}};
+async function sendInput(body){try{await api('/api/input',body);if(navigator.vibrate)navigator.vibrate(8);}catch(e){if(e.message!=='unpaired')toast(e.message,true);}}
+document.querySelectorAll('[data-in]').forEach(b=>b.onclick=()=>sendInput({key:b.dataset.in}));
+$('kbSend').onclick=async()=>{const t=$('kbText').value;if(!t)return;await sendInput({text:t});$('kbText').value='';};
+$('kbText').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('kbSend').onclick();}});
 function loop(){clearInterval(timer);timer=setInterval(()=>{if(document.visibilityState==='visible')refresh();},3000);}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh();});
 setInterval(tick,1000);refresh();loop();
