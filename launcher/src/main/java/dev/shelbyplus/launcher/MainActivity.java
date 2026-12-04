@@ -398,7 +398,7 @@ public final class MainActivity extends Activity {
         LinearLayout panel=vertical();panel.setPadding(home.getPaddingLeft(),home.getPaddingTop(),home.getPaddingRight(),home.getPaddingBottom());panel.setBackgroundColor(0xF50B0F12);panel.setClipChildren(false);
         LinearLayout heading=horizontal();TextView title=text("Semua aplikasi",compact?24:28,WHITE);title.setTypeface(face("sans-serif-light"));heading.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         TextView count=text(apps.size()+" aplikasi  ·  tahan OK untuk pin",12,MUTED);LinearLayout.LayoutParams countParams=new LinearLayout.LayoutParams(-2,-2);countParams.rightMargin=dp(12);heading.addView(count,countParams);
-        View close=iconButton("back","Kembali ke Home",this::closeGrid);heading.addView(close);panel.addView(heading,new LinearLayout.LayoutParams(-1,dp(48)));spacer(panel,compact?12:18);
+        View close=roundButton("back","Kembali ke Home",this::closeGrid);heading.addView(close);panel.addView(heading,new LinearLayout.LayoutParams(-1,dp(48)));spacer(panel,compact?12:18);
         ScrollView scroll=new ScrollView(this);scroll.setClipChildren(false);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         GridLayout grid=new GridLayout(this);grid.setColumnCount(5);grid.setClipChildren(false);grid.setPadding(dp(4),dp(6),dp(4),dp(12));scroll.addView(grid,new ScrollView.LayoutParams(-1,-2));
         List<View> tiles=new ArrayList<>();int width=(root.getWidth()-home.getPaddingLeft()-home.getPaddingRight()-dp(8))/5;
