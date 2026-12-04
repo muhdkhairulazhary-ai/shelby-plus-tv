@@ -80,7 +80,7 @@ final class AdbTools {
                 Manager m=manager();
                 if(!m.isConnected()){
                     boolean ok=false;String legacy="",tls="";
-                    try{m.setTimeout(45,TimeUnit.SECONDS);ok=m.connect("127.0.0.1",5555);if(ok)via="Network debugging (5555)";}
+                    try{m.setTimeout(45,TimeUnit.SECONDS);ok=m.connect("127.0.0.1",5555);if(ok)via="Network debugging (5555)";else if(!m.isConnected())legacy="sambungan ditutup oleh TV (kebenaran belum diberi?)";}
                     catch(Exception e){legacy=reason(e);}
                     if(!ok&&Build.VERSION.SDK_INT>=30){
                         try{InetAddress[] host=new InetAddress[1];int port=discover(AdbMdns.SERVICE_TYPE_TLS_CONNECT,6000,host);
