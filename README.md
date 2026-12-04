@@ -11,7 +11,7 @@ kepada TV pengguna.
 |---|---|
 | applicationId | dev.shelbyplus.launcher |
 | Aktiviti | dev.shelbyplus.launcher.MainActivity |
-| Versi | 0.4.0 / code 5 |
+| Versi | 0.4.1 / code 6 |
 | Modul | :launcher |
 | Minimum Android | 8 / API 26 |
 | compileSdk / targetSdk | 34 / 34 |
@@ -71,6 +71,11 @@ Semakan sumber dan debug untuk pengesahan sahaja:
 ```sh
 bash ./gradlew --no-daemon :launcher:testDebugUnitTest :launcher:assembleDebug :launcher:lintDebug
 ```
+
+APK bertandatangan juga boleh dibina oleh workflow **Launcher signed release**
+(Actions → Run workflow) menggunakan kunci dalam *Secrets*
+`SHELBY_LAUNCHER_KEYSTORE_B64` dan `SHELBY_LAUNCHER_KEYSTORE_PASSWORD`. Workflow
+menolak APK yang sijilnya bukan kunci kekal Shelby+ (SHA-256 `a68870fd…ae51d4c`).
 
 APK dengan kunci kemas kini kekal:
 
