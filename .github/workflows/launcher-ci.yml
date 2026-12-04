@@ -69,3 +69,11 @@ jobs:
           path: native-preview/
           if-no-files-found: warn
           retention-days: 14
+      - name: Preview screenshots in the log (artifact downloads are not always reachable)
+        if: always()
+        run: |
+          for f in home dock-focused all-apps settings azan-overlay zone-states home-prayer-zone home-football; do
+            [ -f "native-preview/$f.png" ] || continue
+            convert "native-preview/$f.png" -resize 960x -quality 78 "/tmp/$f.jpg"
+            echo "=== SCREENSHOT $f"; base64 -w0 "/tmp/$f.jpg"; echo; echo "=== END $f"
+          done

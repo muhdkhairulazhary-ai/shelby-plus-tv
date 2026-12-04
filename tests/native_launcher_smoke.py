@@ -159,7 +159,7 @@ class NativeSmoke:
                                  "source": "live native settings -> JAKIM; no injected timetable"}
         try:
             self.key("KEYCODE_MENU")
-            root = self.wait_for("Zon waktu solat", "zone-settings")
+            root = self.settings_row("Zon waktu solat", "zone-settings")
             self.tap_node(root, "Zon waktu solat")
             root = self.wait_for("Masukkan kod zon sendiri", "zone-states")
             self.screenshot("zone-states")
@@ -250,10 +250,20 @@ class NativeSmoke:
             raise AssertionError("BACK did not close football details")
         self.screenshot("home-football")
 
+    def settings_row(self, value: str, name: str) -> ET.Element:
+        # Settings is a scrolling side sheet; move down with the remote until the row is on screen.
+        self.wait_for("Tetapan", name)
+        for _ in range(16):
+            root = self.hierarchy(name)
+            if self.nodes(root, value):
+                return root
+            self.key("KEYCODE_DPAD_DOWN", 0.3)
+        raise AssertionError(f"Settings row not reachable with D-pad: {value}")
+
     def azan_checks(self):
         # The real settings row starts the real foreground service with the built-in chime.
         self.key("KEYCODE_MENU")
-        root = self.wait_for("Uji azan", "azan-settings")
+        root = self.settings_row("Uji azan", "azan-settings")
         self.tap_node(root, "Uji azan")
         root = self.wait_for("UJIAN AZAN", "azan-overlay", timeout=12)
         self.screenshot("azan-overlay")
@@ -271,7 +281,7 @@ class NativeSmoke:
     def safe_area_checks(self):
         for percent,choice in [(7,"7% — lebih ruang tepi"),(5,"5% — biasa")]:
             self.key("KEYCODE_MENU")
-            root=self.wait_for("Ruang tepi skrin","safe-area-settings")
+            root=self.settings_row("Ruang tepi skrin","safe-area-settings")
             self.tap_node(root,"Ruang tepi skrin")
             root=self.wait_for(choice,"safe-area-options")
             self.tap_node(root,choice)
