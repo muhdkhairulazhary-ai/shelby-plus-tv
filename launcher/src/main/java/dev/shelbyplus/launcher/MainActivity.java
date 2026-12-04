@@ -79,6 +79,7 @@ public final class MainActivity extends Activity {
     private LinearLayout heroMeta,today,footballRow;
     private WeatherIcon weatherIcon;private ProgressLine ramadanBar;
     private View lastPill,remoteButton,gridReturn,lastWatch;
+    private LinearLayout heroRow;private View footballTitle;
     private WatchNext watchNext;private LinearLayout watchSection,watchRow;private final List<View> watchCards=new ArrayList<>();private final List<ImageView> watchImages=new ArrayList<>();
     private List<WatchNext.Item> watchItems=new ArrayList<>();private boolean watchLoading,homeCompact;private String watchSignature="";private final List<View> ramadanViews=new ArrayList<>();
     private float unit=1f;
@@ -199,7 +200,7 @@ public final class MainActivity extends Activity {
         top.addView(icons,new FrameLayout.LayoutParams(-2,-1,Gravity.END|Gravity.CENTER_VERTICAL));
 
         // Hero (next prayer, or Berbuka/Imsak in Ramadan) and the "Hari ini" card.
-        LinearLayout heroRow=horizontal();heroRow.setGravity(Gravity.TOP);heroRow.setClipChildren(false);LinearLayout.LayoutParams hp=lp(-1,-2);hp.topMargin=u(24);home.addView(heroRow,hp);
+        heroRow=horizontal();heroRow.setGravity(Gravity.TOP);heroRow.setClipChildren(false);LinearLayout.LayoutParams hp=lp(-1,-2);hp.topMargin=u(24);home.addView(heroRow,hp);
         LinearLayout hero=vertical();hero.setClipChildren(false);heroRow.addView(hero,new LinearLayout.LayoutParams(0,-2,1));
         heroEyebrow=utext("",12,MUTED);heroEyebrow.setLetterSpacing(.22f);heroEyebrow.setTypeface(face("sans-serif-medium"));hero.addView(heroEyebrow);
         heroTitle=utext("",84,WHITE);heroTitle.setTypeface(face("sans-serif-thin"));heroTitle.setLetterSpacing(-.02f);heroTitle.setMaxLines(1);LinearLayout.LayoutParams tp=lp(-2,-2);tp.topMargin=u(6);hero.addView(heroTitle,tp);
@@ -215,12 +216,12 @@ public final class MainActivity extends Activity {
         // Teruskan menonton (Watch Next from the apps); hidden while there is nothing to continue.
         watchSection=vertical();watchSection.setClipChildren(false);watchSection.setClipToPadding(false);watchSection.setVisibility(View.GONE);
         TextView[] wsub=new TextView[1];sectionTitle(watchSection,"Teruskan menonton",wsub);wsub[0].setText("dari YouTube, Netflix & aplikasi lain");
-        watchRow=horizontal();watchRow.setGravity(Gravity.TOP);HorizontalScrollView ws=rowScroll(watchRow);LinearLayout.LayoutParams wl=lp(-1,u(112+50+16));wl.topMargin=u(2);watchSection.addView(ws,wl);
-        LinearLayout.LayoutParams wsp=lp(-1,-2);wsp.bottomMargin=u(6);home.addView(watchSection,wsp);
+        watchRow=horizontal();watchRow.setGravity(Gravity.TOP);HorizontalScrollView ws=rowScroll(watchRow);LinearLayout.LayoutParams wl=lp(-1,u(99+50+16));wl.topMargin=u(2);watchSection.addView(ws,wl);
+        LinearLayout.LayoutParams wsp=lp(-1,-2);wsp.topMargin=u(10);wsp.bottomMargin=u(2);home.addView(watchSection,wsp);
         watchNext=new WatchNext(this);watchNext.onImage(this::refreshWatchImages);
 
         // Football: the favourite-team card, then match pills.
-        TextView[] fsub=new TextView[1];sectionTitle(home,"Bola sepak",fsub);footballSub=fsub[0];
+        TextView[] fsub=new TextView[1];footballTitle=(View)sectionTitle(home,"Bola sepak",fsub).getParent();footballSub=fsub[0];
         footballRow=horizontal();HorizontalScrollView fs=rowScroll(footballRow);LinearLayout.LayoutParams fl=lp(-1,u(92+16));fl.topMargin=u(4);home.addView(fs,fl);
         football=new FootballPanel(this,compact,unit);football.pills(footballRow,this::linkRows);
 
@@ -345,6 +346,10 @@ public final class MainActivity extends Activity {
         if(homeCompact==compactHome)return;homeCompact=compactHome;
         heroTitle.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(compactHome?64:84)*1f);
         for(View v:ramadanViews)v.setVisibility(compactHome?View.GONE:View.VISIBLE);
+        // Room for the row: a little less space above the hero, slimmer prayer chips, no "Bola sepak" heading (the cards speak for themselves).
+        LinearLayout.LayoutParams hp=(LinearLayout.LayoutParams)heroRow.getLayoutParams();hp.topMargin=u(compactHome?12:24);heroRow.setLayoutParams(hp);
+        LinearLayout.LayoutParams cp=(LinearLayout.LayoutParams)chips.getLayoutParams();cp.height=u(compactHome?34:40);cp.topMargin=u(compactHome?10:14);chips.setLayoutParams(cp);
+        footballTitle.setVisibility(compactHome?View.GONE:View.VISIBLE);
     }
     private void watchCard(WatchNext.Item item){
         LinearLayout column=vertical();column.setClipChildren(false);
@@ -368,11 +373,11 @@ public final class MainActivity extends Activity {
         card.setFocusAction(()->{lastWatch=card;revealDockCard(column);});
         card.setOnKeyListener((v,key,event)->{if(event.getAction()!=KeyEvent.ACTION_DOWN||key!=KeyEvent.KEYCODE_DPAD_DOWN)return false;
             View pill=lastPill!=null&&lastPill.getVisibility()==View.VISIBLE&&lastPill.isAttachedToWindow()?lastPill:football.first();if(pill==null)return false;pill.requestFocus();revealDockCard(pill);return true;});
-        column.addView(card,lp(u(200),u(112)));
+        column.addView(card,lp(u(176),u(99)));
         TextView title=utext(item.title(),14,WHITE);title.setTypeface(face("sans-serif-medium"));title.setMaxLines(1);title.setEllipsize(TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams tp=lp(u(200),-2);tp.topMargin=u(8);column.addView(title,tp);
-        TextView sub=utext(item.subtitle(),12,MUTED);sub.setMaxLines(1);sub.setEllipsize(TextUtils.TruncateAt.END);LinearLayout.LayoutParams sp=lp(u(200),-2);sp.topMargin=u(3);column.addView(sub,sp);
-        LinearLayout.LayoutParams cp=lp(u(200),-2);if(!watchCards.isEmpty())cp.leftMargin=u(16);watchRow.addView(column,cp);watchCards.add(card);
+        LinearLayout.LayoutParams tp=lp(u(176),-2);tp.topMargin=u(8);column.addView(title,tp);
+        TextView sub=utext(item.subtitle(),12,MUTED);sub.setMaxLines(1);sub.setEllipsize(TextUtils.TruncateAt.END);LinearLayout.LayoutParams sp=lp(u(176),-2);sp.topMargin=u(3);column.addView(sub,sp);
+        LinearLayout.LayoutParams cp=lp(u(176),-2);if(!watchCards.isEmpty())cp.leftMargin=u(16);watchRow.addView(column,cp);watchCards.add(card);
     }
     private void refreshWatchImages(){
         for(ImageView art:watchImages)if(art.getDrawable()==null&&art.getTag() instanceof String){android.graphics.Bitmap b=watchNext.image((String)art.getTag());if(b!=null)art.setImageBitmap(b);}
