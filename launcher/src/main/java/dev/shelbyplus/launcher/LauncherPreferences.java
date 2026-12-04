@@ -59,4 +59,10 @@ final class LauncherPreferences {
     String teamId(){String v=preferences.getString("teamId",TeamData.DEFAULT_ID);return v.matches("[0-9]{1,12}")?v:TeamData.DEFAULT_ID;}
     String teamName(){return preferences.getString("teamName",TeamData.DEFAULT_NAME);}
     void team(String id,String name){preferences.edit().putString("teamId",id).putString("teamName",name).commit();}
+    // Phone keyboard & D-pad through ADB: off until the owner turns it on, on the TV.
+    boolean phoneKeyboard(){return preferences.getBoolean("phoneKeyboard",false);}
+    void phoneKeyboard(boolean on){preferences.edit().putBoolean("phoneKeyboard",on).commit();}
+    // Favourite-team alerts (15 minutes before, goals, full time).
+    boolean matchAlerts(){return preferences.getBoolean("matchAlerts",true);}
+    void matchAlerts(boolean on){preferences.edit().putBoolean("matchAlerts",on).commit();}
 }

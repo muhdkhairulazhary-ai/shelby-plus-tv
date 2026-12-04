@@ -24,3 +24,8 @@ Wireless debugging (Android 11+) perlu dipasangkan sekali: ADB Tools → *Pasang
 - Kunci ADB Shelby+ disimpan dalam storan peribadi aplikasi. Untuk menarik balik akses: Pilihan pembangun → *Revoke USB debugging authorizations*.
 
 Perpustakaan: libadb-android (Apache-2.0), Conscrypt (Apache-2.0), Bouncy Castle (MIT).
+
+## 0.9.0
+- **Sekat iklan**: Tetapan → Tetapan TV → Sekat iklan. Guna Private DNS Android (AdGuard DNS): *Iklan* atau *Iklan + keluarga*. YouTube biasanya tidak tersekat. Jika internet bermasalah, pilih *Mati*.
+- **Papan kekunci & D-pad telefon**: hidupkan di TV (Tetapan → Remote telefon). Remote telefon boleh menaip teks (huruf/nombor/simbol biasa) dan menekan ▲▼◀▶ OK Back ⏯ melalui ADB. Tiada arahan lain dibenarkan; mati secara lalai.
+- **Pemberitahuan pasukan kegemaran**: 15 minit sebelum perlawanan, gol dan keputusan, muncul di atas apa-apa aplikasi. Data percuma TheSportsDB dikemas kini setiap beberapa minit, jadi pemberitahuan gol boleh lewat.

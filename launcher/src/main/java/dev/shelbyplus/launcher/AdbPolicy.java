@@ -88,8 +88,9 @@ final class AdbPolicy {
     static final String LIST_SYSTEM="pm list packages -s",LIST_DISABLED="pm list packages -d",TRIM_CACHES="pm trim-caches 999G",REBOOT="reboot";
     static String install(long size){if(size<=0||size>2_000_000_000L)throw new IllegalArgumentException("Saiz APK tidak sah");return "exec:cmd package install -r -S "+size;}
     /** One shell word in single quotes; refuses characters a shell line cannot carry safely. */
-    static String quote(String s){
-        if(s==null||s.isEmpty()||s.length()>64||s.indexOf('\0')>=0||s.indexOf('\n')>=0||s.indexOf('\r')>=0)throw new IllegalArgumentException("Teks tidak sah");
+    static String quote(String s){return quote(s,64);}
+    static String quote(String s,int max){
+        if(s==null||s.isEmpty()||s.length()>max||s.indexOf('\0')>=0||s.indexOf('\n')>=0||s.indexOf('\r')>=0)throw new IllegalArgumentException("Teks tidak sah");
         return "'"+s.replace("'","'\\''")+"'";
     }
     // Wi-Fi, Bluetooth, display: fixed verbs only.
@@ -107,12 +108,35 @@ final class AdbPolicy {
     /** Settings Shelby+ may change for the user; nothing else. */
     static final java.util.Set<String> SETTINGS=new java.util.TreeSet<>(Arrays.asList(
         "global/animator_duration_scale","global/transition_animation_scale","global/window_animation_scale","global/auto_time","global/auto_time_zone",
-        "system/screen_off_timeout","system/sound_effects_enabled","system/time_12_24","secure/sleep_timeout"));
+        "system/screen_off_timeout","system/sound_effects_enabled","system/time_12_24","secure/sleep_timeout",
+        "global/private_dns_mode","global/private_dns_specifier"));
     static String setting(String namespace,String key,String value){
         if(!SETTINGS.contains(namespace+"/"+key))throw new IllegalArgumentException("Tetapan tidak dibenarkan");
-        if(value==null||!value.matches("[0-9A-Za-z._-]{1,16}"))throw new IllegalArgumentException("Nilai tidak sah");
+        if(value==null||!value.matches("[0-9A-Za-z._-]{1,40}"))throw new IllegalArgumentException("Nilai tidak sah");
         return "settings put "+namespace+" "+key+" "+value;
     }
+    // Ad blocking: Android's own Private DNS (9+) pointed at a filtering resolver. Off = Android's default.
+    static final String[] AD_DNS={"","dns.adguard-dns.com","family.adguard-dns.com"};
+    static String[][] adBlock(int choice){
+        if(choice<0||choice>=AD_DNS.length)throw new IllegalArgumentException("Pilihan tidak sah");
+        if(choice==0)return new String[][]{{"global","private_dns_mode","opportunistic"}};
+        return new String[][]{{"global","private_dns_specifier",AD_DNS[choice]},{"global","private_dns_mode","hostname"}};
+    }
+    static int adBlockChoice(String mode,String host){
+        if(!"hostname".equals(mode)||host==null)return 0;
+        for(int i=1;i<AD_DNS.length;i++)if(AD_DNS[i].equalsIgnoreCase(host.trim()))return i;
+        return -1; // Some other Private DNS the owner set
+    }
+    // Phone keyboard: printable ASCII typed with "input text" (spaces as %s), and a few named keys.
+    static String inputText(String text){
+        if(text==null||text.isEmpty()||text.length()>200)throw new IllegalArgumentException("Teks 1–200 aksara");
+        for(char ch:text.toCharArray())if(ch<0x20||ch>0x7E)throw new IllegalArgumentException("Hanya huruf, nombor dan simbol biasa (tanpa emoji)");
+        return "input text "+quote(text.replace(" ","%s"),600);
+    }
+    private static final java.util.Map<String,Integer> KEYS=java.util.Map.ofEntries(
+        java.util.Map.entry("up",19),java.util.Map.entry("down",20),java.util.Map.entry("left",21),java.util.Map.entry("right",22),java.util.Map.entry("ok",23),
+        java.util.Map.entry("back",4),java.util.Map.entry("enter",66),java.util.Map.entry("del",67),java.util.Map.entry("play",85),java.util.Map.entry("search",84));
+    static String inputKey(String name){Integer code=name==null?null:KEYS.get(name);if(code==null)throw new IllegalArgumentException("Kekunci tidak dikenali");return "input keyevent "+code;}
     /** One-off grants to Shelby+ itself so it can change those settings without ADB later. */
     static List<String> grants(String own,int sdk){
         checked(own);List<String> out=new ArrayList<>();

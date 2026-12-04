@@ -44,4 +44,17 @@ public class AdbPolicyTest {
         assertEquals("Gagal: INSTALL_FAILED_UPDATE_INCOMPATIBLE",AdbPolicy.outcome("Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: x]".replace(": x","")));
         assertEquals("TV tidak membenarkan tindakan ini",AdbPolicy.outcome("java.lang.SecurityException: Shell cannot change component state"));
     }
+    @Test public void adBlockAndKeyboard(){
+        assertArrayEquals(new String[]{"global","private_dns_mode","opportunistic"},AdbPolicy.adBlock(0)[0]);
+        String[][] on=AdbPolicy.adBlock(1);
+        assertEquals("settings put global private_dns_specifier dns.adguard-dns.com",AdbPolicy.setting(on[0][0],on[0][1],on[0][2]));
+        assertEquals("settings put global private_dns_mode hostname",AdbPolicy.setting(on[1][0],on[1][1],on[1][2]));
+        assertEquals(1,AdbPolicy.adBlockChoice("hostname","dns.adguard-dns.com"));assertEquals(2,AdbPolicy.adBlockChoice("hostname","family.adguard-dns.com"));
+        assertEquals(0,AdbPolicy.adBlockChoice("opportunistic",null));assertEquals(-1,AdbPolicy.adBlockChoice("hostname","one.one.one.one"));
+        assertEquals("input text 'cari%sresepi'",AdbPolicy.inputText("cari resepi"));
+        assertEquals("input text 'it'\\''s;reboot'",AdbPolicy.inputText("it's;reboot"));
+        for(String bad:new String[]{"","emoji \uD83D\uDE00","line\nbreak"})try{AdbPolicy.inputText(bad);fail(bad);}catch(IllegalArgumentException expected){}
+        assertEquals("input keyevent 66",AdbPolicy.inputKey("enter"));assertEquals("input keyevent 19",AdbPolicy.inputKey("up"));
+        try{AdbPolicy.inputKey("power");fail();}catch(IllegalArgumentException expected){}
+    }
 }

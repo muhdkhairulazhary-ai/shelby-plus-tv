@@ -385,6 +385,9 @@ class NativeSmoke:
             raise AssertionError("Pairing with the TV code failed")
         auth = {"Cookie": cookie, "X-Shelby": "1", "Content-Type": "application/json"}
         status, body, _ = self.http("GET", "/api/state", headers={"Cookie": cookie})
+        # The phone keyboard stays off until turned on at the TV.
+        if self.http("POST", "/api/input", json.dumps({"text": "hai"}).encode(), auth)[0] != 403:
+            raise AssertionError("Phone keyboard worked without being enabled on the TV")
         state = json.loads(body)
         if status != 200 or not state.get("paired") or not state.get("apps"):
             raise AssertionError("Paired state is incomplete")
@@ -687,6 +690,11 @@ class NativeSmoke:
         self.wait_for("‹  TETAPAN TV", "tv-pages")
         time.sleep(0.6)
         self.screenshot("tv-wifi")
+        self.key("KEYCODE_DPAD_DOWN", 0.6)
+        if self.focus(self.hierarchy("tv-adblock"), "tv-adblock") != "Sekat iklan":
+            raise AssertionError("Tetapan TV pages: D-pad did not reach Sekat iklan")
+        time.sleep(0.5)
+        self.screenshot("tv-adblock")
         for _ in range(2):
             self.key("KEYCODE_DPAD_DOWN", 0.4)
         root = self.hierarchy("tv-bunyi")
@@ -745,7 +753,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.8.1", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.9.0", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:
