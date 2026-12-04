@@ -102,7 +102,9 @@ class NativeSmoke:
     def focus(self, root: ET.Element, stage: str) -> str:
         focused = [n for n in root.iter("node") if n.get("focused") == "true"]
         if not focused:
-            raise AssertionError(f"No focusable element is focused at {stage}")
+            window = re.findall(r"mCurrentFocus=.*", self.shell("dumpsys", "window", check=False))
+            packages = sorted({n.get("package", "") for n in root.iter("node")})
+            raise AssertionError(f"No focusable element is focused at {stage}; window={window[:1]}; packages={packages}")
         node = focused[0]
         label = node.get("content-desc") or node.get("text") or node.get("class") or "unknown"
         self.report["focus"].append({"stage": stage, "label": label, "bounds": node.get("bounds")})
