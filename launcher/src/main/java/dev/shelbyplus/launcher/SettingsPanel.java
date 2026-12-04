@@ -53,7 +53,7 @@ final class SettingsPanel extends FrameLayout {
     SettingsPanel(Context c,float unit,String name,String detail,List<Category> categories,Runnable onClose){this(c,unit,name,detail,categories,onClose,"Tetapan",true);}
     /** {@code profile} false: a nested panel (e.g. Tetapan TV) with only a heading over its list. */
     SettingsPanel(Context c,float unit,String name,String detail,List<Category> categories,Runnable onClose,String headingText,boolean profile){
-        super(c);this.unit=unit;this.categories=categories;this.onClose=onClose;setBackgroundColor(0xF50B0F12);setClickable(true);
+        super(c);this.unit=unit;this.categories=categories;this.onClose=onClose;setBackgroundColor(profile?0xF50B0F12:0xFF0B0F12);setClickable(true); // A nested panel fully covers the one below.
         // Left: who/what this is, then the categories.
         LinearLayout side=new LinearLayout(c);side.setOrientation(LinearLayout.VERTICAL);side.setPadding(u(24),u(34),u(24),u(24));side.setBackgroundColor(0x8C161C22);
         addView(side,new LayoutParams(u(400),-1));
