@@ -525,9 +525,8 @@ public final class MainActivity extends Activity {
         if(tiles.isEmpty()){TextView empty=text("Belum ada aplikasi TV yang boleh dibuka. Pasang aplikasi melalui Play Store pada TV anda.",16,MUTED);grid.addView(empty);}
         appGrid=panel;root.addView(panel,new FrameLayout.LayoutParams(-1,-1));if(!tiles.isEmpty())tiles.get(0).requestFocus();else close.requestFocus();
         if(!preferences.reducedMotion()){
-            panel.setAlpha(0f);panel.setScaleX(1.08f);panel.setScaleY(1.08f);
-            panel.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(260).setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
-            home.animate().alpha(0f).scaleX(.94f).scaleY(.94f).setDuration(260).setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
+            Motion.run(panel,0,280,new android.view.animation.DecelerateInterpolator(1.6f),t->{panel.setAlpha(t);panel.setScaleX(Motion.lerp(1.08f,1f,t));panel.setScaleY(Motion.lerp(1.08f,1f,t));
+                if(appGrid==panel){home.setAlpha(1-t);home.setScaleX(Motion.lerp(1f,.94f,t));home.setScaleY(Motion.lerp(1f,.94f,t));}},null);
         }else home.setAlpha(0f);
     }
     private void closeGrid(){
@@ -535,8 +534,8 @@ public final class MainActivity extends Activity {
         panel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);if(panel instanceof ViewGroup)((ViewGroup)panel).setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         home.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         if(!preferences.reducedMotion()&&panel.isAttachedToWindow()){
-            panel.animate().alpha(0f).scaleX(1.08f).scaleY(1.08f).setDuration(200).withEndAction(()->root.removeView(panel)).start();
-            home.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(220).setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
+            Motion.run(panel,0,240,new android.view.animation.DecelerateInterpolator(1.6f),t->{panel.setAlpha(1-t);panel.setScaleX(Motion.lerp(1f,1.08f,t));panel.setScaleY(Motion.lerp(1f,1.08f,t));
+                if(appGrid==null){home.setAlpha(t);home.setScaleX(Motion.lerp(.94f,1f,t));home.setScaleY(Motion.lerp(.94f,1f,t));}},()->{root.removeView(panel);if(appGrid==null){home.setAlpha(1f);home.setScaleX(1f);home.setScaleY(1f);}});
         }else{root.removeView(panel);home.animate().cancel();home.setAlpha(1f);home.setScaleX(1f);home.setScaleY(1f);}
         View back=gridReturn!=null&&gridReturn.isAttachedToWindow()?gridReturn:lastDockFocus;if(back!=null&&back.isAttachedToWindow())back.requestFocus();else focusDock(false);
     }
@@ -653,7 +652,7 @@ public final class MainActivity extends Activity {
         if(spotlight!=null||azanOverlay!=null||settingsPanel!=null)return;closeControl();if(appGrid!=null)closeGrid();
         gridReturn=getCurrentFocus();home.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         spotlight=new Spotlight(this,unit,u(118),spotlightIndex(),this::closeSpotlight);root.addView(spotlight,new FrameLayout.LayoutParams(-1,-1));spotlight.focusQuery();
-        if(!preferences.reducedMotion()){spotlight.setAlpha(0f);spotlight.setScaleX(1.03f);spotlight.setScaleY(1.03f);spotlight.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).start();}
+        if(!preferences.reducedMotion()){Spotlight sp=spotlight;Motion.run(sp,0,200,new android.view.animation.DecelerateInterpolator(),t->{sp.setAlpha(t);sp.setScaleX(Motion.lerp(1.03f,1f,t));sp.setScaleY(Motion.lerp(1.03f,1f,t));},null);}
     }
     private void closeSpotlight(){
         if(spotlight==null)return;android.view.inputmethod.InputMethodManager im=(android.view.inputmethod.InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE);
@@ -695,20 +694,17 @@ public final class MainActivity extends Activity {
         float w=source.getWidth()*source.getScaleX(),h=source.getHeight()*source.getScaleY(),side=Math.min(w,h),x=at[0]-base[0],y=at[1]-base[1];
         RectF from=source.getParent()==macDock?new RectF(x+(w-side)/2,y+h-side,x+(w+side)/2,y+h):new RectF(x,y,x+w,y+h);
         ZoomCard card=new ZoomCard(this,icon,from);zoom=card;root.addView(card,new FrameLayout.LayoutParams(-1,-1));
-        source.animate().translationY(-u(16)).setDuration(150).setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(()->source.animate().translationY(0).setDuration(260).setInterpolator(new android.view.animation.BounceInterpolator()).start()).start();
-        android.animation.ValueAnimator grow=android.animation.ValueAnimator.ofFloat(0,1);grow.setStartDelay(150);grow.setDuration(300);grow.setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f));
-        grow.addUpdateListener(a->card.set((float)a.getAnimatedValue()));
-        grow.addListener(new android.animation.AnimatorListenerAdapter(){@Override public void onAnimationEnd(android.animation.Animator a){
-            if(launch.getAsBoolean())overridePendingTransition(android.R.anim.fade_in,0);
-            else{root.removeView(card);zoom=null;toast("Aplikasi ini tidak dapat dibuka. Cuba semula dari tetapan TV.");}}});
-        grow.start();
+        // Own clock (Motion), so it plays even when the TV's animation scale is 0 or 0.5.
+        android.view.animation.DecelerateInterpolator up=new android.view.animation.DecelerateInterpolator();android.view.animation.BounceInterpolator down=new android.view.animation.BounceInterpolator();
+        Motion.run(source,0,480,null,t->source.setTranslationY(t<.3f?-u(18)*up.getInterpolation(t/.3f):-u(18)*(1-down.getInterpolation((t-.3f)/.7f))),()->source.setTranslationY(0));
+        Motion.run(card,160,340,new android.view.animation.DecelerateInterpolator(1.8f),card::set,()->{
+            if(launch.getAsBoolean())overridePendingTransition(0,0);
+            else{root.removeView(card);zoom=null;toast("Aplikasi ini tidak dapat dibuka. Cuba semula dari tetapan TV.");}});
     }
     /** Back on Home: the card shrinks into the icon it came from. */
     private void returnZoom(){
         ZoomCard card=zoom;if(card==null)return;zoom=null;
-        android.animation.ValueAnimator shrink=android.animation.ValueAnimator.ofFloat(1,0);shrink.setStartDelay(60);shrink.setDuration(280);shrink.setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f));
-        shrink.addUpdateListener(a->card.set((float)a.getAnimatedValue()));
-        shrink.addListener(new android.animation.AnimatorListenerAdapter(){@Override public void onAnimationEnd(android.animation.Animator a){root.removeView(card);}});shrink.start();
+        Motion.run(card,80,320,new android.view.animation.DecelerateInterpolator(1.6f),t->card.set(1-t),()->root.removeView(card));
     }
     private final class ZoomCard extends View {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);private final Bitmap icon;private final RectF from;private final int color;private float t;
@@ -734,7 +730,7 @@ public final class MainActivity extends Activity {
             @Override public void close(){closeControl();}
         });
         root.addView(controlCenter,new FrameLayout.LayoutParams(-1,-1));controlCenter.focusFirst();
-        if(!preferences.reducedMotion()){controlCenter.setAlpha(0f);controlCenter.setTranslationY(-u(14));controlCenter.animate().alpha(1f).translationY(0).setDuration(180).start();}
+        if(!preferences.reducedMotion()){ControlCenter cc=controlCenter;Motion.run(cc,0,200,new android.view.animation.DecelerateInterpolator(),t->{cc.setAlpha(t);cc.setTranslationY(-u(14)*(1-t));},null);}
     }
     private void closeControl(){
         if(controlCenter==null)return;root.removeView(controlCenter);controlCenter=null;home.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);

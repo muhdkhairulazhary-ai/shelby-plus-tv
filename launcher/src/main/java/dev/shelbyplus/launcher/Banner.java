@@ -46,8 +46,9 @@ final class Banner {
         lp.gravity=Gravity.TOP|Gravity.END;lp.x=Math.round(28*unit);lp.y=Math.round(28*unit);
         try{wm.addView(view,lp);}catch(RuntimeException e){showing=false;Toast.makeText(app,note.title(),Toast.LENGTH_LONG).show();next(app);return;}
         showing=true;float away=420*unit;view.setTranslationX(away);view.setAlpha(0f);
-        view.animate().translationX(0).alpha(1f).setDuration(320).setInterpolator(new android.view.animation.DecelerateInterpolator(2f)).start();
-        MAIN.postDelayed(()->view.animate().translationX(away).alpha(0f).setDuration(260).withEndAction(()->{try{wm.removeView(view);}catch(RuntimeException ignored){}MAIN.postDelayed(()->next(app),250);}).start(),8000);
+        Motion.run(view,0,360,new android.view.animation.DecelerateInterpolator(2f),t->{view.setTranslationX(away*(1-t));view.setAlpha(t);},null);
+        MAIN.postDelayed(()->Motion.run(view,0,280,new android.view.animation.AccelerateInterpolator(1.5f),t->{view.setTranslationX(away*t);view.setAlpha(1-t);},
+            ()->{try{wm.removeView(view);}catch(RuntimeException ignored){}MAIN.postDelayed(()->next(app),250);}),8000);
     }
     private static View build(Context c,Note note,float unit){
         LinearLayout box=new LinearLayout(c);box.setOrientation(LinearLayout.HORIZONTAL);box.setGravity(Gravity.CENTER_VERTICAL);int p=Math.round(16*unit);box.setPadding(p,Math.round(14*unit),p,Math.round(14*unit));
