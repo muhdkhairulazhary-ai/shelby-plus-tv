@@ -49,7 +49,7 @@ final class RestScreen extends FrameLayout {
         LinearLayout left=new LinearLayout(c);left.setOrientation(LinearLayout.VERTICAL);
         LinearLayout clockRow=new LinearLayout(c);clockRow.setGravity(Gravity.BOTTOM);
         clock=text(176,WHITE,"sans-serif-thin");clock.setLetterSpacing(-.03f);clock.setFontFeatureSettings("tnum");clockRow.addView(clock);
-        ampm=text(44,0xFFC9D0D1,"sans-serif-light");LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-2,-2);ap.leftMargin=u(14);ap.bottomMargin=u(22);clockRow.addView(ampm,ap);
+        ampm=text(40,0xFFC9D0D1,"sans-serif-light");ampm.setSingleLine(true);ampm.setPadding(0,0,u(10),0);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-2,-2);ap.leftMargin=u(14);ap.bottomMargin=u(22);clockRow.addView(ampm,ap);
         left.addView(clockRow);
         LinearLayout dateRow=new LinearLayout(c);date=text(24,0xFFDFE5E6,"sans-serif-light");hijri=text(24,MUTED,"sans-serif-light");
         dateRow.addView(date);LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-2,-2);hp.leftMargin=u(14);dateRow.addView(hijri,hp);
@@ -80,6 +80,8 @@ final class RestScreen extends FrameLayout {
     }
     private int u(float v){return Math.round(v*unit);}
     private TextView text(float px,int color,String family){TextView t=new TextView(getContext());t.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(px));t.setTextColor(color);t.setTypeface(Typeface.create(family,Typeface.NORMAL));t.setIncludeFontPadding(false);t.setMaxLines(1);return t;}
+    /** Malay time-of-day word shown beside a 12-hour clock: "10:28 malam" reads better than a clipped "PM". */
+    static String period(int hour){if(hour<12)return "pagi";if(hour<14)return "tengah hari";if(hour<19)return "petang";return "malam";}
     private static void set(TextView t,CharSequence s){if(!TextUtils.equals(t.getText(),s))t.setText(s);}
 
     void start(){
@@ -94,7 +96,7 @@ final class RestScreen extends FrameLayout {
         if(!running)return;long now=System.currentTimeMillis();
         boolean h24=preferences.clock24();Instant at=Instant.ofEpochMilli(now);
         set(clock,at.atZone(PrayerTimes.ZONE).format(DateTimeFormatter.ofPattern(h24?"H:mm":"h:mm",Locale.ENGLISH)));
-        set(ampm,h24?"":at.atZone(PrayerTimes.ZONE).format(DateTimeFormatter.ofPattern("a",Locale.ENGLISH)).toUpperCase(Locale.ROOT));
+        set(ampm,h24?"":period(at.atZone(PrayerTimes.ZONE).getHour()));
         if(now-lastData>30_000){lastData=now;data(now);}
         else updateCountdown(now);
         if(now-lastDrift>180_000){lastDrift=now; // Small, slow shifts against burn-in.
