@@ -53,8 +53,9 @@ final class RestScreen extends FrameLayout {
         // Clock, date, next prayer (left).
         LinearLayout left=new LinearLayout(c);left.setOrientation(LinearLayout.VERTICAL);
         LinearLayout clockRow=new LinearLayout(c);clockRow.setGravity(Gravity.BOTTOM);
-        clock=text(176,WHITE,"sans-serif-thin");clock.setLetterSpacing(-.03f);clock.setFontFeatureSettings("tnum");clockRow.addView(clock);
-        clock.setPadding(0,0,u(12),0);
+        clock=text(176,WHITE,"sans-serif-thin");clock.setLetterSpacing(-.03f);clock.setFontFeatureSettings("tnum");clock.setSingleLine(true);clock.setEllipsize(null);
+        // Fixed width: on the TV a wrap_content clock clipped its AM/PM suffix ("10:28 PI").
+        clockRow.addView(clock,new LinearLayout.LayoutParams(u(1150),-2));
         left.addView(clockRow);
         LinearLayout dateRow=new LinearLayout(c);date=text(24,0xFFDFE5E6,"sans-serif-light");hijri=text(24,MUTED,"sans-serif-light");
         dateRow.addView(date);LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-2,-2);hp.leftMargin=u(14);dateRow.addView(hijri,hp);
