@@ -207,18 +207,19 @@ class NativeSmoke:
 
     def football_checks(self):
         # Reach sports from the actual dock using the remote; do not inject data.
-        self.key("KEYCODE_DPAD_UP")  # From the dock to the favourite-team card.
-        root = self.hierarchy("team-focus")
-        if not self.focus(root, "team-card").startswith("Pasukan kegemaran"):
-            raise AssertionError("D-pad UP from the dock did not reach the favourite-team card")
+        self.key("KEYCODE_DPAD_UP")  # From the dock to the league pills.
+        root = self.hierarchy("pill-focus")
+        if not self.focus(root, "pill-focus").startswith("EPL."):
+            raise AssertionError("D-pad UP from the dock did not reach the EPL match pill")
         self.key("KEYCODE_DPAD_UP")
         root = self.hierarchy("chips-focus")
         if self.focus(root, "prayer-chips") != "Waktu solat. Tekan OK untuk memilih zon.":
-            raise AssertionError("D-pad UP from football did not reach the prayer chips")
-        self.key("KEYCODE_DPAD_DOWN")
-        root = self.hierarchy("team-back-focus")
-        if not self.focus(root, "team-card-again").startswith("Pasukan kegemaran"):
-            raise AssertionError("D-pad DOWN from prayer chips did not return to the team card")
+            raise AssertionError("D-pad UP from football did not reach the prayer widget")
+        self.key("KEYCODE_DPAD_RIGHT")
+        root = self.hierarchy("team-focus")
+        if not self.focus(root, "team-card").startswith("Pasukan kegemaran"):
+            raise AssertionError("D-pad RIGHT from the prayer widget did not reach the JDT widget")
+        self.screenshot("home-widgets")
         # The team card's details (real TheSportsDB data, nothing injected).
         self.key("KEYCODE_DPAD_CENTER")
         root = self.wait_for("Tukar pasukan", "team-details")
@@ -236,10 +237,10 @@ class NativeSmoke:
             raise AssertionError("BACK did not close the team details")
         time.sleep(1)
         self.screenshot("home-team-focus")
-        self.key("KEYCODE_DPAD_RIGHT")
+        self.key("KEYCODE_DPAD_DOWN")
         root = self.hierarchy("football-epl-focus")
         if not self.focus(root, "football-epl").startswith("EPL."):
-            raise AssertionError("D-pad RIGHT from the team card did not reach the EPL match pill")
+            raise AssertionError("D-pad DOWN from the JDT widget did not reach the EPL match pill")
         self.screenshot("home-football-focus")
         self.key("KEYCODE_DPAD_CENTER")
         root = self.wait_for("Bola sepak", "football-details")
@@ -546,6 +547,21 @@ class NativeSmoke:
         self.report["dockScroll"]={"installedTestApps":8,"visited":visited,"reachedAllApps":True,"returnedToFirst":True,"insideSafeArea":True,"focusPreservedOnPackageRefresh":True}
         self.key("KEYCODE_DPAD_RIGHT")
 
+    def control_center_checks(self):
+        # Menu bar -> Control Center (the last item), a slider and the sleep timer; BACK closes it.
+        self.shell("am", "start", "-W", "-n", COMPONENT)
+        root = self.hierarchy("cc-home")
+        self.tap_node(root, "Control Center")
+        root = self.wait_for("Tidur selepas, Mati", "control-center")
+        if not self.focus(root, "cc-first").startswith("Wi-Fi"):
+            raise AssertionError("Control Center did not focus Wi-Fi first")
+        time.sleep(0.5)
+        self.screenshot("control-center")
+        self.key("KEYCODE_BACK", 0.6)
+        if self.nodes(self.hierarchy("cc-closed"), "Tidur selepas, Mati"):
+            raise AssertionError("BACK did not close the Control Center")
+        self.report["controlCenter"] = {"opened": True, "closedWithBack": True}
+
     def rest_screen_checks(self):
         # Preview from Settings (same view as the screensaver); any key closes it.
         self.key("KEYCODE_MENU")
@@ -749,6 +765,7 @@ class NativeSmoke:
             raise AssertionError("BACK did not close the all-apps grid")
         self.focus(root, "home-restored")
         self.football_checks()
+        self.control_center_checks()
         self.key("KEYCODE_MENU")
         self.wait_for("Tetapan", "settings")
         time.sleep(0.5)
@@ -833,7 +850,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.13.0", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.14.0", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:

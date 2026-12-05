@@ -138,6 +138,8 @@ final class AdbPolicy {
     private static final java.util.Map<String,Integer> KEYS=java.util.Map.ofEntries(
         java.util.Map.entry("up",19),java.util.Map.entry("down",20),java.util.Map.entry("left",21),java.util.Map.entry("right",22),java.util.Map.entry("ok",23),
         java.util.Map.entry("back",4),java.util.Map.entry("enter",66),java.util.Map.entry("del",67),java.util.Map.entry("play",85),java.util.Map.entry("search",84));
+    /** Sleep timer: put the TV to standby (KEYCODE_SLEEP). Only Shelby+ itself sends this, never the phone. */
+    static final String SLEEP="input keyevent 223";
     static String inputKey(String name){Integer code=name==null?null:KEYS.get(name);if(code==null)throw new IllegalArgumentException("Kekunci tidak dikenali");return "input keyevent "+code;}
     /** One-off grants to Shelby+ itself so it can change those settings without ADB later. */
     static List<String> grants(String own,int sdk){
