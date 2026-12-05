@@ -10,6 +10,7 @@ import android.media.AudioManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.content.SharedPreferences;
 import android.provider.Settings;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -72,6 +73,19 @@ final class TvControl {
         }
     }
 
+    static final String DREAM="dev.shelbyplus.launcher/.ShelbyDream";
+    /** Shelby+ is the TV's screensaver. */
+    boolean restScreen(){String c=Settings.Secure.getString(cr(),"screensaver_components");return c!=null&&(c.equals(DREAM)||c.startsWith(DREAM+",")||c.contains("dev.shelbyplus.launcher/dev.shelbyplus.launcher.ShelbyDream"));}
+    /** Switch the screensaver to Shelby+, or back to what it was before. */
+    void restScreen(boolean on,Consumer<String> done){
+        SharedPreferences p=app.getSharedPreferences("rest-screen",Context.MODE_PRIVATE);
+        if(on){String before=Settings.Secure.getString(cr(),"screensaver_components");
+            if(before!=null&&!before.isEmpty()&&!before.contains("ShelbyDream"))p.edit().putString("before",before).apply();
+            putSteps(new String[][]{{"secure","screensaver_components",DREAM},{"secure","screensaver_enabled","1"}},0,done);}
+        else{String before=p.getString("before","");
+            if(before.isEmpty())putSteps(new String[][]{{"secure","screensaver_enabled","0"}},0,done); // Nothing to go back to: switch the screensaver off.
+            else putSteps(new String[][]{{"secure","screensaver_components",before}},0,done);}
+    }
     /** -2 unsupported (Android < 9), -1 another Private DNS, 0 off, 1 ads, 2 ads + family. */
     int adBlock(){if(Build.VERSION.SDK_INT<28)return -2;return AdbPolicy.adBlockChoice(Settings.Global.getString(cr(),"private_dns_mode"),Settings.Global.getString(cr(),"private_dns_specifier"));}
     String privateDns(){String h=Settings.Global.getString(cr(),"private_dns_specifier");return h==null?"":h;}
