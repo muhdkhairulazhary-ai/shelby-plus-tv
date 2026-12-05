@@ -209,7 +209,9 @@ public final class MainActivity extends Activity {
         // Widgets on the desktop: frosted glass cards, all the same height.
         LinearLayout hero=vertical();hero.setClipChildren(false);hero.setPadding(u(26),u(20),u(26),u(18));hero.setBackground(new Glass(hero,u(24),Math.max(1,u(1))));heroRow.addView(hero,new LinearLayout.LayoutParams(0,-1,1));
         heroEyebrow=utext("",12,MUTED);heroEyebrow.setLetterSpacing(.22f);heroEyebrow.setTypeface(face("sans-serif-medium"));hero.addView(heroEyebrow);
-        heroTitle=utext("",72,WHITE);heroTitle.setTypeface(face("sans-serif-thin"));heroTitle.setLetterSpacing(-.02f);heroTitle.setMaxLines(1);LinearLayout.LayoutParams tp=lp(-2,-2);tp.topMargin=u(6);hero.addView(heroTitle,tp);
+        heroTitle=utext("",64,WHITE);heroTitle.setTypeface(face("sans-serif-thin"));heroTitle.setLetterSpacing(-.02f);heroTitle.setMaxLines(1);
+        heroTitle.setAutoSizeTextTypeUniformWithConfiguration(u(30),u(64),Math.max(1,u(2)),TypedValue.COMPLEX_UNIT_PX); // long words shrink to fit the widget
+        LinearLayout.LayoutParams tp=lp(-1,u(72));tp.topMargin=u(6);hero.addView(heroTitle,tp);
         heroMeta=horizontal();heroMeta.setGravity(Gravity.BOTTOM);heroTime=utext("",20,0xFFC9D0D1);heroTime.setTypeface(face("sans-serif-light"));heroMeta.addView(heroTime);
         heroLeft=utext("",20,ACCENT);heroLeft.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);LinearLayout.LayoutParams lpl=lp(-2,-2);lpl.leftMargin=u(16);heroMeta.addView(heroLeft,lpl);
         LinearLayout.LayoutParams mp=lp(-2,-2);mp.topMargin=u(8);hero.addView(heroMeta,mp);
@@ -388,7 +390,8 @@ public final class MainActivity extends Activity {
     /** Smaller hero and no Ramadan block while the Teruskan menonton row needs the room. */
     private void setHomeCompact(boolean compactHome){
         if(homeCompact==compactHome)return;homeCompact=compactHome;
-        heroTitle.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(compactHome?54:72)*1f);
+        heroTitle.setAutoSizeTextTypeUniformWithConfiguration(u(28),u(compactHome?52:64),Math.max(1,u(2)),TypedValue.COMPLEX_UNIT_PX);
+        LinearLayout.LayoutParams ttp=(LinearLayout.LayoutParams)heroTitle.getLayoutParams();ttp.height=u(compactHome?60:72);heroTitle.setLayoutParams(ttp);
         for(View v:ramadanViews)v.setVisibility(compactHome||!ramadanSoon?View.GONE:View.VISIBLE);
         // Room for the row: a little less space above the hero, slimmer prayer chips, no "Bola sepak" heading (the cards speak for themselves).
         LinearLayout.LayoutParams hp=(LinearLayout.LayoutParams)heroRow.getLayoutParams();hp.topMargin=u(compactHome?12:22);heroRow.setLayoutParams(hp);

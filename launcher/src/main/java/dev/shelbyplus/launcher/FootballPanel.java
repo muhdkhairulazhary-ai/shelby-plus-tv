@@ -118,31 +118,32 @@ final class FootballPanel {
             if(!desc.contentEquals(getContentDescription()==null?"":getContentDescription()))setContentDescription(desc);
         }
     }
-    /** Favourite team: both crests, kickoff (or the latest score) in the middle, recent form as dots. */
+    /** Favourite team as a Home widget: competition and day on top, crests either side of the kickoff (or the latest score), then the countdown, table and form. */
     private final class TeamCard extends LinearLayout {
-        final Crest left=new Crest(),right=new Crest();final TextView leftName,rightName,big,line,accent;final FormDots form=new FormDots();
+        final Crest left=new Crest(),right=new Crest();final TextView leftName,rightName,big,line,accent,table;final FormDots form=new FormDots();
         TeamCard(){
-            super(activity);setOrientation(HORIZONTAL);setGravity(Gravity.CENTER_VERTICAL);setPadding(u(18),0,u(18),0);setFocusable(true);setFocusableInTouchMode(true);setId(View.generateViewId());
+            super(activity);setOrientation(VERTICAL);setGravity(Gravity.CENTER);setPadding(u(16),u(14),u(16),u(14));setFocusable(true);setFocusableInTouchMode(true);setId(View.generateViewId());
             Glass bg=new Glass(this,u(24),Math.max(1,u(1)));setBackground(bg);setOnFocusChangeListener((v,f)->{bg.focused(f);float to=f?1.03f:1f;animate().scaleX(to).scaleY(to).setDuration(150).start();});
-            leftName=side(left);
-            LinearLayout mid=new LinearLayout(activity);mid.setOrientation(VERTICAL);mid.setGravity(Gravity.CENTER_HORIZONTAL);
-            big=label(28,WHITE,"sans-serif-medium");line=label(12,MUTED,"sans-serif");accent=label(12,ACCENT,"sans-serif");big.setGravity(Gravity.CENTER_HORIZONTAL);line.setGravity(Gravity.CENTER_HORIZONTAL);
-            mid.addView(big,new LinearLayout.LayoutParams(-2,-2));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.topMargin=u(4);mid.addView(line,lp);
-            LinearLayout bottom=new LinearLayout(activity);bottom.setGravity(Gravity.CENTER_VERTICAL);bottom.addView(accent);
+            line=label(12,MUTED,"sans-serif-medium");line.setLetterSpacing(.08f);line.setGravity(Gravity.CENTER_HORIZONTAL);addView(line,new LinearLayout.LayoutParams(-1,-2));
+            LinearLayout match=new LinearLayout(activity);match.setGravity(Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-1,-2);mp.topMargin=u(12);addView(match,mp);
+            leftName=side(match,left);
+            big=label(30,WHITE,"sans-serif-medium");big.setGravity(Gravity.CENTER);match.addView(big,new LinearLayout.LayoutParams(0,-2,1));
+            rightName=side(match,right);
+            accent=label(13,ACCENT,"sans-serif");accent.setGravity(Gravity.CENTER_HORIZONTAL);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,-2);ap.topMargin=u(12);addView(accent,ap);
+            LinearLayout bottom=new LinearLayout(activity);bottom.setGravity(Gravity.CENTER_VERTICAL);table=label(12,MUTED,"sans-serif");bottom.addView(table);
             LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(u(66),u(8));fp.leftMargin=u(8);bottom.addView(form,fp);
-            LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.topMargin=u(5);mid.addView(bottom,bp);
-            addView(mid,new LinearLayout.LayoutParams(0,-2,1));
-            rightName=side(right);
+            LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.topMargin=u(8);addView(bottom,bp);
             setOnClickListener(v->showTeam());
         }
-        private TextView side(Crest crest){
+        private TextView side(LinearLayout parent,Crest crest){
             LinearLayout col=new LinearLayout(activity);col.setOrientation(VERTICAL);col.setGravity(Gravity.CENTER_HORIZONTAL);
-            col.addView(crest,new LinearLayout.LayoutParams(u(42),u(42)));TextView name=label(13,0xFFE8ECEA,"sans-serif");name.setMaxLines(1);name.setEllipsize(android.text.TextUtils.TruncateAt.END);name.setGravity(Gravity.CENTER_HORIZONTAL);
-            LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2);np.topMargin=u(6);col.addView(name,np);addView(col,new LinearLayout.LayoutParams(u(118),-2));return name;
+            col.addView(crest,new LinearLayout.LayoutParams(u(46),u(46)));TextView name=label(13,0xFFE8ECEA,"sans-serif");name.setMaxLines(1);name.setEllipsize(android.text.TextUtils.TruncateAt.END);name.setGravity(Gravity.CENTER_HORIZONTAL);
+            LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2);np.topMargin=u(6);col.addView(name,np);parent.addView(col,new LinearLayout.LayoutParams(u(88),-2));return name;
         }
         private TextView label(float px,int color,String family){TextView t=new TextView(activity);t.setTextColor(color);t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,u(px));t.setTypeface(Typeface.create(family,Typeface.NORMAL));t.setIncludeFontPadding(false);t.setFontFeatureSettings("tnum");t.setMaxLines(1);return t;}
         void bind(TeamData.Snapshot s,long now){
             String me=s.team();TeamData.Fixture f=s.next()!=null?s.next():s.last();form.set(s.standing()==null?"":s.standing().form());
+            changed(table,s.standing()==null?"":"Tempat ke-"+s.standing().rank()+"  ·  "+s.standing().points()+" mata");
             String desc;
             if(f==null){
                 left.set(me,null);changed(leftName,TeamData.shortName(me));right.setVisibility(INVISIBLE);changed(rightName,"");
