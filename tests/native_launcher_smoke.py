@@ -546,6 +546,33 @@ class NativeSmoke:
         self.report["dockScroll"]={"installedTestApps":8,"visited":visited,"reachedAllApps":True,"returnedToFirst":True,"insideSafeArea":True,"focusPreservedOnPackageRefresh":True}
         self.key("KEYCODE_DPAD_RIGHT")
 
+    def rest_screen_checks(self):
+        # Preview from Settings (same view as the screensaver); any key closes it.
+        self.key("KEYCODE_MENU")
+        self.settings_row("Pratonton skrin rehat", "rest-row", "Paparan & Wallpaper")
+        self.key("KEYCODE_DPAD_CENTER", 1.5)
+        root = self.hierarchy("rest-preview")
+        if not any(n.get("content-desc", "") == "Skrin rehat Shelby+" for n in root.iter("node")):
+            raise AssertionError("Rest screen preview did not open")
+        time.sleep(2)
+        self.screenshot("rest-preview")
+        self.key("KEYCODE_BACK", 1.0)
+        self.close_settings()
+        # Best effort: the real screensaver, as the TV would start it (reported, never fails the run).
+        info = {}
+        try:
+            self.shell("settings", "put", "secure", "screensaver_components", "dev.shelbyplus.launcher/.ShelbyDream")
+            self.shell("settings", "put", "secure", "screensaver_enabled", "1")
+            self.shell("am", "start", "-n", "com.android.systemui/.Somnambulator", check=False)
+            time.sleep(4)
+            info["dreaming"] = "ShelbyDream" in self.shell("dumpsys", "dreams", check=False)
+            if info["dreaming"]:
+                self.screenshot("dream")
+            self.key("KEYCODE_DPAD_CENTER", 1.0)
+        except Exception as exc:
+            info["error"] = str(exc)[-200:]
+        self.report["restScreen"] = {"preview": True, **info}
+
     def watch_next_checks(self):
         # Baru dibuka: an app opened outside Shelby+ shows once usage access is granted (stand-in for ADB Tools).
         self.shell("appops", "set", PACKAGE, "GET_USAGE_STATS", "allow", check=False)
@@ -778,6 +805,7 @@ class NativeSmoke:
             self.watch_next_checks()
         if self.args.zone:
             self.configure_prayer()
+        self.rest_screen_checks()
         self.resumed()
         if self.shell("pidof", PACKAGE) != initial_pid:
             raise AssertionError("Launcher process restarted during native smoke")
@@ -805,7 +833,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.11.2", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.12.0", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:

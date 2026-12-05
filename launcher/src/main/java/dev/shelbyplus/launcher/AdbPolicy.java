@@ -109,10 +109,12 @@ final class AdbPolicy {
     static final java.util.Set<String> SETTINGS=new java.util.TreeSet<>(Arrays.asList(
         "global/animator_duration_scale","global/transition_animation_scale","global/window_animation_scale","global/auto_time","global/auto_time_zone",
         "system/screen_off_timeout","system/sound_effects_enabled","system/time_12_24","secure/sleep_timeout",
-        "global/private_dns_mode","global/private_dns_specifier"));
+        "global/private_dns_mode","global/private_dns_specifier","secure/screensaver_enabled","secure/screensaver_components"));
     static String setting(String namespace,String key,String value){
         if(!SETTINGS.contains(namespace+"/"+key))throw new IllegalArgumentException("Tetapan tidak dibenarkan");
-        if(value==null||!value.matches("[0-9A-Za-z._-]{1,40}"))throw new IllegalArgumentException("Nilai tidak sah");
+        boolean component=key.equals("screensaver_components");
+        // The screensaver is named by component(s) ("pkg/.Class", comma-separated); everything else is a plain value.
+        if(value==null||!(component?value.matches("[A-Za-z][A-Za-z0-9_.]*/[A-Za-z0-9_.$]+(,[A-Za-z][A-Za-z0-9_.]*/[A-Za-z0-9_.$]+)*")&&value.length()<=300:value.matches("[0-9A-Za-z._-]{1,40}")))throw new IllegalArgumentException("Nilai tidak sah");
         return "settings put "+namespace+" "+key+" "+value;
     }
     // Ad blocking: Android's own Private DNS (9+) pointed at a filtering resolver. Off = Android's default.

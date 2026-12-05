@@ -55,6 +55,10 @@
         </activity>
         <activity android:name=".ScreenshotActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleInstance" />
         <activity android:name=".AzanActivity" android:exported="false" android:launchMode="singleTask" android:taskAffinity="dev.shelbyplus.launcher.azan" android:excludeFromRecents="true" android:noHistory="false" android:theme="@style/LauncherTheme" android:configChanges="orientation|screenSize|keyboard|keyboardHidden|uiMode|density" />
+        <activity android:name=".RestPreviewActivity" android:exported="false" android:excludeFromRecents="true" android:theme="@style/LauncherTheme" />
+        <service android:name=".ShelbyDream" android:exported="true" android:label="Shelby+" android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter><action android:name="android.service.dreams.DreamService" /><category android:name="android.intent.category.DEFAULT" /></intent-filter>
+        </service>
         <service android:name=".ScreenCaptureService" android:exported="false" android:foregroundServiceType="mediaProjection" />
         <service android:name=".AzanService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <receiver android:name=".AzanAlarmReceiver" android:exported="false" />

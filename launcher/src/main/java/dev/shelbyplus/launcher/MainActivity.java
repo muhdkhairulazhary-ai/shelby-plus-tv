@@ -619,6 +619,15 @@ public final class MainActivity extends Activity {
             r.add(SettingsPanel.Row.toggle("Jam 24 jam",preferences.clock24(),()->{preferences.toggle("clock24");updateClockAndPrayer();refreshSettings();}));
             r.add(SettingsPanel.Row.of("Mod jam",preferences.clockSaver()==0?"Mati":"Selepas "+preferences.clockSaver()+" minit tanpa remote",()->{int[] options={0,5,10,30};int at=2;for(int i=0;i<options.length;i++)if(options[i]==preferences.clockSaver())at=i;
                 new AlertDialog.Builder(this).setTitle("Mod jam").setSingleChoiceItems(new String[]{"Mati","5 minit","10 minit","30 minit"},at,(d,which)->{preferences.clockSaver(options[which]);lastInput=android.os.SystemClock.elapsedRealtime();d.dismiss();}).setNegativeButton("Batal",null).show();}));
+            TvControl tvc=TvControl.get(this);boolean rest=tvc.restScreen();
+            r.add(SettingsPanel.Row.caption("Skrin rehat"));
+            r.add(SettingsPanel.Row.toggle("Skrin rehat Shelby+ (ganti penyelamat skrin)",rest,()->tvc.restScreen(!rest,e->report(e,rest?"Penyelamat skrin asal dipulihkan.":"Skrin rehat Shelby+ dihidupkan."))));
+            r.add(SettingsPanel.Row.of("Pratonton skrin rehat","Tekan mana-mana butang untuk keluar",()->{try{startActivity(new Intent(this,RestPreviewActivity.class));}catch(RuntimeException e){toast("Tidak dapat dibuka.");}}));
+            int off=tvc.screenOffMinutes();
+            r.add(SettingsPanel.Row.of("Mula selepas",off>=24*60?"Tidak pernah":off+" minit tanpa remote",()->{
+                int[] mins={5,15,30,60};String[] labels={"5 minit","15 minit","30 minit","1 jam"};int sel=-1;for(int i=0;i<mins.length;i++)if(mins[i]==off)sel=i;
+                new AlertDialog.Builder(this).setTitle("Mula selepas").setSingleChoiceItems(labels,sel,(d,w)->{d.dismiss();tvc.put("system","screen_off_timeout",String.valueOf(mins[w]*60_000),e->report(e,null));}).setNegativeButton("Batal",null).show();}));
+            r.add(SettingsPanel.Row.caption("Home"));
             boolean rf=preferences.recentFallback();
             r.add(SettingsPanel.Row.toggle("Baru dibuka (bila tiada Teruskan menonton)",rf,()->{preferences.recentFallback(!rf);watchSignature="";refreshWatch();refreshSettings();}));
             boolean wn=preferences.watchNext();

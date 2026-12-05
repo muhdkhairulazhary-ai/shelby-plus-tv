@@ -47,6 +47,9 @@ public class TvParseTest {
         try{AdbPolicy.setting("global","adb_enabled","0");fail();}catch(IllegalArgumentException expected){}
         try{AdbPolicy.setting("system","screen_off_timeout","1; reboot");fail();}catch(IllegalArgumentException expected){}
         assertEquals("wm density 288",AdbPolicy.density(288));
+        assertEquals("settings put secure screensaver_components dev.shelbyplus.launcher/.ShelbyDream",AdbPolicy.setting("secure","screensaver_components","dev.shelbyplus.launcher/.ShelbyDream"));
+        assertEquals("settings put secure screensaver_components com.google.android.apps.tv.dreamx/.service.Backdrop",AdbPolicy.setting("secure","screensaver_components","com.google.android.apps.tv.dreamx/.service.Backdrop"));
+        for(String bad:new String[]{"x/.A;reboot","x/.A b","/.A",""})try{AdbPolicy.setting("secure","screensaver_components",bad);fail(bad);}catch(IllegalArgumentException expected){}
         assertEquals(6,AdbPolicy.grants("dev.shelbyplus.launcher",33).size());assertEquals(5,AdbPolicy.grants("dev.shelbyplus.launcher",30).size());
     }
 }
