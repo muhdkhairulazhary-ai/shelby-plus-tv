@@ -179,6 +179,7 @@ final class FootballPanel {
             for(char ch:form.toCharArray()){paint.setColor(ch=='W'?0xFF7BD88F:ch=='L'?0xFFFF8A80:0xFF9AA5A7);c.drawCircle(x,r,r,paint);x+=2*r+gap;}
         }
     }
+    void openTeam(){showTeam();}
     private void showTeam(){
         teamDetails=new Dialog(activity);teamDetails.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout box=vertical();box.setBackgroundColor(0xFF111619);box.setPadding(dp(24),dp(20),dp(24),dp(18));
