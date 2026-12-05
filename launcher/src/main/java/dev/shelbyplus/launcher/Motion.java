@@ -17,13 +17,14 @@ final class Motion {
     /** Calls {@code frame} with 0..1 (interpolated) on each display frame for {@code duration} ms, then {@code end}. */
     static void run(View host,long delay,long duration,TimeInterpolator interpolator,Frame frame,Runnable end){
         long start=SystemClock.uptimeMillis()+delay;
-        Runnable[] tick=new Runnable[1];
+        Runnable[] tick=new Runnable[1];int[] frames={0};
         tick[0]=()->{
             long now=SystemClock.uptimeMillis();
             if(now<start){host.postOnAnimation(tick[0]);return;}
             float raw=duration<=0?1f:Math.min(1f,(now-start)/(float)duration);
-            frame.at(interpolator==null?raw:interpolator.getInterpolation(raw));
-            if(raw<1f)host.postOnAnimation(tick[0]);else if(end!=null)end.run();
+            frame.at(interpolator==null?raw:interpolator.getInterpolation(raw));frames[0]++;
+            if(raw<1f)host.postOnAnimation(tick[0]);
+            else{android.util.Log.i("ShelbyMotion","done "+duration+"ms in "+frames[0]+" frames");if(end!=null)end.run();}
         };
         frame.at(interpolator==null?0f:interpolator.getInterpolation(0f));
         host.postOnAnimation(tick[0]);
