@@ -11,7 +11,12 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.style.AbsoluteSizeSpan;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.TypefaceSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -34,7 +39,7 @@ final class RestScreen extends FrameLayout {
     private static final int WHITE=0xFFF2F4F3,MUTED=0xFF9AA5A7,ACCENT=0xFFD0F590;
     private final float unit;private final LauncherPreferences preferences;private final Handler handler=new Handler(Looper.getMainLooper());
     private final ImageView scene;private final FrameLayout content;
-    private final TextView clock,ampm,date,hijri,nextName,nextTime,nextLeft,temp,cond,matchTitle,matchSub,brand;
+    private final TextView clock,date,hijri,nextName,nextTime,nextLeft,temp,cond,matchTitle,matchSub,brand;
     private final LinearLayout chips,match;private final View dot;private final Crest home,away;
     private ValueAnimator pan;private String sceneKey="";private long lastData,lastDrift;private final Random random=new Random();private boolean running;
 
@@ -48,9 +53,11 @@ final class RestScreen extends FrameLayout {
         // Clock, date, next prayer (left).
         LinearLayout left=new LinearLayout(c);left.setOrientation(LinearLayout.VERTICAL);
         LinearLayout clockRow=new LinearLayout(c);clockRow.setGravity(Gravity.BOTTOM);
-        clock=text(176,WHITE,"sans-serif-thin");clock.setLetterSpacing(-.03f);clock.setFontFeatureSettings("tnum");clockRow.addView(clock);
-        ampm=text(44,0xFFC9D0D1,"sans-serif-light");LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-2,-2);ap.leftMargin=u(14);ap.bottomMargin=u(22);clockRow.addView(ampm,ap);
-        left.addView(clockRow);
+        clock=text(176,WHITE,"sans-serif-thin");clock.setLetterSpacing(-.03f);clock.setFontFeatureSettings("tnum");clock.setSingleLine(true);clock.setEllipsize(null);
+        clockRow.addView(clock);
+        // Explicit wrap_content: a vertical LinearLayout defaults to match_parent, which squeezed the clock
+        // to the date row's width and clipped "PM" to "PI" on the TV.
+        left.addView(clockRow,new LinearLayout.LayoutParams(-2,-2));
         LinearLayout dateRow=new LinearLayout(c);date=text(24,0xFFDFE5E6,"sans-serif-light");hijri=text(24,MUTED,"sans-serif-light");
         dateRow.addView(date);LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-2,-2);hp.leftMargin=u(14);dateRow.addView(hijri,hp);
         LinearLayout.LayoutParams dp=new LinearLayout.LayoutParams(-2,-2);dp.topMargin=u(18);dp.leftMargin=u(8);left.addView(dateRow,dp);
@@ -80,6 +87,8 @@ final class RestScreen extends FrameLayout {
     }
     private int u(float v){return Math.round(v*unit);}
     private TextView text(float px,int color,String family){TextView t=new TextView(getContext());t.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(px));t.setTextColor(color);t.setTypeface(Typeface.create(family,Typeface.NORMAL));t.setIncludeFontPadding(false);t.setMaxLines(1);return t;}
+    /** Malay time-of-day word shown beside a 12-hour clock: "10:28 malam" reads better than a clipped "PM". */
+    static String period(int hour){if(hour<12)return "pagi";if(hour<14)return "tengah hari";if(hour<19)return "petang";return "malam";}
     private static void set(TextView t,CharSequence s){if(!TextUtils.equals(t.getText(),s))t.setText(s);}
 
     void start(){
@@ -93,8 +102,14 @@ final class RestScreen extends FrameLayout {
     private void tick(){
         if(!running)return;long now=System.currentTimeMillis();
         boolean h24=preferences.clock24();Instant at=Instant.ofEpochMilli(now);
-        set(clock,at.atZone(PrayerTimes.ZONE).format(DateTimeFormatter.ofPattern(h24?"H:mm":"h:mm",Locale.ENGLISH)));
-        set(ampm,h24?"":at.atZone(PrayerTimes.ZONE).format(DateTimeFormatter.ofPattern("a",Locale.ENGLISH)).toUpperCase(Locale.ROOT));
+        String time=at.atZone(PrayerTimes.ZONE).format(DateTimeFormatter.ofPattern(h24?"H:mm":"h:mm",Locale.ENGLISH));
+        if(h24)set(clock,time);
+        else{ // One TextView for time + "malam" so the suffix is measured with the clock and never clipped.
+            String word=period(at.atZone(PrayerTimes.ZONE).getHour());SpannableString t=new SpannableString(time+"  "+word);int from=time.length();
+            t.setSpan(new AbsoluteSizeSpan(u(40)),from,t.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            t.setSpan(new ForegroundColorSpan(0xFFC9D0D1),from,t.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            t.setSpan(new TypefaceSpan("sans-serif-light"),from,t.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            set(clock,t);}
         if(now-lastData>30_000){lastData=now;data(now);}
         else updateCountdown(now);
         if(now-lastDrift>180_000){lastDrift=now; // Small, slow shifts against burn-in.
