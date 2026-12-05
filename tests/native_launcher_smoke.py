@@ -562,6 +562,24 @@ class NativeSmoke:
             raise AssertionError("BACK did not close the Control Center")
         self.report["controlCenter"] = {"opened": True, "closedWithBack": True}
 
+    def spotlight_checks(self):
+        # Menu bar -> Spotlight, type like the phone keyboard does (input text), the app shows up; BACK closes it.
+        self.shell("am", "start", "-W", "-n", COMPONENT)
+        root = self.hierarchy("spot-home")
+        self.tap_node(root, "Spotlight")
+        time.sleep(1.0)
+        self.shell("input", "text", "play")
+        root = self.wait_for("Play Store, Aplikasi", "spotlight", timeout=10)
+        time.sleep(0.5)
+        self.screenshot("spotlight")
+        for _ in range(3):
+            if not self.nodes(self.hierarchy("spot-close"), "Play Store, Aplikasi"):
+                break
+            self.key("KEYCODE_BACK", 0.6)
+        if self.nodes(self.hierarchy("spot-closed"), "Play Store, Aplikasi"):
+            raise AssertionError("BACK did not close Spotlight")
+        self.report["spotlight"] = {"found": "Play Store", "closedWithBack": True}
+
     def rest_screen_checks(self):
         # Preview from Settings (same view as the screensaver); any key closes it.
         self.key("KEYCODE_MENU")
@@ -766,6 +784,7 @@ class NativeSmoke:
         self.focus(root, "home-restored")
         self.football_checks()
         self.control_center_checks()
+        self.spotlight_checks()
         self.key("KEYCODE_MENU")
         self.wait_for("Tetapan", "settings")
         time.sleep(0.5)
@@ -850,7 +869,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.14.0", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.15.0", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:

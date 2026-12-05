@@ -7,10 +7,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
-import android.os.Handler;
-import android.os.Looper;
 import android.os.PowerManager;
-import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -70,7 +67,8 @@ final class MatchAlerts {
         if(TYPE_REMIND.equals(type)){
             if(now<kickoff&&screenOn(app)){
                 long minutes=Math.max(1,Math.round((kickoff-now)/60_000.0));
-                toast(app,TeamData.shortName(home)+" lawan "+TeamData.shortName(away)+" dalam "+minutes+" minit  ·  "+FootballData.time(kickoff)+"  ·  "+intent.getStringExtra("competition"));
+                String competition=intent.getStringExtra("competition");
+                Banner.show(app,new Banner.Note("SEPAK MULA "+minutes+" MINIT LAGI",TeamData.shortName(home)+" vs "+TeamData.shortName(away),FootballData.time(kickoff)+(competition==null||competition.isEmpty()?"":"  ·  "+competition),TeamData.shortName(preferences.teamName()),Banner.TEAM));
             }
             poll(app,intent,Math.max(now+POLL,kickoff+5*60_000L));result.finish();return;
         }
@@ -87,7 +85,7 @@ final class MatchAlerts {
                     int ph=seen.getInt(event+".h",-1),pa=seen.getInt(event+".a",-1);boolean pf=seen.getBoolean(event+".ft",false);
                     List<String> messages=changes(home,away,ph,pa,h,a,pf,finished,preferences.teamName());
                     seen.edit().putInt(event+".h",h).putInt(event+".a",a).putBoolean(event+".ft",pf||finished).apply();
-                    if(screenOn(app))for(String m:messages)toast(app,m);
+                    if(screenOn(app))for(String m:messages){String[] parts=split(m);Banner.show(app,new Banner.Note(parts[0],parts[1],"Liga Super",TeamData.shortName(preferences.teamName()),Banner.TEAM));}
                 }
                 if(!finished&&System.currentTimeMillis()<kickoff+WINDOW)poll(app,intent,System.currentTimeMillis()+POLL);
                 else schedule(app); // On to the next fixture once known.
@@ -102,5 +100,11 @@ final class MatchAlerts {
     }
     private static int score(String v){return v!=null&&v.matches("[0-9]{1,2}")?Integer.parseInt(v):-1;}
     private static boolean screenOn(Context c){PowerManager p=(PowerManager)c.getSystemService(Context.POWER_SERVICE);return p==null||p.isInteractive();}
-    private static void toast(Context app,String message){new Handler(Looper.getMainLooper()).post(()->Toast.makeText(app,message,Toast.LENGTH_LONG).show());}
+    /** A change message as banner {eyebrow, title}: "⚽ GOL JDT!  JDT 2 – 1 KLC" → {"GOL JDT!", "JDT 2 – 1 KLC"}. Pure, tested. */
+    static String[] split(String message){
+        String m=message.startsWith("⚽ ")?message.substring(2):message;
+        int at=m.indexOf("  ·  ");if(at<0)at=m.indexOf("  ");
+        if(at<0)return new String[]{"",m.trim()};
+        return new String[]{m.substring(0,at).trim().toUpperCase(Locale.ROOT),m.substring(at).replaceFirst("^\\s*(·\\s*)?","").trim()};
+    }
 }

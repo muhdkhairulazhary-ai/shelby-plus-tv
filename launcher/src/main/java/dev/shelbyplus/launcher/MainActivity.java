@@ -79,7 +79,7 @@ public final class MainActivity extends Activity {
     private LinearLayout heroMeta,today,footballRow,menuBar;private TextView barPrayer,barTemp;private WeatherIcon barWeather;
     private WeatherIcon weatherIcon;private ProgressLine ramadanBar;private LinearLayout forecast;private boolean ramadanSoon;
     private View lastPill,remoteButton,gridReturn,lastWatch;
-    private LinearLayout heroRow;private View footballTitle,footballScroll,controlButton;private ControlCenter controlCenter;
+    private LinearLayout heroRow;private View footballTitle,footballScroll,controlButton,searchButton;private ControlCenter controlCenter;private Spotlight spotlight;private ZoomCard zoom;
     private TextView watchTitle,watchSubtitle;
     private WatchNext watchNext;private LinearLayout watchSection,watchRow;private final List<View> watchCards=new ArrayList<>();private final List<ImageView> watchImages=new ArrayList<>();
     private List<WatchNext.Item> watchItems=new ArrayList<>();private boolean watchLoading,homeCompact;private String watchSignature="";private final List<View> ramadanViews=new ArrayList<>();
@@ -131,11 +131,12 @@ public final class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this);scroll.addView(trace);scroll.setFocusable(true);scroll.setOnClickListener(v->safeIntent(new Intent(Settings.ACTION_SETTINGS),null));box.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         setContentView(box);scroll.requestFocus();
     }
-    @Override protected void onResume(){super.onResume();if(failed)return;Screenshots.home=this::captureHome;{String z=Prayers.zone(this);if(!z.isEmpty())Weather.refresh(this,z,this::updateClockAndPrayer);}resumed=true;lastInput=android.os.SystemClock.elapsedRealtime();handler.removeCallbacks(tick);handler.post(tick);Prayers.ensureFresh(this,this::updateClockAndPrayer);football.refresh();refreshWatch();}
+    @Override protected void onResume(){super.onResume();if(failed)return;Screenshots.home=this::captureHome;{String z=Prayers.zone(this);if(!z.isEmpty())Weather.refresh(this,z,this::updateClockAndPrayer);}resumed=true;lastInput=android.os.SystemClock.elapsedRealtime();returnZoom();handler.removeCallbacks(tick);handler.post(tick);Prayers.ensureFresh(this,this::updateClockAndPrayer);football.refresh();refreshWatch();}
     @Override protected void onPause(){homeFront=false;if(failed){super.onPause();return;}resumed=false;handler.removeCallbacks(tick);super.onPause();}
-    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elapsedRealtime();if(clockSaver!=null)hideClockSaver();if(azanOverlay!=null)return;closeControl();if(settingsPanel!=null)closeSettings();if(appGrid!=null)closeGrid();focusDock(true);}
-    @Override public void onBackPressed(){if(failed){super.onBackPressed();return;}if(azanOverlay!=null)AzanService.stop(this);else if(controlCenter!=null)closeControl();else if(tvPanel!=null)tvPanel.back();else if(settingsPanel!=null)settingsPanel.back();else if(appGrid!=null)closeGrid();else if(macDock!=null&&macDock.first()!=null)macDock.first().requestFocus();}
-    @Override public boolean onKeyDown(int code,KeyEvent event){if(failed)return super.onKeyDown(code,event);if(code==KeyEvent.KEYCODE_MENU&&azanOverlay==null){closeControl();if(settingsPanel!=null)closeSettings();else showSettings();return true;}return super.onKeyDown(code,event);}
+    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elapsedRealtime();if(clockSaver!=null)hideClockSaver();if(azanOverlay!=null)return;closeControl();closeSpotlight();if(settingsPanel!=null)closeSettings();if(appGrid!=null)closeGrid();focusDock(true);}
+    @Override public void onBackPressed(){if(failed){super.onBackPressed();return;}if(azanOverlay!=null)AzanService.stop(this);else if(controlCenter!=null)closeControl();else if(spotlight!=null)closeSpotlight();else if(tvPanel!=null)tvPanel.back();else if(settingsPanel!=null)settingsPanel.back();else if(appGrid!=null)closeGrid();else if(macDock!=null&&macDock.first()!=null)macDock.first().requestFocus();}
+    @Override public boolean onKeyDown(int code,KeyEvent event){if(failed)return super.onKeyDown(code,event);if(code==KeyEvent.KEYCODE_SEARCH&&azanOverlay==null&&settingsPanel==null){if(spotlight==null)showSpotlight();return true;}
+        if(code==KeyEvent.KEYCODE_MENU&&azanOverlay==null){closeControl();closeSpotlight();if(settingsPanel!=null)closeSettings();else showSettings();return true;}return super.onKeyDown(code,event);}
     @Override protected void onDestroy(){resumed=false;if(Screenshots.home!=null)Screenshots.home=null;handler.removeCallbacksAndMessages(null);if(receiverRegistered)unregisterReceiver(packageChanges);if(failed){work.shutdownNow();super.onDestroy();return;}work.shutdownNow();football.close();if(watchNext!=null)watchNext.close();super.onDestroy();}
 
     // ---------- screenshot of Home itself (instant, no permission) ----------
@@ -188,6 +189,7 @@ public final class MainActivity extends Activity {
         menuBar=horizontal();menuBar.setBackground(new Glass(menuBar,0,Math.max(1,u(1))).bar().tint(0x33141A1E));home.addView(menuBar,lp(-1,u(34)));
         TextView brandName=utext("",16,WHITE);brandName.setText(android.text.Html.fromHtml("<b>shelby</b><font color='#D0F590'><b>+</b></font>",android.text.Html.FROM_HTML_MODE_LEGACY));brandName.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         LinearLayout.LayoutParams bnp=lp(-2,-2);bnp.rightMargin=u(10);menuBar.addView(brandName,bnp);
+        searchButton=menuItem("Cari","Spotlight",this::showSpotlight);menuBar.addView(searchButton);
         allAppsButton=menuItem("Aplikasi","Semua aplikasi",this::showGrid);menuBar.addView(allAppsButton);
         inputsButton=menuItem("Input","Input TV",this::openInputs);menuBar.addView(inputsButton);
         remoteButton=menuItem("Remote","Remote telefon",this::showRemote);menuBar.addView(remoteButton);
@@ -419,7 +421,8 @@ public final class MainActivity extends Activity {
             FrameLayout.LayoutParams lpp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.END);lpp.rightMargin=u(8);lpp.bottomMargin=u(12);card.addView(left,lpp);}
         if(item.progress()>0){ProgressLine bar=new ProgressLine(this);bar.set(item.progress());card.addView(bar,new FrameLayout.LayoutParams(-1,u(4),Gravity.BOTTOM));}
         card.setContentDescription(item.title()+", "+item.subtitle()+(item.left().isEmpty()?"":", "+item.left()));
-        card.setOnClickListener(v->{lastWatch=card;if(!(recent?AppsCatalog.launch(this,item.pkg()):watchNext.open(this,item)))toast("Tidak dapat dibuka.");});
+        AppsCatalog.App ownerApp=owner;
+        card.setOnClickListener(v->{lastWatch=card;launchFrom(card,Icons.app(item.pkg(),ownerApp==null?null:ownerApp.icon(),u(84)),()->recent?AppsCatalog.launch(this,item.pkg()):watchNext.open(this,item));});
         card.setOnLongClickListener(v->{new AlertDialog.Builder(this).setTitle(item.title()).setItems(new String[]{recent?"Buang dari Baru dibuka":"Buang dari Teruskan menonton","Buka aplikasi"},(d,w)->{
             if(w==0){if(recent)RecentApps.hide(this,item.pkg());else watchNext.hide(item);watchSignature="";refreshWatch();toast("Dibuang dari senarai.");}else if(!AppsCatalog.launch(this,item.pkg()))toast("Tidak dapat dibuka.");}).setNegativeButton("Tutup",null).show();return true;});
         card.setFocusAction(()->{lastWatch=card;revealDockCard(column);});
@@ -450,7 +453,8 @@ public final class MainActivity extends Activity {
         List<MacDock.Item> items=new ArrayList<>();int size=u(84);
         items.add(new MacDock.Item("__input","Input TV",Icons.glyph("input",size),this::openInputs,null));
         for(int i=0;i<Math.min(DOCK_APPS,dockApps.size());i++){AppsCatalog.App app=dockApps.get(i);
-            items.add(new MacDock.Item(app.pkg(),app.name(),Icons.app(app.pkg(),app.icon(),size),()->{if(!AppsCatalog.launch(this,app.pkg()))toast("Aplikasi ini tidak dapat dibuka. Cuba semula dari tetapan TV.");},()->appOptions(app)));}
+            Bitmap art=Icons.app(app.pkg(),app.icon(),size);
+            items.add(new MacDock.Item(app.pkg(),app.name(),art,()->launchFrom(getCurrentFocus(),art,()->AppsCatalog.launch(this,app.pkg())),()->appOptions(app)));}
         int separator=items.size();
         items.add(new MacDock.Item(apps.isEmpty()?"__loading":"__all",apps.isEmpty()&&loading?"Memuatkan aplikasi…":"Semua aplikasi ("+apps.size()+")",Icons.glyph("apps",size),this::showGrid,null));
         macDock.set(items,separator,tag);
@@ -475,8 +479,8 @@ public final class MainActivity extends Activity {
     private void linkRows(){
         if(chips==null||football==null)return;
         View team=football.teamWidget(),firstPill=football.first();
-        View[] headers={allAppsButton,inputsButton,remoteButton,settingsButton,controlButton};
-        for(int i=0;i<headers.length;i++){View h=headers[i];h.setNextFocusDownId(i>=3?team.getId():chips.getId());h.setNextFocusUpId(h.getId());h.setNextFocusLeftId(headers[Math.max(0,i-1)].getId());h.setNextFocusRightId(headers[Math.min(headers.length-1,i+1)].getId());}
+        View[] headers={searchButton,allAppsButton,inputsButton,remoteButton,settingsButton,controlButton};
+        for(int i=0;i<headers.length;i++){View h=headers[i];h.setNextFocusDownId(i>=4?team.getId():chips.getId());h.setNextFocusUpId(h.getId());h.setNextFocusLeftId(headers[Math.max(0,i-1)].getId());h.setNextFocusRightId(headers[Math.min(headers.length-1,i+1)].getId());}
         View firstWatch=watchSection!=null&&watchSection.getVisibility()==View.VISIBLE&&!watchCards.isEmpty()?watchCards.get(0):null;
         View watchTarget=firstWatch==null?null:lastWatch!=null&&lastWatch.isAttachedToWindow()?lastWatch:firstWatch;
         int below=firstWatch!=null?firstWatch.getId():firstPill!=null&&pillsShown()?firstPill.getId():View.NO_ID;
@@ -501,7 +505,7 @@ public final class MainActivity extends Activity {
             TextView name=grid?text(app.name(),12,WHITE):utext(app.name(),12,WHITE);name.setMaxLines(1);name.setEllipsize(TextUtils.TruncateAt.END);name.setGravity(Gravity.CENTER);name.setPadding(u(8),0,u(8),0);LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2);np.topMargin=grid?dp(10):u(6);content.addView(name,np);
             card.addView(content,new FrameLayout.LayoutParams(-1,-1));
         }
-        card.setOnClickListener(v->{lastDockFocus=card;if(!AppsCatalog.launch(this,app.pkg()))toast("Aplikasi ini tidak dapat dibuka. Cuba semula dari tetapan TV.");});
+        card.setOnClickListener(v->{lastDockFocus=card;launchFrom(card,Icons.app(app.pkg(),app.icon(),u(84)),()->AppsCatalog.launch(this,app.pkg()));});
         card.setOnLongClickListener(v->{appOptions(app);return true;});return card;
     }
     /** Launchpad: the wallpaper frosted behind a grid of large icons; zooms in from Home and back out. */
@@ -636,7 +640,7 @@ public final class MainActivity extends Activity {
     // ---------- settings ----------
     private void showSettings(){
         if(settingsPanel!=null||azanOverlay!=null)return;
-        closeControl();if(clockSaver!=null)hideClockSaver();if(appGrid!=null)closeGrid();
+        closeControl();closeSpotlight();if(clockSaver!=null)hideClockSaver();if(appGrid!=null)closeGrid();
         gridReturn=getCurrentFocus();
         home.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         settingsPanel=new SettingsPanel(this,unit,"Shelby+",TvHub.about().split(" · ")[0]+"  ·  "+versionName(),settingsCategories(),this::closeSettings);
@@ -644,6 +648,80 @@ public final class MainActivity extends Activity {
         if(!preferences.reducedMotion()){settingsPanel.setAlpha(0);settingsPanel.animate().alpha(1).setDuration(180).start();}
         settingsPanel.focusStart();
     }
+    // ---------- Spotlight ----------
+    private void showSpotlight(){
+        if(spotlight!=null||azanOverlay!=null||settingsPanel!=null)return;closeControl();if(appGrid!=null)closeGrid();
+        gridReturn=getCurrentFocus();home.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        spotlight=new Spotlight(this,unit,u(118),spotlightIndex(),this::closeSpotlight);root.addView(spotlight,new FrameLayout.LayoutParams(-1,-1));spotlight.focusQuery();
+        if(!preferences.reducedMotion()){spotlight.setAlpha(0f);spotlight.setScaleX(1.03f);spotlight.setScaleY(1.03f);spotlight.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).start();}
+    }
+    private void closeSpotlight(){
+        if(spotlight==null)return;android.view.inputmethod.InputMethodManager im=(android.view.inputmethod.InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE);
+        if(im!=null)im.hideSoftInputFromWindow(spotlight.getWindowToken(),0);root.removeView(spotlight);spotlight=null;
+        home.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        View back=gridReturn!=null&&gridReturn.isAttachedToWindow()?gridReturn:searchButton;if(back!=null)back.requestFocus();
+    }
+    /** Everything Spotlight can find: apps, Tetapan TV pages, Shelby+ settings, Control Center and the favourite team's match. */
+    private List<Spotlight.Result> spotlightIndex(){
+        List<Spotlight.Result> out=new ArrayList<>();int s=u(68);
+        String[] pages={"Wi-Fi","Sekat iklan","Bluetooth","Bunyi","Paparan","Tarikh & masa","Aplikasi","Storan","Tentang TV"};
+        String[] glyphs={"wifi","perisai","bluetooth","bunyi","paparan","jam","apps","storan","tentang"};
+        String[] words={"wifi internet rangkaian network sambung","iklan ads dns adblock","bluetooth remote alat speaker","bunyi volume kelantangan audio suara","paparan skrin resolusi display","jam masa tarikh waktu zon","aplikasi app nyahpasang","storan ruang memori","tentang versi android tv info"};
+        for(int i=0;i<pages.length;i++){int page=i;out.add(new Spotlight.Result("TETAPAN TV",pages[i],"Tetapan TV",Icons.glyph(glyphs[i],s),words[i],()->{closeSpotlight();openTvPage(page);}));}
+        List<SettingsPanel.Category> cats=settingsCategories();
+        for(int i=0;i<cats.size();i++){int at=i;SettingsPanel.Category c=cats.get(i);if(c.name().equals("Tetapan TV"))continue;
+            String extra=c.name().startsWith("Paparan")?"wallpaper skrin rehat screensaver dok":c.name().startsWith("Waktu")?"azan solat zon":c.name().startsWith("Bola")?"bola pasukan jdt alert":"";
+            out.add(new Spotlight.Result("TETAPAN",c.name(),"Tetapan Shelby+",Icons.glyph(c.glyph(),s),extra,()->{closeSpotlight();showSettings();if(settingsPanel!=null)settingsPanel.open(at);}));}
+        out.add(new Spotlight.Result("TETAPAN","Control Center","Wi-Fi, kelantangan, tidur selepas",Icons.glyph("tetapan",s),"control centre pusat kawalan tidur sleep timer volume",()->{closeSpotlight();showControl();}));
+        TeamData.Fixture f=TeamRepository.cachedNext(this);
+        if(f!=null){String title=TeamData.shortName(f.home())+" vs "+TeamData.shortName(f.away());
+            out.add(new Spotlight.Result("BOLA SEPAK",title,TeamData.when(f.kickoff(),f.timeConfirmed(),System.currentTimeMillis())+(f.timeConfirmed()?"  ·  "+FootballData.time(f.kickoff()):"")+"  ·  "+f.competition(),Icons.glyph("bola",s),
+                (f.home()+" "+f.away()+" bola perlawanan jdt").toLowerCase(Locale.ROOT),()->{closeSpotlight();football.openTeam();}));}
+        for(AppsCatalog.App a:apps){Bitmap icon=Icons.app(a.pkg(),a.icon(),s);
+            out.add(new Spotlight.Result("APLIKASI",a.name(),"Aplikasi",icon,a.pkg().toLowerCase(Locale.ROOT),()->{closeSpotlight();AppsCatalog.launch(this,a.pkg());}));}
+        // Shown before anything is typed: the dock's first apps, then Wi-Fi and Control Center.
+        for(int i=0;i<Math.min(4,dockApps.size());i++){AppsCatalog.App a=dockApps.get(i);out.add(new Spotlight.Result("CADANGAN",a.name(),"Aplikasi",Icons.app(a.pkg(),a.icon(),s),"",()->{closeSpotlight();AppsCatalog.launch(this,a.pkg());}));}
+        out.add(new Spotlight.Result("CADANGAN","Wi-Fi","Tetapan TV",Icons.glyph("wifi",s),"",()->{closeSpotlight();openTvPage(0);}));
+        out.add(new Spotlight.Result("CADANGAN","Control Center","Wi-Fi, kelantangan, tidur selepas",Icons.glyph("tetapan",s),"",()->{closeSpotlight();showControl();}));
+        return out;
+    }
+
+    // ---------- app opening animation ----------
+    /** Bounce the icon, zoom a card in its colour to full screen, then open the app; reversed when Home returns. */
+    private void launchFrom(View source,Bitmap icon,java.util.function.BooleanSupplier launch){
+        if(zoom!=null)return;
+        if(preferences.reducedMotion()||source==null||!source.isAttachedToWindow()||root.getWidth()<=0){if(!launch.getAsBoolean())toast("Aplikasi ini tidak dapat dibuka. Cuba semula dari tetapan TV.");return;}
+        int[] at=new int[2],base=new int[2];source.getLocationInWindow(at);root.getLocationInWindow(base);
+        float w=source.getWidth()*source.getScaleX(),h=source.getHeight()*source.getScaleY(),side=Math.min(w,h),x=at[0]-base[0],y=at[1]-base[1];
+        RectF from=source.getParent()==macDock?new RectF(x+(w-side)/2,y+h-side,x+(w+side)/2,y+h):new RectF(x,y,x+w,y+h);
+        ZoomCard card=new ZoomCard(this,icon,from);zoom=card;root.addView(card,new FrameLayout.LayoutParams(-1,-1));
+        source.animate().translationY(-u(16)).setDuration(150).setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(()->source.animate().translationY(0).setDuration(260).setInterpolator(new android.view.animation.BounceInterpolator()).start()).start();
+        android.animation.ValueAnimator grow=android.animation.ValueAnimator.ofFloat(0,1);grow.setStartDelay(150);grow.setDuration(300);grow.setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f));
+        grow.addUpdateListener(a->card.set((float)a.getAnimatedValue()));
+        grow.addListener(new android.animation.AnimatorListenerAdapter(){@Override public void onAnimationEnd(android.animation.Animator a){
+            if(launch.getAsBoolean())overridePendingTransition(android.R.anim.fade_in,0);
+            else{root.removeView(card);zoom=null;toast("Aplikasi ini tidak dapat dibuka. Cuba semula dari tetapan TV.");}}});
+        grow.start();
+    }
+    /** Back on Home: the card shrinks into the icon it came from. */
+    private void returnZoom(){
+        ZoomCard card=zoom;if(card==null)return;zoom=null;
+        android.animation.ValueAnimator shrink=android.animation.ValueAnimator.ofFloat(1,0);shrink.setStartDelay(60);shrink.setDuration(280);shrink.setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f));
+        shrink.addUpdateListener(a->card.set((float)a.getAnimatedValue()));
+        shrink.addListener(new android.animation.AnimatorListenerAdapter(){@Override public void onAnimationEnd(android.animation.Animator a){root.removeView(card);}});shrink.start();
+    }
+    private final class ZoomCard extends View {
+        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);private final Bitmap icon;private final RectF from;private final int color;private float t;
+        ZoomCard(Context c,Bitmap icon,RectF from){super(c);this.icon=icon;this.from=from;int avg=0xFF26313A;
+            try{Bitmap one=Bitmap.createScaledBitmap(icon,1,1,true);avg=one.getPixel(0,0)|0xFF000000;}catch(RuntimeException ignored){}color=avg;}
+        void set(float v){t=v;invalidate();}
+        @Override protected void onDraw(Canvas canvas){
+            float W=getWidth(),H=getHeight();RectF r=new RectF(from.left*(1-t),from.top*(1-t),from.right+(W-from.right)*t,from.bottom+(H-from.bottom)*t);float radius=u(20)*(1-t);
+            paint.setAlpha(Math.round(255*Math.min(1,t*3)));paint.setColor(color);paint.setAlpha(Math.round(255*Math.min(1,t*3)));canvas.drawRoundRect(r,radius,radius,paint);
+            float s=from.width()+(u(150)-from.width())*t,cx=r.centerX(),cy=r.centerY();paint.setAlpha(255);canvas.drawBitmap(icon,null,new RectF(cx-s/2,cy-s/2,cx+s/2,cy+s/2),paint);
+        }
+    }
+
     // ---------- Control Center ----------
     private void showControl(){
         if(controlCenter!=null||azanOverlay!=null||settingsPanel!=null)return;if(appGrid!=null)closeGrid();
