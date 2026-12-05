@@ -24,7 +24,6 @@ final class MacDock extends LinearLayout {
     interface Keys { boolean up(); boolean down(); }
     private final float unit;private final boolean reducedMotion;
     private final List<Icon> icons=new ArrayList<>();
-    private final Paint shelf=new Paint(Paint.ANTI_ALIAS_FLAG);
     private Keys keys;private Icon focused,last;
 
     MacDock(Context c,float unit,boolean reducedMotion){
@@ -50,9 +49,8 @@ final class MacDock extends LinearLayout {
     @Override protected void onDraw(Canvas canvas){
         // The shelf keeps a fixed height; magnified icons rise above it.
         float h=u(base()+20),top=getHeight()-h;
-        shelf.setStyle(Paint.Style.FILL);shelf.setColor(0x33FFFFFF);RectF r=new RectF(0,top,getWidth(),getHeight());canvas.drawRoundRect(r,u(26),u(26),shelf);
-        shelf.setColor(0x8C141A1E);canvas.drawRoundRect(r,u(26),u(26),shelf);
-        shelf.setStyle(Paint.Style.STROKE);shelf.setStrokeWidth(Math.max(1,u(1)));shelf.setColor(0x38FFFFFF);float i=shelf.getStrokeWidth()/2;canvas.drawRoundRect(i,top+i,getWidth()-i,getHeight()-i,u(26),u(26),shelf);
+        RectF r=new RectF(0,top,getWidth(),getHeight());
+        Glass.paint(canvas,this,r,u(26),0x4D141A1E,0x38FFFFFF,Math.max(1,u(1)));
     }
     private void magnify(){
         int at=focused==null?-1:icons.indexOf(focused);

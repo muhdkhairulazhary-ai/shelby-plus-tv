@@ -89,7 +89,7 @@ final class FootballPanel {
         final Crest home=new Crest(),away=new Crest();final TextView title,sub;FootballData.League league=FootballData.League.EPL;
         Pill(){
             super(activity);home.solid=true;away.solid=true;setOrientation(HORIZONTAL);setGravity(Gravity.CENTER_VERTICAL);setPadding(u(12),0,u(24),0);setFocusable(true);setFocusableInTouchMode(true);setId(View.generateViewId());setMinimumWidth(u(300));
-            setBackground(pillBackground(false));setOnFocusChangeListener((v,f)->{setBackground(pillBackground(f));float to=f?1.04f:1f;animate().scaleX(to).scaleY(to).setDuration(150).start();});
+            Glass bg=new Glass(this,u(40),Math.max(1,u(1))).round();setBackground(bg);setOnFocusChangeListener((v,f)->{bg.focused(f);float to=f?1.04f:1f;animate().scaleX(to).scaleY(to).setDuration(150).start();});
             FrameLayout crests=new FrameLayout(activity);int c=u(44);
             crests.addView(home,new FrameLayout.LayoutParams(c,c,Gravity.START|Gravity.CENTER_VERTICAL));
             FrameLayout.LayoutParams second=new FrameLayout.LayoutParams(c,c,Gravity.START|Gravity.CENTER_VERTICAL);second.leftMargin=u(32);crests.addView(away,second);
@@ -122,7 +122,7 @@ final class FootballPanel {
         final Crest left=new Crest(),right=new Crest();final TextView leftName,rightName,big,line,accent;final FormDots form=new FormDots();
         TeamCard(){
             super(activity);setOrientation(HORIZONTAL);setGravity(Gravity.CENTER_VERTICAL);setPadding(u(18),0,u(18),0);setFocusable(true);setFocusableInTouchMode(true);setId(View.generateViewId());
-            setBackground(cardBackground(false));setOnFocusChangeListener((v,f)->{setBackground(cardBackground(f));float to=f?1.03f:1f;animate().scaleX(to).scaleY(to).setDuration(150).start();});
+            Glass bg=new Glass(this,u(24),Math.max(1,u(1)));setBackground(bg);setOnFocusChangeListener((v,f)->{bg.focused(f);float to=f?1.03f:1f;animate().scaleX(to).scaleY(to).setDuration(150).start();});
             leftName=side(left);
             LinearLayout mid=new LinearLayout(activity);mid.setOrientation(VERTICAL);mid.setGravity(Gravity.CENTER_HORIZONTAL);
             big=label(28,WHITE,"sans-serif-medium");line=label(12,MUTED,"sans-serif");accent=label(12,ACCENT,"sans-serif");big.setGravity(Gravity.CENTER_HORIZONTAL);line.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -177,9 +177,6 @@ final class FootballPanel {
             for(char ch:form.toCharArray()){paint.setColor(ch=='W'?0xFF7BD88F:ch=='L'?0xFFFF8A80:0xFF9AA5A7);c.drawCircle(x,r,r,paint);x+=2*r+gap;}
         }
     }
-    private GradientDrawable cardBackground(boolean focused){
-        GradientDrawable d=new GradientDrawable();d.setCornerRadius(u(24));d.setColor(focused?0xD9283036:0xB8141A1E);d.setStroke(focused?u(2.5f):Math.max(1,u(1)),focused?WHITE:0x1FFFFFFF);return d;
-    }
     private void showTeam(){
         teamDetails=new Dialog(activity);teamDetails.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout box=vertical();box.setBackgroundColor(0xFF111619);box.setPadding(dp(24),dp(20),dp(24),dp(18));
@@ -217,9 +214,6 @@ final class FootballPanel {
         TextView meta=text(f.competition()+"  ·  "+when+(upcoming?"":o.isEmpty()?"":"  ·  "+(o.equals("M")?"Menang":o.equals("S")?"Seri":"Kalah")),12,MUTED);LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-2,-2);mp.leftMargin=dp(14);row.addView(meta,mp);
         row.setContentDescription(names.getText()+". "+meta.getText());
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(6);teamRows.addView(row,p);
-    }
-    private GradientDrawable pillBackground(boolean focused){
-        GradientDrawable d=new GradientDrawable();d.setCornerRadius(u(40));d.setColor(focused?0xD9283036:0xB8141A1E);d.setStroke(focused?u(2.5f):Math.max(1,u(1)),focused?WHITE:0x1FFFFFFF);return d;
     }
     private void show(FootballData.League league){
         selected=league;details=new Dialog(activity);details.requestWindowFeature(Window.FEATURE_NO_TITLE);

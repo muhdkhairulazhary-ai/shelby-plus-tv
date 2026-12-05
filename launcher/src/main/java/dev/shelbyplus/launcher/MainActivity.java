@@ -76,7 +76,7 @@ public final class MainActivity extends Activity {
     private SettingsPanel settingsPanel,tvPanel;
     private static final int DOCK_APPS=9;
     private TextView clock,date,heroEyebrow,heroTitle,heroTime,heroLeft,footballSub,weatherLabel,weatherTemp,weatherCond,weatherSub,ramadanLabel,ramadanValue,ramadanNote;
-    private LinearLayout heroMeta,today,footballRow;
+    private LinearLayout heroMeta,today,footballRow,menuBar;private TextView barPrayer,barTemp;private WeatherIcon barWeather;
     private WeatherIcon weatherIcon;private ProgressLine ramadanBar;
     private View lastPill,remoteButton,gridReturn,lastWatch;
     private LinearLayout heroRow;private View footballTitle;
@@ -175,41 +175,42 @@ public final class MainActivity extends Activity {
     }
     private HorizontalScrollView rowScroll(LinearLayout row){
         HorizontalScrollView scroll=new HorizontalScrollView(this);scroll.setHorizontalScrollBarEnabled(false);scroll.setFillViewport(false);scroll.setFocusable(false);scroll.setClipToPadding(false);scroll.setClipChildren(false);
-        row.setPadding(u(10),u(8),u(10),u(8));row.setClipChildren(false);row.setClipToPadding(false);scroll.addView(row,new HorizontalScrollView.LayoutParams(-2,-1));return scroll;
+        row.setPadding(u(10),u(8),u(10),u(8));row.setClipChildren(false);row.setClipToPadding(false);
+        scroll.setOnScrollChangeListener((v,x,y,ox,oy)->{for(int i=0;i<row.getChildCount();i++)row.getChildAt(i).invalidate();}); /* glass follows the scroll */
+        scroll.addView(row,new HorizontalScrollView.LayoutParams(-2,-1));return scroll;
     }
     private void buildHome(){
         backdrop=new Backdrop(this);root=backdrop;setContentView(root);
         home=vertical();home.setClipChildren(false);home.setClipToPadding(false);root.addView(home,new FrameLayout.LayoutParams(-1,-1));
         root.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->applySafeArea(r-l,b-t));
 
-        // Top bar: brand pill, clock in the middle, four round buttons.
-        FrameLayout top=new FrameLayout(this);top.setClipChildren(false);home.addView(top,lp(-1,u(40)));
-        LinearLayout brand=horizontal();brand.setPadding(u(16),0,u(18),0);brand.setBackground(rounded(u(20),0x17FFFFFF,0x24FFFFFF));
-        TextView mark=utext("◉",13,WHITE);brand.addView(mark);
-        TextView name=utext("shelby",17,WHITE);name.setTypeface(face("sans-serif-medium"));LinearLayout.LayoutParams np=lp(-2,-2);np.leftMargin=u(8);brand.addView(name,np);
-        TextView plus=utext("+",19,ACCENT);plus.setTypeface(face("sans-serif-medium"));brand.addView(plus);
-        top.addView(brand,new FrameLayout.LayoutParams(-2,-1,Gravity.START|Gravity.CENTER_VERTICAL));
-        LinearLayout center=horizontal();clock=utext("—:—",20,0xFFE8ECEA);clock.setTypeface(face("sans-serif-light"));center.addView(clock);
-        date=utext("",15,0xFF9AA5A7);date.setMaxLines(1);LinearLayout.LayoutParams dp1=lp(-2,-2);dp1.leftMargin=u(14);center.addView(date,dp1);
-        top.addView(center,new FrameLayout.LayoutParams(-2,-1,Gravity.CENTER));
-        LinearLayout icons=horizontal();
-        inputsButton=roundButton("inputs","Input TV",this::openInputs);icons.addView(inputsButton);
-        remoteButton=roundButton("phone","Remote telefon",this::showRemote);icons.addView(remoteButton);
-        allAppsButton=roundButton("grid","Semua aplikasi",this::showGrid);icons.addView(allAppsButton);
-        settingsButton=roundButton("settings","Tetapan Shelby",this::showSettings);icons.addView(settingsButton);
-        top.addView(icons,new FrameLayout.LayoutParams(-2,-1,Gravity.END|Gravity.CENTER_VERTICAL));
+        // macOS-style menu bar: brand and menu on the left, status on the right. Edge to edge (applySafeArea).
+        menuBar=horizontal();menuBar.setBackground(new Glass(menuBar,0,Math.max(1,u(1))).bar().tint(0x33141A1E));home.addView(menuBar,lp(-1,u(34)));
+        TextView brandName=utext("",16,WHITE);brandName.setText(android.text.Html.fromHtml("<b>shelby</b><font color='#D0F590'><b>+</b></font>",android.text.Html.FROM_HTML_MODE_LEGACY));brandName.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams bnp=lp(-2,-2);bnp.rightMargin=u(10);menuBar.addView(brandName,bnp);
+        allAppsButton=menuItem("Aplikasi","Semua aplikasi",this::showGrid);menuBar.addView(allAppsButton);
+        inputsButton=menuItem("Input","Input TV",this::openInputs);menuBar.addView(inputsButton);
+        remoteButton=menuItem("Remote","Remote telefon",this::showRemote);menuBar.addView(remoteButton);
+        settingsButton=menuItem("Tetapan","Tetapan Shelby",this::showSettings);menuBar.addView(settingsButton);
+        menuBar.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
+        barPrayer=barText(ACCENT);menuBar.addView(barPrayer);
+        barWeather=new WeatherIcon(this);LinearLayout.LayoutParams bwp=lp(u(22),u(22));bwp.leftMargin=u(22);menuBar.addView(barWeather,bwp);
+        barTemp=barText(0xF2FFFFFF);LinearLayout.LayoutParams btp=lp(-2,-2);btp.leftMargin=u(4);menuBar.addView(barTemp,btp);
+        date=barText(0xF2FFFFFF);date.setMaxLines(1);LinearLayout.LayoutParams dp1=lp(-2,-2);dp1.leftMargin=u(22);menuBar.addView(date,dp1);
+        clock=barText(0xFFFFFFFF);clock.setTypeface(face("sans-serif-medium"));LinearLayout.LayoutParams cl=lp(-2,-2);cl.leftMargin=u(16);menuBar.addView(clock,cl);
 
         // Hero (next prayer, or Berbuka/Imsak in Ramadan) and the "Hari ini" card.
-        heroRow=horizontal();heroRow.setGravity(Gravity.TOP);heroRow.setClipChildren(false);LinearLayout.LayoutParams hp=lp(-1,-2);hp.topMargin=u(24);home.addView(heroRow,hp);
-        LinearLayout hero=vertical();hero.setClipChildren(false);heroRow.addView(hero,new LinearLayout.LayoutParams(0,-2,1));
+        heroRow=horizontal();heroRow.setGravity(Gravity.TOP);heroRow.setClipChildren(false);LinearLayout.LayoutParams hp=lp(-1,-2);hp.topMargin=u(22);home.addView(heroRow,hp);
+        // Widgets on the desktop: frosted glass cards, all the same height.
+        LinearLayout hero=vertical();hero.setClipChildren(false);hero.setPadding(u(26),u(20),u(26),u(18));hero.setBackground(new Glass(hero,u(24),Math.max(1,u(1))));heroRow.addView(hero,new LinearLayout.LayoutParams(0,-1,1));
         heroEyebrow=utext("",12,MUTED);heroEyebrow.setLetterSpacing(.22f);heroEyebrow.setTypeface(face("sans-serif-medium"));hero.addView(heroEyebrow);
-        heroTitle=utext("",84,WHITE);heroTitle.setTypeface(face("sans-serif-thin"));heroTitle.setLetterSpacing(-.02f);heroTitle.setMaxLines(1);LinearLayout.LayoutParams tp=lp(-2,-2);tp.topMargin=u(6);hero.addView(heroTitle,tp);
+        heroTitle=utext("",72,WHITE);heroTitle.setTypeface(face("sans-serif-thin"));heroTitle.setLetterSpacing(-.02f);heroTitle.setMaxLines(1);LinearLayout.LayoutParams tp=lp(-2,-2);tp.topMargin=u(6);hero.addView(heroTitle,tp);
         heroMeta=horizontal();heroMeta.setGravity(Gravity.BOTTOM);heroTime=utext("",20,0xFFC9D0D1);heroTime.setTypeface(face("sans-serif-light"));heroMeta.addView(heroTime);
         heroLeft=utext("",20,ACCENT);heroLeft.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);LinearLayout.LayoutParams lpl=lp(-2,-2);lpl.leftMargin=u(16);heroMeta.addView(heroLeft,lpl);
         LinearLayout.LayoutParams mp=lp(-2,-2);mp.topMargin=u(8);hero.addView(heroMeta,mp);
         chips=new PrayerChips(this);chips.setId(View.generateViewId());chips.setFocusable(true);chips.setFocusableInTouchMode(true);chips.setContentDescription("Waktu solat. Tekan OK untuk memilih zon.");chips.setOnClickListener(v->showZoneDialog());
         LinearLayout.LayoutParams cp=lp(-1,u(40));cp.topMargin=u(14);hero.addView(chips,cp);
-        today=buildTodayCard();LinearLayout.LayoutParams wp=lp(u(300),-2);wp.leftMargin=u(24);heroRow.addView(today,wp);
+        today=buildTodayCard();LinearLayout.LayoutParams wp=lp(u(300),-1);wp.leftMargin=u(20);heroRow.addView(today,wp);
 
         home.addView(new View(this),new LinearLayout.LayoutParams(1,0,1));
 
@@ -236,7 +237,7 @@ public final class MainActivity extends Activity {
         drawDock();updateClockAndPrayer();
     }
     private LinearLayout buildTodayCard(){
-        LinearLayout card=vertical();card.setPadding(u(22),u(18),u(22),u(20));card.setBackground(rounded(u(22),0x8C0E1317,0x1FFFFFFF));
+        LinearLayout card=vertical();card.setPadding(u(22),u(18),u(22),u(20));card.setBackground(new Glass(card,u(24),Math.max(1,u(1))));
         weatherLabel=utext("CUACA",11,MUTED);weatherLabel.setLetterSpacing(.18f);card.addView(weatherLabel);
         LinearLayout wx=horizontal();LinearLayout.LayoutParams wxp=lp(-1,-2);wxp.topMargin=u(8);card.addView(wx,wxp);
         weatherIcon=new WeatherIcon(this);wx.addView(weatherIcon,lp(u(40),u(40)));
@@ -255,7 +256,11 @@ public final class MainActivity extends Activity {
     private void applySafeArea(int width,int height){
         if(home==null||width<=0||height<=0)return;int margin=preferences.screenMargin();
         int horizontal=width*margin/100,vertical=height*margin/100;
-        if(home.getPaddingLeft()!=horizontal||home.getPaddingTop()!=vertical)home.setPadding(horizontal,(int)(vertical*.85f),horizontal,(int)(vertical*.7f));
+        int top=(int)(vertical*.85f);
+        if(home.getPaddingLeft()!=horizontal||home.getPaddingTop()!=top){home.setPadding(horizontal,top,horizontal,(int)(vertical*.7f));
+            // The menu bar runs edge to edge (into the overscan margin) but keeps its content inside the safe area.
+            LinearLayout.LayoutParams bp=(LinearLayout.LayoutParams)menuBar.getLayoutParams();bp.leftMargin=-horizontal;bp.rightMargin=-horizontal;bp.topMargin=-top;bp.height=top+u(34);menuBar.setLayoutParams(bp);
+            menuBar.setPadding(horizontal+u(6),top,horizontal+u(6),0);}
     }
     private void revealDockCard(View card){
         if(!(card.getParent() instanceof LinearLayout)||!(card.getParent().getParent() instanceof HorizontalScrollView))return;
@@ -272,12 +277,20 @@ public final class MainActivity extends Activity {
         Tile button=new Tile(this,u(19));button.round=true;button.outlined=true;button.setContentDescription(description);Glyph glyph=new Glyph(this,icon);button.addView(glyph,new FrameLayout.LayoutParams(u(18),u(18),Gravity.CENTER));
         LinearLayout.LayoutParams p=lp(u(38),u(38));p.leftMargin=u(12);button.setLayoutParams(p);button.setOnClickListener(v->action.run());return button;
     }
+    /** Menu-bar entry: plain text; focus fills it like a macOS menu highlight. */
+    private Tile menuItem(String label,String description,Runnable action){
+        Tile item=new Tile(this,u(9));item.menu=true;item.setContentDescription(description);
+        TextView t=utext(label,15,0xF2FFFFFF);t.setGravity(Gravity.CENTER_VERTICAL);t.setPadding(u(11),0,u(11),0);t.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        item.addView(t,new FrameLayout.LayoutParams(-2,-1));LinearLayout.LayoutParams p=lp(-2,u(26));p.leftMargin=u(2);item.setLayoutParams(p);
+        item.setOnClickListener(v->action.run());return item;
+    }
+    private TextView barText(int color){TextView t=utext("",15,color);t.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);return t;}
     private void updateClockAndPrayer(){
         if(clock==null)return;long nowMs=System.currentTimeMillis();
         ZonedDateTime now=ZonedDateTime.now(PrayerTimes.ZONE);
         setTextChanged(clock,now.format(DateTimeFormatter.ofPattern(preferences.clock24()?"HH:mm":"h:mm a",Locale.ENGLISH)));
         Prayers.Snapshot snapshot=Prayers.snapshot(this);
-        String dateText=now.format(DateTimeFormatter.ofPattern("EEEE, d MMM",MALAY));
+        String dateText=now.format(DateTimeFormatter.ofPattern("EEEE d MMM",MALAY));
         if(snapshot.hijriLabel()!=null&&!snapshot.hijriLabel().isEmpty())dateText+="  ·  "+snapshot.hijriLabel().replaceAll(" [0-9]+$","");setTextChanged(date,dateText);
         Prayers.RamadanInfo ramadan=Prayers.ramadan(this,nowMs);
         boolean ready=snapshot.nextEpochMillis()>0&&snapshot.times()!=null&&!snapshot.times().isEmpty();
@@ -294,6 +307,9 @@ public final class MainActivity extends Activity {
             setTextChanged(heroTitle,zone.isEmpty()?"Assalamualaikum":hasToday?"Esok":"Jadual belum tersedia");
             setTextChanged(heroTime,zone.isEmpty()?"Pilih zon untuk waktu solat & azan":"");setTextChanged(heroLeft,"");
         }
+        if(ready&&!(ramadan.active()&&ramadan.berbuka()>nowMs))setTextChanged(barPrayer,"● "+snapshot.nextLabel()+" "+Instant.ofEpochMilli(snapshot.nextEpochMillis()).atZone(PrayerTimes.ZONE).format(DateTimeFormatter.ofPattern(preferences.clock24()?"HH:mm":"h:mm",Locale.ENGLISH)));
+        else if(ramadan.active()&&ramadan.berbuka()>nowMs)setTextChanged(barPrayer,"● Berbuka "+Instant.ofEpochMilli(ramadan.berbuka()).atZone(PrayerTimes.ZONE).format(DateTimeFormatter.ofPattern(preferences.clock24()?"HH:mm":"h:mm",Locale.ENGLISH)));
+        else setTextChanged(barPrayer,"");
         chips.snapshot=snapshot;chips.requestLayout();chips.invalidate();
         updateToday(zone,ramadan,nowMs);
     }
@@ -310,7 +326,8 @@ public final class MainActivity extends Activity {
         if(w!=null&&w.fresh(now)){
             setTextChanged(weatherTemp,w.temp()+"°");setTextChanged(weatherCond,WeatherInfo.describe(w.code()));
             setTextChanged(weatherSub,"Maks "+w.max()+"°"+(w.rain()>=0?"  ·  Hujan "+w.rain()+"%":""));weatherIcon.set(WeatherInfo.icon(w.code()),w.day());
-        }else{setTextChanged(weatherTemp,"—");setTextChanged(weatherCond,zone.isEmpty()?"Pilih zon dahulu":"Menunggu data");setTextChanged(weatherSub,zone.isEmpty()?"":"Open-Meteo");weatherIcon.set("cloud",true);}
+            setTextChanged(barTemp,w.temp()+"°");barWeather.set(WeatherInfo.icon(w.code()),w.day());barWeather.setVisibility(View.VISIBLE);
+        }else{setTextChanged(weatherTemp,"—");setTextChanged(weatherCond,zone.isEmpty()?"Pilih zon dahulu":"Menunggu data");setTextChanged(weatherSub,zone.isEmpty()?"":"Open-Meteo");weatherIcon.set("cloud",true);setTextChanged(barTemp,"");barWeather.setVisibility(View.GONE);}
         if(ramadan.active()){
             setTextChanged(ramadanLabel,"RAMADAN "+ramadan.year()+"  ·  HARI KE-"+ramadan.day());
             String fmt=preferences.clock24()?"HH:mm":"h:mm";
@@ -353,10 +370,10 @@ public final class MainActivity extends Activity {
     /** Smaller hero and no Ramadan block while the Teruskan menonton row needs the room. */
     private void setHomeCompact(boolean compactHome){
         if(homeCompact==compactHome)return;homeCompact=compactHome;
-        heroTitle.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(compactHome?64:84)*1f);
+        heroTitle.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(compactHome?54:72)*1f);
         for(View v:ramadanViews)v.setVisibility(compactHome?View.GONE:View.VISIBLE);
         // Room for the row: a little less space above the hero, slimmer prayer chips, no "Bola sepak" heading (the cards speak for themselves).
-        LinearLayout.LayoutParams hp=(LinearLayout.LayoutParams)heroRow.getLayoutParams();hp.topMargin=u(compactHome?12:24);heroRow.setLayoutParams(hp);
+        LinearLayout.LayoutParams hp=(LinearLayout.LayoutParams)heroRow.getLayoutParams();hp.topMargin=u(compactHome?12:22);heroRow.setLayoutParams(hp);
         LinearLayout.LayoutParams cp=(LinearLayout.LayoutParams)chips.getLayoutParams();cp.height=u(compactHome?34:40);cp.topMargin=u(compactHome?10:14);chips.setLayoutParams(cp);
         footballTitle.setVisibility(compactHome?View.GONE:View.VISIBLE);
     }
@@ -429,9 +446,9 @@ public final class MainActivity extends Activity {
     private void linkRows(){
         if(chips==null||football==null)return;
         View first=football.first();
-        View[] headers={inputsButton,remoteButton,allAppsButton,settingsButton};
+        View[] headers={allAppsButton,inputsButton,remoteButton,settingsButton};
         for(int i=0;i<headers.length;i++){View h=headers[i];h.setNextFocusDownId(chips.getId());h.setNextFocusUpId(h.getId());h.setNextFocusLeftId(headers[Math.max(0,i-1)].getId());h.setNextFocusRightId(headers[Math.min(headers.length-1,i+1)].getId());}
-        chips.setNextFocusUpId(settingsButton.getId());chips.setNextFocusLeftId(chips.getId());chips.setNextFocusRightId(chips.getId());
+        chips.setNextFocusUpId(allAppsButton.getId());chips.setNextFocusLeftId(chips.getId());chips.setNextFocusRightId(chips.getId());
         View firstWatch=watchSection!=null&&watchSection.getVisibility()==View.VISIBLE&&!watchCards.isEmpty()?watchCards.get(0):null;
         View watchTarget=firstWatch==null?null:lastWatch!=null&&lastWatch.isAttachedToWindow()?lastWatch:firstWatch;
         if(firstWatch!=null)chips.setNextFocusDownId(firstWatch.getId());else if(first!=null)chips.setNextFocusDownId(first.getId());
@@ -446,33 +463,48 @@ public final class MainActivity extends Activity {
     }
     private static View.OnFocusChangeListener chain(View.OnFocusChangeListener a,View.OnFocusChangeListener b){return (v,f)->{if(a!=null)a.onFocusChange(v,f);b.onFocusChange(v,f);};}
     private View appTile(AppsCatalog.App app,boolean grid){
-        Tile card=new Tile(this,grid?dp(14):u(12));card.setTag(app.pkg());card.setContentDescription(app.name());
+        Tile card=new Tile(this,grid?dp(18):u(12));card.bare=grid;card.setTag(app.pkg());card.setContentDescription(app.name());
         {
             LinearLayout content=vertical();content.setGravity(Gravity.CENTER);
-            int size=grid?dp(52):u(40);ImageView icon=new ImageView(this);icon.setImageBitmap(Icons.app(app.pkg(),app.icon(),size));icon.setScaleType(ImageView.ScaleType.FIT_CENTER);content.addView(icon,new LinearLayout.LayoutParams(size,size));
+            int size=grid?dp(compact?56:68):u(40);ImageView icon=new ImageView(this);icon.setImageBitmap(Icons.app(app.pkg(),app.icon(),size));icon.setScaleType(ImageView.ScaleType.FIT_CENTER);content.addView(icon,new LinearLayout.LayoutParams(size,size));
             TextView name=grid?text(app.name(),12,WHITE):utext(app.name(),12,WHITE);name.setMaxLines(1);name.setEllipsize(TextUtils.TruncateAt.END);name.setGravity(Gravity.CENTER);name.setPadding(u(8),0,u(8),0);LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2);np.topMargin=grid?dp(10):u(6);content.addView(name,np);
             card.addView(content,new FrameLayout.LayoutParams(-1,-1));
         }
         card.setOnClickListener(v->{lastDockFocus=card;if(!AppsCatalog.launch(this,app.pkg()))toast("Aplikasi ini tidak dapat dibuka. Cuba semula dari tetapan TV.");});
         card.setOnLongClickListener(v->{appOptions(app);return true;});return card;
     }
+    /** Launchpad: the wallpaper frosted behind a grid of large icons; zooms in from Home and back out. */
     private void showGrid(){
         if(appGrid!=null||azanOverlay!=null)return;gridReturn=getCurrentFocus();
         home.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        LinearLayout panel=vertical();panel.setPadding(home.getPaddingLeft(),home.getPaddingTop(),home.getPaddingRight(),home.getPaddingBottom());panel.setBackgroundColor(0xF50B0F12);panel.setClipChildren(false);
-        LinearLayout heading=horizontal();TextView title=text("Semua aplikasi",compact?24:28,WHITE);title.setTypeface(face("sans-serif-light"));heading.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        LinearLayout panel=vertical();panel.setPadding(home.getPaddingLeft(),home.getPaddingTop()+dp(8),home.getPaddingRight(),home.getPaddingBottom());panel.setBackground(new Glass(panel,0,0).bar().tint(0x8C0B0F12));panel.setClipChildren(false);
+        LinearLayout heading=horizontal();TextView title=text("Aplikasi",compact?24:28,WHITE);title.setTypeface(face("sans-serif-light"));heading.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         TextView count=text(apps.size()+" aplikasi  ·  tahan OK untuk pin ke dok",12,MUTED);LinearLayout.LayoutParams countParams=new LinearLayout.LayoutParams(-2,-2);countParams.rightMargin=dp(12);heading.addView(count,countParams);
-        View close=roundButton("back","Kembali ke Home",this::closeGrid);heading.addView(close);panel.addView(heading,new LinearLayout.LayoutParams(-1,dp(48)));spacer(panel,compact?12:18);
-        ScrollView scroll=new ScrollView(this);scroll.setClipChildren(false);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        GridLayout grid=new GridLayout(this);grid.setColumnCount(5);grid.setClipChildren(false);grid.setPadding(dp(4),dp(6),dp(4),dp(12));scroll.addView(grid,new ScrollView.LayoutParams(-1,-2));
-        List<View> tiles=new ArrayList<>();int width=(root.getWidth()-home.getPaddingLeft()-home.getPaddingRight()-dp(8))/5;
-        for(AppsCatalog.App app:apps){View tile=appTile(app,true);GridLayout.LayoutParams p=new GridLayout.LayoutParams();p.width=width-dp(14);p.height=dp(compact?96:112);p.setMargins(dp(7),dp(7),dp(7),dp(7));grid.addView(tile,p);tiles.add(tile);}
-        for(int i=0;i<tiles.size();i++){View tile=tiles.get(i);int col=i%5;tile.setNextFocusLeftId(tiles.get(col==0?i:i-1).getId());tile.setNextFocusRightId(tiles.get(col==4||i+1>=tiles.size()?i:i+1).getId());tile.setNextFocusUpId(i>=5?tiles.get(i-5).getId():close.getId());int nextRow=(i/5+1)*5;tile.setNextFocusDownId(tiles.get(nextRow>=tiles.size()?i:Math.min(i+5,tiles.size()-1)).getId());}
+        View close=roundButton("back","Kembali ke Home",this::closeGrid);heading.addView(close);panel.addView(heading,new LinearLayout.LayoutParams(-1,dp(48)));spacer(panel,compact?8:14);
+        ScrollView scroll=new ScrollView(this);scroll.setClipChildren(false);scroll.setClipToPadding(false);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);scroll.setVerticalFadingEdgeEnabled(true);scroll.setFadingEdgeLength(dp(24));panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        final int columns=6;GridLayout grid=new GridLayout(this);grid.setColumnCount(columns);grid.setClipChildren(false);grid.setClipToPadding(false);grid.setPadding(dp(4),dp(10),dp(4),dp(16));scroll.addView(grid,new ScrollView.LayoutParams(-1,-2));
+        List<View> tiles=new ArrayList<>();int width=(root.getWidth()-home.getPaddingLeft()-home.getPaddingRight()-dp(8))/columns;
+        for(AppsCatalog.App app:apps){View tile=appTile(app,true);GridLayout.LayoutParams p=new GridLayout.LayoutParams();p.width=width-dp(14);p.height=dp(compact?104:122);p.setMargins(dp(7),dp(7),dp(7),dp(7));grid.addView(tile,p);tiles.add(tile);}
+        for(int i=0;i<tiles.size();i++){View tile=tiles.get(i);int col=i%columns;tile.setNextFocusLeftId(tiles.get(col==0?i:i-1).getId());tile.setNextFocusRightId(tiles.get(col==columns-1||i+1>=tiles.size()?i:i+1).getId());tile.setNextFocusUpId(i>=columns?tiles.get(i-columns).getId():close.getId());int nextRow=(i/columns+1)*columns;tile.setNextFocusDownId(tiles.get(nextRow>=tiles.size()?i:Math.min(i+columns,tiles.size()-1)).getId());}
         if(!tiles.isEmpty())close.setNextFocusDownId(tiles.get(0).getId());
         if(tiles.isEmpty()){TextView empty=text("Belum ada aplikasi TV yang boleh dibuka. Pasang aplikasi melalui Play Store pada TV anda.",16,MUTED);grid.addView(empty);}
         appGrid=panel;root.addView(panel,new FrameLayout.LayoutParams(-1,-1));if(!tiles.isEmpty())tiles.get(0).requestFocus();else close.requestFocus();
+        if(!preferences.reducedMotion()){
+            panel.setAlpha(0f);panel.setScaleX(1.08f);panel.setScaleY(1.08f);
+            panel.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(260).setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
+            home.animate().alpha(0f).scaleX(.94f).scaleY(.94f).setDuration(260).setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
+        }else home.setAlpha(0f);
     }
-    private void closeGrid(){if(appGrid!=null){root.removeView(appGrid);appGrid=null;home.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);View back=gridReturn!=null&&gridReturn.isAttachedToWindow()?gridReturn:lastDockFocus;if(back!=null&&back.isAttachedToWindow())back.requestFocus();else focusDock(false);}}
+    private void closeGrid(){
+        if(appGrid==null)return;View panel=appGrid;appGrid=null;
+        panel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);if(panel instanceof ViewGroup)((ViewGroup)panel).setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        home.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        if(!preferences.reducedMotion()&&panel.isAttachedToWindow()){
+            panel.animate().alpha(0f).scaleX(1.08f).scaleY(1.08f).setDuration(200).withEndAction(()->root.removeView(panel)).start();
+            home.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(220).setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
+        }else{root.removeView(panel);home.animate().cancel();home.setAlpha(1f);home.setScaleX(1f);home.setScaleY(1f);}
+        View back=gridReturn!=null&&gridReturn.isAttachedToWindow()?gridReturn:lastDockFocus;if(back!=null&&back.isAttachedToWindow())back.requestFocus();else focusDock(false);
+    }
     private void appOptions(AppsCatalog.App app){
         List<String> pins=new ArrayList<>(preferences.pins());boolean pinned=pins.contains(app.pkg());
         List<String> options=new ArrayList<>();options.add(pinned?"Buang dari dok":"Pin ke dok");if(pinned){options.add("Alih ke kiri");options.add("Alih ke kanan");}options.add("Maklumat aplikasi");
@@ -1007,12 +1039,12 @@ public final class MainActivity extends Activity {
     private void loadWallpaper(){
         final int generation=++reloadGeneration;final String key=wantedWallpaper();final int version=Wallpapers.version;
         wallpaperKey=key;wallpaperVersion=version;
-        if(key.equals(Wallpapers.NONE)){backdrop.show(null,false);return;}
+        if(key.equals(Wallpapers.NONE)){backdrop.show(null,false);Glass.set(null);return;}
         final String uri=preferences.wallpaperUri();
         work.execute(()->{Bitmap decoded=null;boolean customFailed=false;
             try{decoded=decodeWallpaper(key,uri);}catch(Exception e){customFailed=key.equals(Wallpapers.CUSTOM);try{decoded=decodeWallpaper(HomeScene.at(Prayers.days(this),System.currentTimeMillis()),"");}catch(Exception ignored){}}
-            Bitmap ready=decoded;boolean failed=customFailed;
-            handler.post(()->{if(isFinishing()||isDestroyed()||generation!=reloadGeneration)return;backdrop.show(ready,key.equals(Wallpapers.CUSTOM)&&!failed);if(failed)toast("Gambar pilihan tidak dapat dibaca. Wallpaper asal digunakan.");});});
+            Bitmap ready=decoded;boolean failed=customFailed;Bitmap frosted=Glass.blur(decoded);
+            handler.post(()->{if(isFinishing()||isDestroyed()||generation!=reloadGeneration)return;backdrop.show(ready,key.equals(Wallpapers.CUSTOM)&&!failed);Glass.set(frosted);if(failed)toast("Gambar pilihan tidak dapat dibaca. Wallpaper asal digunakan.");});});
     }
     private Bitmap decodeWallpaper(String key,String uri)throws Exception{
         BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;try(InputStream in=wallpaperStream(key,uri)){BitmapFactory.decodeStream(in,null,bounds);}if(bounds.outWidth<=0)throw new java.io.IOException("Fail gambar tidak sah");
@@ -1092,22 +1124,22 @@ public final class MainActivity extends Activity {
     /** Flat focusable surface: a faint fill at rest, a white ring and slight lift when focused. */
     private class Tile extends FrameLayout {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);private final float radius;private Runnable focusAction;
-        boolean round,quiet,dimWhenIdle,outlined,badge;
+        boolean round,quiet,dimWhenIdle,outlined,badge,menu,bare;
         Tile(Context c,float radius){super(c);this.radius=radius;setWillNotDraw(false);setFocusable(true);setFocusableInTouchMode(true);setId(View.generateViewId());setClipChildren(true);setClipToOutline(true);
             setOutlineProvider(new android.view.ViewOutlineProvider(){@Override public void getOutline(View view,android.graphics.Outline outline){outline.setRoundRect(0,0,view.getWidth(),view.getHeight(),round?view.getHeight()/2f:radius);}});
-            setOnFocusChangeListener((v,focused)->{float to=focused&&!quiet?(round?1.08f:1.06f):1f;if(!preferences.reducedMotion())animate().scaleX(to).scaleY(to).setDuration(150).start();else{setScaleX(to);setScaleY(to);}setTranslationZ(focused&&!quiet?dp(8):0);invalidate();if(focused&&focusAction!=null)focusAction.run();});}
+            setOnFocusChangeListener((v,focused)->{float to=focused&&!quiet&&!menu?(bare?1.12f:round?1.08f:1.06f):1f;if(!preferences.reducedMotion())animate().scaleX(to).scaleY(to).setDuration(150).start();else{setScaleX(to);setScaleY(to);}setTranslationZ(focused&&!quiet&&!menu&&!bare?dp(8):0);invalidate();if(focused&&focusAction!=null)focusAction.run();});}
         void setFocusAction(Runnable callback){focusAction=callback;}
         private float corner(){return round?getHeight()/2f:radius;}
         @Override protected void onDraw(Canvas canvas){
-            int fill=isFocused()?(quiet?0x1FFFFFFF:0x29FFFFFF):outlined?0x17FFFFFF:(round||quiet?0x00000000:0x14FFFFFF);
+            int fill=menu||bare?(isFocused()?(menu?0x40FFFFFF:0x24FFFFFF):0):isFocused()?(quiet?0x1FFFFFFF:0x29FFFFFF):outlined?0x17FFFFFF:(round||quiet?0x00000000:0x14FFFFFF);
             if(fill!=0){paint.setStyle(Paint.Style.FILL);paint.setColor(fill);canvas.drawRoundRect(0,0,getWidth(),getHeight(),corner(),corner(),paint);}
             if(outlined&&!isFocused()){paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(Math.max(1,u(1)));paint.setColor(0x1FFFFFFF);float i=paint.getStrokeWidth()/2;canvas.drawRoundRect(i,i,getWidth()-i,getHeight()-i,corner(),corner(),paint);}
         }
         @Override protected void dispatchDraw(Canvas canvas){
             super.dispatchDraw(canvas);float r=corner();
             if(dimWhenIdle&&!isFocused()){paint.setStyle(Paint.Style.FILL);paint.setColor(0x47000000);canvas.drawRoundRect(0,0,getWidth(),getHeight(),r,r,paint);}
-            if(badge){paint.setStyle(Paint.Style.FILL);paint.setColor(ACCENT);float br=getWidth()*.13f;canvas.drawCircle(getWidth()-br*1.4f,br*1.4f,br,paint);}
-            if(isFocused()){paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(quiet?1.5f:2.5f));paint.setColor(quiet?0xB3FFFFFF:WHITE);float inset=paint.getStrokeWidth()/2;canvas.drawRoundRect(inset,inset,getWidth()-inset,getHeight()-inset,r,r,paint);}
+            if(badge){paint.setStyle(Paint.Style.FILL);paint.setColor(ACCENT);float br=Math.min(getWidth(),getHeight())*.13f;canvas.drawCircle(getWidth()-br*1.4f,br*1.4f,br,paint);}
+            if(isFocused()&&!menu&&!bare){paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(quiet?1.5f:2.5f));paint.setColor(quiet?0xB3FFFFFF:WHITE);float inset=paint.getStrokeWidth()/2;canvas.drawRoundRect(inset,inset,getWidth()-inset,getHeight()-inset,r,r,paint);}
         }
     }
     /** Five rounded chips ("Subuh 5:41"); the next prayer is filled. One focus stop opens the zone picker. */
