@@ -12,6 +12,10 @@ on:
         description: Also print key screenshots into the job log (base64)
         type: boolean
         default: false
+      screenshot_names:
+        description: Space-separated screenshot names to print (with log_screenshots)
+        type: string
+        default: rest-preview dream
 permissions:
   contents: read
 jobs:
@@ -87,7 +91,7 @@ jobs:
         if: always() && inputs.log_screenshots
         run: |
           [ -f native-preview/native-report.json ] && python3 -c "import json;r=json.load(open('native-preview/native-report.json'));print('REPORT',json.dumps({k:r.get(k) for k in ('status','restScreen','error')}))"
-          for f in rest-preview dream; do
+          for f in ${{ inputs.screenshot_names || 'rest-preview dream' }}; do
             [ -f "native-preview/$f.png" ] || continue
             echo "=== SCREENSHOT $f"; base64 -w 900 "native-preview/$f.png"; echo; echo "=== END $f"
           done
