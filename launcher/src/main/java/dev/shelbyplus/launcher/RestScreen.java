@@ -121,7 +121,7 @@ final class RestScreen extends FrameLayout {
         updateCountdown(now);
         chips.removeAllViews();
         for(Prayers.Time t:p.times()){TextView chip=text(14,0xFFAAB4B6,"sans-serif");chip.setText(t.label()+" "+t.display());chip.setPadding(u(14),u(8),u(14),u(8));
-            boolean on=t.epochMillis()==nextAt;GradientDrawable g=new GradientDrawable();g.setCornerRadius(u(16));g.setColor(0x47000000);g.setStroke(Math.max(1,u(1)),on?ACCENT:0x1AFFFFFF);chip.setBackground(g);if(on)chip.setTextColor(WHITE);
+            boolean on=nextAt>0&&t.label().equals(p.nextLabel()); // tomorrow's Subuh matches today's chip by nameGradientDrawable g=new GradientDrawable();g.setCornerRadius(u(16));g.setColor(0x47000000);g.setStroke(Math.max(1,u(1)),on?ACCENT:0x1AFFFFFF);chip.setBackground(g);if(on)chip.setTextColor(WHITE);
             LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-2,-2);if(chips.getChildCount()>0)cp.leftMargin=u(10);chips.addView(chip,cp);}
         Weather.Now w=p.zone().isEmpty()?null:Weather.cached(c,p.zone());
         if(w!=null){set(temp,w.temp()+"°");set(cond,WeatherInfo.describe(w.code())+"  ·  "+w.place());}else{set(temp,"");set(cond,"");}
