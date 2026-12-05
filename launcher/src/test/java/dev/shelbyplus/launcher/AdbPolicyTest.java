@@ -56,5 +56,7 @@ public class AdbPolicyTest {
         for(String bad:new String[]{"","emoji \uD83D\uDE00","line\nbreak"})try{AdbPolicy.inputText(bad);fail(bad);}catch(IllegalArgumentException expected){}
         assertEquals("input keyevent 66",AdbPolicy.inputKey("enter"));assertEquals("input keyevent 19",AdbPolicy.inputKey("up"));
         try{AdbPolicy.inputKey("power");fail();}catch(IllegalArgumentException expected){}
+        try{AdbPolicy.inputKey("sleep");fail();}catch(IllegalArgumentException expected){} // the phone cannot switch the TV off
+        assertEquals("input keyevent 223",AdbPolicy.SLEEP);
     }
 }

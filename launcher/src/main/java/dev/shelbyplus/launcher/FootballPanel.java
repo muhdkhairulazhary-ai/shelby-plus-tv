@@ -39,11 +39,12 @@ final class FootballPanel {
     /** Builds the favourite-team card, then the fixed pill slots, into {@code row}; hidden slots appear when data arrives. */
     List<? extends View> pills(LinearLayout row,Runnable onChanged){
         changed=onChanged;
-        teamCard=new TeamCard();row.addView(teamCard,new LinearLayout.LayoutParams(u(590),u(92)));
-        for(int i=0;i<PILLS;i++){Pill pill=new Pill();LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,u(76));p.leftMargin=u(14);row.addView(pill,p);pills.add(pill);}
+        for(int i=0;i<PILLS;i++){Pill pill=new Pill();LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,u(76));if(i>0)p.leftMargin=u(14);row.addView(pill,p);pills.add(pill);}
         render();return pills;
     }
-    View first(){return teamCard!=null?teamCard:pills.isEmpty()?null:pills.get(0);}
+    /** The favourite-team card, shown as a Home widget (between the prayer and weather widgets). */
+    View teamWidget(){if(teamCard==null)teamCard=new TeamCard();return teamCard;}
+    View first(){return pills.isEmpty()?null:pills.get(0);}
     View firstPill(){return pills.isEmpty()?null:pills.get(0);}
     void refresh(){repository.refresh(false,this::render);team.refresh(false,this::render);render();}
     void close(){if(details!=null)details.dismiss();if(teamDetails!=null)teamDetails.dismiss();repository.close();team.close();logos.close();}
