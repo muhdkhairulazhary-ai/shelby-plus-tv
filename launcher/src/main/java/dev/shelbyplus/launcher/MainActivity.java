@@ -176,7 +176,8 @@ public final class MainActivity extends Activity {
     private HorizontalScrollView rowScroll(LinearLayout row){
         HorizontalScrollView scroll=new HorizontalScrollView(this);scroll.setHorizontalScrollBarEnabled(false);scroll.setFillViewport(false);scroll.setFocusable(false);scroll.setClipToPadding(false);scroll.setClipChildren(false);
         row.setPadding(u(10),u(8),u(10),u(8));row.setClipChildren(false);row.setClipToPadding(false);
-        scroll.setOnScrollChangeListener((v,x,y,ox,oy)->{for(int i=0;i<row.getChildCount();i++)row.getChildAt(i).invalidate();}); // glass follows the scrollscroll.addView(row,new HorizontalScrollView.LayoutParams(-2,-1));return scroll;
+        scroll.setOnScrollChangeListener((v,x,y,ox,oy)->{for(int i=0;i<row.getChildCount();i++)row.getChildAt(i).invalidate();}); /* glass follows the scroll */
+        scroll.addView(row,new HorizontalScrollView.LayoutParams(-2,-1));return scroll;
     }
     private void buildHome(){
         backdrop=new Backdrop(this);root=backdrop;setContentView(root);
