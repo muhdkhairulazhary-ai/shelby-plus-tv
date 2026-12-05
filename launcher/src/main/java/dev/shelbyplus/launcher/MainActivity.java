@@ -252,9 +252,9 @@ public final class MainActivity extends Activity {
         LinearLayout col=vertical();LinearLayout.LayoutParams cp=lp(0,-2);cp.weight=1;cp.leftMargin=u(12);wx.addView(col,cp);
         weatherCond=utext("",15,WHITE);weatherCond.setMaxLines(2);col.addView(weatherCond);weatherSub=utext("",13,MUTED);weatherSub.setMaxLines(2);LinearLayout.LayoutParams sp=lp(-2,-2);sp.topMargin=u(3);col.addView(weatherSub,sp);
         forecast=horizontal();LinearLayout.LayoutParams fcp=lp(-1,-2);fcp.topMargin=u(16);card.addView(forecast,fcp);
-        for(int i=0;i<4;i++){LinearLayout col=vertical();col.setGravity(Gravity.CENTER_HORIZONTAL);TextView d=utext("",12,MUTED);col.addView(d);
-            WeatherIcon ic=new WeatherIcon(this);LinearLayout.LayoutParams ip=lp(u(26),u(26));ip.topMargin=u(4);col.addView(ic,ip);TextView t=utext("",13,WHITE);LinearLayout.LayoutParams tp2=lp(-2,-2);tp2.topMargin=u(3);col.addView(t,tp2);
-            forecast.addView(col,new LinearLayout.LayoutParams(0,-2,1));}
+        for(int i=0;i<4;i++){LinearLayout fc=vertical();fc.setGravity(Gravity.CENTER_HORIZONTAL);TextView d=utext("",12,MUTED);fc.addView(d);
+            WeatherIcon ic=new WeatherIcon(this);LinearLayout.LayoutParams ip=lp(u(26),u(26));ip.topMargin=u(4);fc.addView(ic,ip);TextView t=utext("",13,WHITE);LinearLayout.LayoutParams tp2=lp(-2,-2);tp2.topMargin=u(3);fc.addView(t,tp2);
+            forecast.addView(fc,new LinearLayout.LayoutParams(0,-2,1));}
         View line=new View(this);line.setBackgroundColor(0x1AFFFFFF);LinearLayout.LayoutParams ln=lp(-1,Math.max(1,u(1)));ln.topMargin=u(16);ln.bottomMargin=u(16);card.addView(line,ln);ramadanViews.add(line);
         ramadanLabel=utext("RAMADAN",11,MUTED);ramadanLabel.setLetterSpacing(.18f);card.addView(ramadanLabel);
         LinearLayout ram=horizontal();ram.setGravity(Gravity.BOTTOM);LinearLayout.LayoutParams rp=lp(-1,-2);rp.topMargin=u(6);card.addView(ram,rp);
