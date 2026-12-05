@@ -608,6 +608,8 @@ class NativeSmoke:
         self.report["animation"] = {"focused": label, "videoFrames": len(got), "motion": motion}
         self.shell("input", "keyevent", "KEYCODE_HOME")
         time.sleep(1.5)
+        self.shell("am", "start", "-W", "-n", COMPONENT)
+        time.sleep(1.5)
 
     def rest_screen_checks(self):
         # Preview from Settings (same view as the screensaver); any key closes it.
