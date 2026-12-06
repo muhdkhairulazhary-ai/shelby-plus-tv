@@ -50,6 +50,7 @@ public class TvParseTest {
         assertEquals("settings put secure screensaver_components dev.shelbyplus.launcher/.ShelbyDream",AdbPolicy.setting("secure","screensaver_components","dev.shelbyplus.launcher/.ShelbyDream"));
         assertEquals("settings put secure screensaver_components com.google.android.apps.tv.dreamx/.service.Backdrop",AdbPolicy.setting("secure","screensaver_components","com.google.android.apps.tv.dreamx/.service.Backdrop"));
         for(String bad:new String[]{"x/.A;reboot","x/.A b","/.A",""})try{AdbPolicy.setting("secure","screensaver_components",bad);fail(bad);}catch(IllegalArgumentException expected){}
-        assertEquals(6,AdbPolicy.grants("dev.shelbyplus.launcher",33).size());assertEquals(5,AdbPolicy.grants("dev.shelbyplus.launcher",30).size());
+        assertEquals(7,AdbPolicy.grants("dev.shelbyplus.launcher",33).size());assertEquals(6,AdbPolicy.grants("dev.shelbyplus.launcher",30).size());
+        assertTrue(AdbPolicy.grants("dev.shelbyplus.launcher",33).contains("cmd notification allow_listener dev.shelbyplus.launcher/dev.shelbyplus.launcher.MediaWatcher"));
     }
 }

@@ -133,7 +133,9 @@ final class FootballPanel {
             LinearLayout bottom=new LinearLayout(activity);bottom.setGravity(Gravity.CENTER_VERTICAL);table=label(12,MUTED,"sans-serif");bottom.addView(table);
             LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(u(66),u(8));fp.leftMargin=u(8);bottom.addView(form,fp);
             LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.topMargin=u(8);addView(bottom,bp);
-            setOnClickListener(v->showTeam());
+            // Around kickoff (30 min before to 2.5 h after) OK opens the chosen watching app; otherwise, and on long-press, the team details.
+            setOnClickListener(v->{if(!watchMatch())showTeam();});
+            setOnLongClickListener(v->{showTeam();return true;});
         }
         private TextView side(LinearLayout parent,Crest crest){
             LinearLayout col=new LinearLayout(activity);col.setOrientation(VERTICAL);col.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -155,7 +157,8 @@ final class FootballPanel {
                 if(f==s.next()){
                     changed(big,f.timeConfirmed()?FootballData.time(f.kickoff()):"vs");
                     changed(line,TeamData.when(f.kickoff(),f.timeConfirmed(),now)+"  ·  "+f.competition());
-                    boolean started=f.kickoff()<=now;changed(accent,started?"Sedang / baru berlangsung":f.timeConfirmed()?TeamData.countdown(f.kickoff(),now):"Masa belum disahkan");
+                    boolean started=f.kickoff()<=now;String app=liveWindow(f,now)?watchAppName():null;
+                    changed(accent,app!=null?"▶ OK tonton di "+app:started?"Sedang / baru berlangsung":f.timeConfirmed()?TeamData.countdown(f.kickoff(),now):"Masa belum disahkan");
                     desc="Pasukan kegemaran "+me+". Seterusnya: "+f.home()+" lawan "+f.away()+", "+line.getText()+(f.timeConfirmed()?", "+FootballData.time(f.kickoff()):"")+".";
                 }else{
                     changed(big,f.homeScore()+" – "+f.awayScore());
@@ -180,6 +183,16 @@ final class FootballPanel {
         }
     }
     void openTeam(){showTeam();}
+    private static boolean liveWindow(TeamData.Fixture f,long now){return f!=null&&f.timeConfirmed()&&now>=f.kickoff()-30*60_000L&&now<=f.kickoff()+150*60_000L;}
+    /** The chosen app's label when it is still installed, else null. */
+    private String watchAppName(){
+        String pkg=preferences.matchApp();if(pkg.isEmpty())return null;
+        try{android.content.pm.PackageManager pm=activity.getPackageManager();return pm.getApplicationLabel(pm.getApplicationInfo(pkg,0)).toString();}catch(Exception e){return null;}
+    }
+    private boolean watchMatch(){
+        TeamData.Fixture f=TeamRepository.cachedNext(activity);if(!liveWindow(f,System.currentTimeMillis())||watchAppName()==null)return false;
+        return AppsCatalog.launch(activity,preferences.matchApp());
+    }
     private void showTeam(){
         teamDetails=new Dialog(activity);teamDetails.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout box=vertical();box.setBackgroundColor(0xFF111619);box.setPadding(dp(24),dp(20),dp(24),dp(18));

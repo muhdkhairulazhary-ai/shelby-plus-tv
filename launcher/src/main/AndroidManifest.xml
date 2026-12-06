@@ -65,6 +65,9 @@
         <receiver android:name=".AzanAlarmReceiver" android:exported="false" />
         <receiver android:name=".UpdateReceiver" android:exported="false" />
         <receiver android:name=".SleepTimer" android:exported="false" />
+        <service android:name=".MediaWatcher" android:exported="true" android:label="Shelby+ Teruskan menonton" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
+        </service>
         <receiver android:name=".AzanSystemReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
