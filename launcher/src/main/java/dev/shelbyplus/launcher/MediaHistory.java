@@ -49,6 +49,9 @@ final class MediaHistory {
             seen.put(pkg,new JSONObject().put("title",!title.isEmpty()).put("art",bitmap!=null).put("resume",resume!=null).put("at",System.currentTimeMillis()));
             prefs(app).edit().putString("seen",seen.toString()).apply();}catch(Exception ignored){}
         if(title.isEmpty())return;
+        // Removed by the owner: stays away until the app plays something else.
+        if(title.equals(prefs(app).getString("hidden."+pkg,null)))return;
+        prefs(app).edit().remove("hidden."+pkg).apply();
         boolean playing=s!=null&&(s.getState()==PlaybackState.STATE_PLAYING||s.getState()==PlaybackState.STATE_PAUSED||s.getState()==PlaybackState.STATE_BUFFERING);
         if(!playing&&s!=null&&s.getState()!=PlaybackState.STATE_STOPPED)return;
         // Save at most every 15 s per app unless the title changed.
@@ -74,7 +77,11 @@ final class MediaHistory {
         try{for(Entry e:list)a.put(new JSONObject().put("pkg",e.pkg()).put("title",e.title()).put("sub",e.subtitle()).put("pos",e.position()).put("dur",e.duration()).put("at",e.at()).put("art",e.art()).put("resume",e.resume()));}catch(Exception ignored){}
         prefs(c).edit().putString("list",a.toString()).apply();
     }
-    static void hide(Context c,String pkg){List<Entry> l=load(c);l.removeIf(e->e.pkg().equals(pkg));save(c,l);art(c,pkg).delete();}
+    static synchronized void hide(Context c,String pkg){
+        List<Entry> l=load(c);String title=null;for(Entry e:l)if(e.pkg().equals(pkg))title=e.title();
+        if(title!=null)prefs(c).edit().putString("hidden."+pkg,title).apply();
+        l.removeIf(e->e.pkg().equals(pkg));save(c,l);art(c,pkg).delete();
+    }
     static Bitmap image(Context c,String pkg){File f=art(c,pkg);return f.exists()?BitmapFactory.decodeFile(f.getPath()):null;}
     /** Back into the app: its own "now playing" screen when the session offered one, else the app's start page. */
     static boolean open(Context c,String pkg){

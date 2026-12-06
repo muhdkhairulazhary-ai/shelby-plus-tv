@@ -387,7 +387,8 @@ public final class MainActivity extends Activity {
             handler.post(()->{watchLoading=false;if(isFinishing()||isDestroyed())return;renderWatch(items);});});
     }
     private void renderWatch(List<WatchNext.Item> items){
-        StringBuilder sig=new StringBuilder();for(WatchNext.Item i:items)sig.append(i.pkg()).append(i.id()).append(':').append(Math.round(i.progress()*100)).append(i.title()).append(i.subtitle()).append(';');
+        // "v:" so an empty list differs from the reset value "" (else turning the row off or removing the last card did nothing).
+        StringBuilder sig=new StringBuilder("v:");for(WatchNext.Item i:items)sig.append(i.pkg()).append(i.id()).append(':').append(Math.round(i.progress()*100)).append(i.title()).append(i.subtitle()).append(';');
         if(sig.toString().equals(watchSignature))return;watchSignature=sig.toString();
         View focused=getCurrentFocus();Object focusTag=focused!=null&&watchCards.contains(focused)?focused.getTag():null;
         watchItems=items;watchRow.removeAllViews();watchCards.clear();watchImages.clear();
