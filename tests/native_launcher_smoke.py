@@ -959,6 +959,8 @@ def main() -> int:
             try:
                 smoke.screenshot("failure")
                 (smoke.out / "logcat.txt").write_text(smoke.run("logcat", "-d", "-t", "500"), encoding="utf-8")
+                print("--- crash buffer ---\n" + smoke.run("logcat", "-d", "-b", "crash")[-6000:], file=sys.stderr)
+                print("--- launcher log ---\n" + "\n".join(l for l in smoke.run("logcat", "-d", "-t", "800").splitlines() if "shelby" in l.lower() or "AndroidRuntime" in l)[-6000:], file=sys.stderr)
             except Exception as evidence_error:
                 smoke.report["evidenceError"] = str(evidence_error)
         print(f"Native launcher smoke FAILED: {exc}", file=sys.stderr)
