@@ -77,7 +77,7 @@ public final class MainActivity extends Activity {
     private static final int DOCK_APPS=9;
     private TextView clock,date,heroEyebrow,heroTitle,heroTime,heroLeft,footballSub,weatherLabel,weatherTemp,weatherCond,weatherSub,ramadanLabel,ramadanValue,ramadanNote;
     private LinearLayout heroMeta,today,footballRow,menuBar;private TextView barPrayer,barTemp;private WeatherIcon barWeather;
-    private WeatherIcon weatherIcon;private ProgressLine ramadanBar;private LinearLayout forecast;private boolean ramadanSoon;
+    private WeatherFx weatherFx;private long fxPreviewUntil;private WeatherIcon weatherIcon;private ProgressLine ramadanBar;private LinearLayout forecast;private boolean ramadanSoon;
     private View lastPill,remoteButton,gridReturn,lastWatch;
     private LinearLayout heroRow;private View footballTitle,footballScroll,controlButton,searchButton;private ControlCenter controlCenter;private Spotlight spotlight;private ZoomCard zoom;
     private TextView watchTitle,watchSubtitle;
@@ -131,9 +131,13 @@ public final class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this);scroll.addView(trace);scroll.setFocusable(true);scroll.setOnClickListener(v->safeIntent(new Intent(Settings.ACTION_SETTINGS),null));box.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         setContentView(box);scroll.requestFocus();
     }
-    @Override protected void onResume(){super.onResume();if(failed)return;Screenshots.home=this::captureHome;{String z=Prayers.zone(this);if(!z.isEmpty())Weather.refresh(this,z,this::updateClockAndPrayer);}resumed=true;lastInput=android.os.SystemClock.elapsedRealtime();returnZoom();handler.removeCallbacks(tick);handler.post(tick);Prayers.ensureFresh(this,this::updateClockAndPrayer);football.refresh();refreshWatch();}
-    @Override protected void onPause(){homeFront=false;if(failed){super.onPause();return;}resumed=false;handler.removeCallbacks(tick);super.onPause();}
-    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elapsedRealtime();if(clockSaver!=null)hideClockSaver();if(azanOverlay!=null)return;closeControl();closeSpotlight();if(settingsPanel!=null)closeSettings();if(appGrid!=null)closeGrid();focusDock(true);}
+    @Override protected void onResume(){super.onResume();if(failed)return;Screenshots.home=this::captureHome;{String z=Prayers.zone(this);if(!z.isEmpty())Weather.refresh(this,z,this::updateClockAndPrayer);}resumed=true;lastInput=android.os.SystemClock.elapsedRealtime();returnZoom();if(weatherFx!=null)weatherFx.start();handler.removeCallbacks(tick);handler.post(tick);Prayers.ensureFresh(this,this::updateClockAndPrayer);football.refresh();refreshWatch();}
+    @Override protected void onPause(){homeFront=false;if(failed){super.onPause();return;}if(weatherFx!=null)weatherFx.stop();resumed=false;handler.removeCallbacks(tick);super.onPause();}
+    @Override protected void onNewIntent(Intent intent){
+        // Preview of the weather effect (used by the emulator check): rain / storm / stars, until the next weather update.
+        String fx=intent==null?null:intent.getStringExtra("weatherfx");
+        if(fx!=null&&weatherFx!=null)try{WeatherFx.Mode m=WeatherFx.Mode.valueOf(fx.toUpperCase(Locale.ROOT));weatherFx.set(m);fxPreviewUntil=m==WeatherFx.Mode.NONE?0:android.os.SystemClock.elapsedRealtime()+60_000;}catch(IllegalArgumentException ignored){}
+super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elapsedRealtime();if(clockSaver!=null)hideClockSaver();if(azanOverlay!=null)return;closeControl();closeSpotlight();if(settingsPanel!=null)closeSettings();if(appGrid!=null)closeGrid();focusDock(true);}
     @Override public void onBackPressed(){if(failed){super.onBackPressed();return;}if(azanOverlay!=null)AzanService.stop(this);else if(controlCenter!=null)closeControl();else if(spotlight!=null)closeSpotlight();else if(tvPanel!=null)tvPanel.back();else if(settingsPanel!=null)settingsPanel.back();else if(appGrid!=null)closeGrid();else if(macDock!=null&&macDock.first()!=null)macDock.first().requestFocus();}
     @Override public boolean onKeyDown(int code,KeyEvent event){if(failed)return super.onKeyDown(code,event);if(code==KeyEvent.KEYCODE_SEARCH&&azanOverlay==null&&settingsPanel==null){if(spotlight==null)showSpotlight();return true;}
         if(code==KeyEvent.KEYCODE_MENU&&azanOverlay==null){closeControl();closeSpotlight();if(settingsPanel!=null)closeSettings();else showSettings();return true;}return super.onKeyDown(code,event);}
@@ -182,6 +186,7 @@ public final class MainActivity extends Activity {
     }
     private void buildHome(){
         backdrop=new Backdrop(this);root=backdrop;setContentView(root);
+        weatherFx=new WeatherFx(this,unit);root.addView(weatherFx,new FrameLayout.LayoutParams(-1,-1)); // over the wallpaper, under everything else
         home=vertical();home.setClipChildren(false);home.setClipToPadding(false);root.addView(home,new FrameLayout.LayoutParams(-1,-1));
         root.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->applySafeArea(r-l,b-t));
 
@@ -341,8 +346,9 @@ public final class MainActivity extends Activity {
         if(w!=null&&w.fresh(now)){
             setTextChanged(weatherTemp,w.temp()+"°");setTextChanged(weatherCond,WeatherInfo.describe(w.code()));
             setTextChanged(weatherSub,"Maks "+w.max()+"°"+(w.rain()>=0?"  ·  Hujan "+w.rain()+"%":""));weatherIcon.set(WeatherInfo.icon(w.code()),w.day());
+            if(android.os.SystemClock.elapsedRealtime()>fxPreviewUntil)weatherFx.set(preferences.weatherFx()&&!preferences.reducedMotion()?WeatherFx.mode(w.code(),w.day()):WeatherFx.Mode.NONE);
             setTextChanged(barTemp,w.temp()+"°");barWeather.set(WeatherInfo.icon(w.code()),w.day());barWeather.setVisibility(View.VISIBLE);
-        }else{setTextChanged(weatherTemp,"—");setTextChanged(weatherCond,zone.isEmpty()?"Pilih zon dahulu":"Menunggu data");setTextChanged(weatherSub,zone.isEmpty()?"":"Open-Meteo");weatherIcon.set("cloud",true);setTextChanged(barTemp,"");barWeather.setVisibility(View.GONE);}
+        }else{setTextChanged(weatherTemp,"—");setTextChanged(weatherCond,zone.isEmpty()?"Pilih zon dahulu":"Menunggu data");setTextChanged(weatherSub,zone.isEmpty()?"":"Open-Meteo");weatherIcon.set("cloud",true);setTextChanged(barTemp,"");barWeather.setVisibility(View.GONE);if(android.os.SystemClock.elapsedRealtime()>fxPreviewUntil)weatherFx.set(WeatherFx.Mode.NONE);}
         // Forecast: tomorrow onwards (day name, icon, high).
         List<int[]> days=zone.isEmpty()?new ArrayList<>():Weather.days(this,zone);forecast.setVisibility(days.isEmpty()?View.GONE:View.VISIBLE);
         String[] names={"Isn","Sel","Rab","Kha","Jum","Sab","Ahd"};int dow=ZonedDateTime.now(PrayerTimes.ZONE).getDayOfWeek().getValue(); // 1=Isnin
@@ -792,6 +798,7 @@ public final class MainActivity extends Activity {
             List<SettingsPanel.Row> r=new ArrayList<>();String wmode=preferences.wallpaperMode();
             r.add(SettingsPanel.Row.of("Wallpaper",wmode.equals(Wallpapers.AUTO)?"Automatik ikut waktu solat":wmode.equals(Wallpapers.CUSTOM)?"Gambar sendiri":wmode.equals(Wallpapers.NONE)?"Latar gelap biasa":Character.toUpperCase(wmode.charAt(0))+wmode.substring(1),this::chooseWallpaper));
             r.add(SettingsPanel.Row.of("Ruang tepi skrin",preferences.screenMargin()+"%  ·  tambah jika paparan terpotong",()->new AlertDialog.Builder(this).setTitle("Ruang tepi skrin").setSingleChoiceItems(new String[]{"3% — lebih luas","5% — biasa","7% — lebih ruang tepi"},preferences.screenMargin()==3?0:preferences.screenMargin()==5?1:2,(choice,which)->{preferences.screenMargin(new int[]{3,5,7}[which]);applySafeArea(root.getWidth(),root.getHeight());choice.dismiss();}).setNegativeButton("Batal",null).show()));
+            r.add(SettingsPanel.Row.toggle("Kesan cuaca (hujan, bintang malam)",preferences.weatherFx(),()->{preferences.weatherFx(!preferences.weatherFx());updateClockAndPrayer();refreshSettings();}));
             r.add(SettingsPanel.Row.of("Semak Teruskan menonton","Dari mana kad Teruskan menonton datang",this::watchDiagnostics));
             r.add(SettingsPanel.Row.toggle("Jam 24 jam",preferences.clock24(),()->{preferences.toggle("clock24");updateClockAndPrayer();refreshSettings();}));
             r.add(SettingsPanel.Row.of("Mod jam",preferences.clockSaver()==0?"Mati":"Selepas "+preferences.clockSaver()+" minit tanpa remote",()->{int[] options={0,5,10,30};int at=2;for(int i=0;i<options.length;i++)if(options[i]==preferences.clockSaver())at=i;

@@ -591,6 +591,17 @@ class NativeSmoke:
             raise AssertionError("BACK did not close Spotlight")
         self.report["spotlight"] = {"found": "Play Store", "closedWithBack": True}
 
+    def weather_fx_preview(self):
+        # Rain over the wallpaper (the emulator has no rain, so ask Home to preview it); back to normal after.
+        self.shell("am", "start", "-W", "-n", COMPONENT, "--es", "weatherfx", "rain")
+        time.sleep(2.0)
+        self.screenshot("weather-rain")
+        self.shell("am", "start", "-W", "-n", COMPONENT, "--es", "weatherfx", "stars")
+        time.sleep(1.5)
+        self.screenshot("weather-stars")
+        self.shell("am", "start", "-W", "-n", COMPONENT, "--es", "weatherfx", "none")
+        time.sleep(0.5)
+
     def animation_record(self):
         # Record opening an app from the dock (system animations are off on this emulator, as on many TVs)
         # and keep a few frames, so the zoom can be seen. Soft: skipped without screenrecord/ffmpeg.
@@ -827,6 +838,7 @@ class NativeSmoke:
         self.football_checks()
         self.control_center_checks()
         self.spotlight_checks()
+        self.weather_fx_preview()
         self.animation_record()
         self.key("KEYCODE_MENU")
         self.wait_for("Tetapan", "settings")
@@ -912,7 +924,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.18.0", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.19.0", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:

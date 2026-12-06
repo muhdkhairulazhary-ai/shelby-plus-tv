@@ -38,7 +38,7 @@ import java.util.Random;
 final class RestScreen extends FrameLayout {
     private static final int WHITE=0xFFF2F4F3,MUTED=0xFF9AA5A7,ACCENT=0xFFD0F590;
     private final float unit;private final LauncherPreferences preferences;private final Handler handler=new Handler(Looper.getMainLooper());
-    private final ImageView scene;private final FrameLayout content;
+    private final ImageView scene;private final FrameLayout content;private final WeatherFx fx;
     private final TextView clock,date,hijri,nextName,nextTime,nextLeft,temp,cond,matchTitle,matchSub,brand;
     private final LinearLayout chips,match;private final View dot;private final Crest home,away;
     private ValueAnimator pan;private String sceneKey="";private long lastData,lastDrift;private final Random random=new Random();private boolean running;
@@ -48,6 +48,7 @@ final class RestScreen extends FrameLayout {
         unit=Math.min(c.getResources().getDisplayMetrics().heightPixels/720f,c.getResources().getDisplayMetrics().widthPixels/1280f);
         preferences=new LauncherPreferences(c);setBackgroundColor(0xFF05080A);setContentDescription("Skrin rehat Shelby+");
         scene=new ImageView(c);scene.setScaleType(ImageView.ScaleType.CENTER_CROP);scene.setAlpha(.82f);addView(scene,new LayoutParams(-1,-1));
+        fx=new WeatherFx(c,unit);addView(fx,new LayoutParams(-1,-1));
         View veil=new View(c);veil.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,new int[]{0x99000000,0x26000000,0x40000000}));addView(veil,new LayoutParams(-1,-1));
         content=new FrameLayout(c);addView(content,new LayoutParams(-1,-1));
         // Clock, date, next prayer (left).
@@ -92,12 +93,12 @@ final class RestScreen extends FrameLayout {
     private static void set(TextView t,CharSequence s){if(!TextUtils.equals(t.getText(),s))t.setText(s);}
 
     void start(){
-        if(running)return;running=true;lastData=0;handler.post(this::tick);
+        if(running)return;running=true;lastData=0;handler.post(this::tick);fx.start();
         if(!preferences.reducedMotion()){pan=ValueAnimator.ofFloat(0,1);pan.setDuration(90_000);pan.setRepeatMode(ValueAnimator.REVERSE);pan.setRepeatCount(ValueAnimator.INFINITE);pan.setInterpolator(new LinearInterpolator());
             pan.addUpdateListener(a->{float f=(float)a.getAnimatedValue();scene.setScaleX(1.06f+.05f*f);scene.setScaleY(1.06f+.05f*f);scene.setTranslationX(u(-30+60*f));});pan.start();}
         else{scene.setScaleX(1.06f);scene.setScaleY(1.06f);}
     }
-    void stop(){running=false;handler.removeCallbacksAndMessages(null);if(pan!=null)pan.cancel();}
+    void stop(){fx.stop();running=false;handler.removeCallbacksAndMessages(null);if(pan!=null)pan.cancel();}
 
     private void tick(){
         if(!running)return;long now=System.currentTimeMillis();
@@ -139,6 +140,7 @@ final class RestScreen extends FrameLayout {
             boolean on=nextAt>0&&t.label().equals(p.nextLabel());/* by name: tomorrow's Subuh */GradientDrawable g=new GradientDrawable();g.setCornerRadius(u(16));g.setColor(0x47000000);g.setStroke(Math.max(1,u(1)),on?ACCENT:0x1AFFFFFF);chip.setBackground(g);if(on)chip.setTextColor(WHITE);
             LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-2,-2);if(chips.getChildCount()>0)cp.leftMargin=u(10);chips.addView(chip,cp);}
         Weather.Now w=p.zone().isEmpty()?null:Weather.cached(c,p.zone());
+        fx.set(w!=null&&preferences.weatherFx()&&!preferences.reducedMotion()?WeatherFx.mode(w.code(),w.day()):WeatherFx.Mode.NONE);
         if(w!=null){set(temp,w.temp()+"°");set(cond,WeatherInfo.describe(w.code())+"  ·  "+w.place());}else{set(temp,"");set(cond,"");}
         matchCard(c,now);
     }

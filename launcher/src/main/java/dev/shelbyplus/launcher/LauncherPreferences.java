@@ -16,6 +16,8 @@ final class LauncherPreferences {
     void screenMargin(int percent){if(percent!=3&&percent!=5&&percent!=7)throw new IllegalArgumentException("Unsupported screen margin");preferences.edit().putInt("screenMargin",percent).apply();}
     boolean wallpaper(){return preferences.getBoolean("wallpaper",true);}
     boolean clock24(){return preferences.getBoolean("clock24",false);}
+    boolean weatherFx(){return preferences.getBoolean("weatherFx",true);}
+    void weatherFx(boolean on){preferences.edit().putBoolean("weatherFx",on).apply();}
     boolean reducedMotion(){return preferences.getBoolean("reducedMotion",false);}
     String wallpaperUri(){return preferences.getString("wallpaperUri","");}
     void wallpaperUri(String uri){preferences.edit().putString("wallpaperUri",uri).putBoolean("wallpaper",true).apply();}
