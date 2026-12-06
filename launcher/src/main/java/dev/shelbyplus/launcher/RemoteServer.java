@@ -47,6 +47,7 @@ final class RemoteServer {
     private List<AppsCatalog.App> apps=new ArrayList<>();
     private long appsLoaded;
     private final Map<String,byte[]> icons=new HashMap<>();
+    private long lastConsent;
 
     private RemoteServer(Context context){
         app=context.getApplicationContext();preferences=new LauncherPreferences(app);
@@ -103,6 +104,8 @@ final class RemoteServer {
     private void route(RemoteHttp.Request r,OutputStream out)throws Exception{
         String path=r.path();
         if(r.method().equals("GET")&&(path.equals("/")||path.equals("/index.html"))){page(out);return;}
+        // Home-screen app (PWA): manifest and icons, public like the page itself.
+        if(r.method().equals("GET")&&(path.equals("/manifest.webmanifest")||path.equals("/icon-180.png")||path.equals("/icon-512.png"))){asset(path.substring(1),out);return;}
         if(r.method().equals("POST")&&path.equals("/api/pair")){pair(r,out);return;}
         boolean authed=pairing.valid(r.cookie("shelby"));
         if(r.method().equals("GET")&&path.equals("/api/state")){json(out,authed?200:401,authed?state():new JSONObject().put("paired",false).put("locked",pairing.locked(System.currentTimeMillis())));return;}
@@ -132,6 +135,11 @@ final class RemoteServer {
                 if(r.length()<=0||r.length()>15L*1024*1024){json(out,413,new JSONObject().put("error","Gambar mesti di bawah 15 MB"));return;}
                 try{Wallpapers.saveCustom(app,r.body(),15L*1024*1024);}catch(IOException e){json(out,400,new JSONObject().put("error",e.getMessage()==null?"Gambar tidak dapat disimpan":e.getMessage()));return;}
                 json(out,200,state());return;}
+            case "/api/input/request":{ // Ask on the TV (once, answered with the real remote) to allow arrows, OK and typing.
+                if(preferences.phoneKeyboard()){json(out,200,new JSONObject().put("ok",true).put("keyboard",true));return;}
+                long now=System.currentTimeMillis();if(now-lastConsent<15_000){json(out,200,new JSONObject().put("ok",true).put("asked",true));return;}lastConsent=now;
+                try{app.startActivity(new android.content.Intent(app,RemoteConsentActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));}catch(RuntimeException e){json(out,500,new JSONObject().put("error","TV tidak dapat bertanya. Hidupkan di Tetapan → Remote telefon."));return;}
+                json(out,200,new JSONObject().put("ok",true).put("asked",true));return;}
             case "/api/input":{ // Phone keyboard & D-pad: text or one named key, only when allowed on the TV.
                 if(!preferences.phoneKeyboard()){json(out,403,new JSONObject().put("error","Hidupkan \"Papan kekunci & D-pad telefon\" di TV (Tetapan → Remote telefon)"));return;}
                 JSONObject body=new JSONObject(new String(r.bodyBytes(2048),StandardCharsets.UTF_8));String command;
@@ -230,9 +238,13 @@ final class RemoteServer {
         if(png==null){RemoteHttp.respond(out,404,"text/plain",bytes(""),null);return;}
         RemoteHttp.respond(out,200,"image/png",png,null);
     }
+    private void asset(String name,OutputStream out)throws IOException{
+        byte[] data;try(InputStream in=app.getAssets().open("remote/"+name)){data=readAll(in);}
+        RemoteHttp.respond(out,200,name.endsWith(".png")?"image/png":"application/manifest+json",data,List.of("Cache-Control: max-age=86400"));
+    }
     private void page(OutputStream out)throws IOException{
         byte[] html;try(InputStream in=app.getAssets().open("remote/index.html")){html=readAll(in);}
-        RemoteHttp.respond(out,200,"text/html; charset=utf-8",html,List.of("Content-Security-Policy: default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'none'; frame-ancestors 'none'"));
+        RemoteHttp.respond(out,200,"text/html; charset=utf-8",html,List.of("Content-Security-Policy: default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; form-action 'none'; frame-ancestors 'none'"));
     }
     private static void json(OutputStream out,int status,JSONObject body)throws IOException{RemoteHttp.respond(out,status,"application/json; charset=utf-8",body.toString().getBytes(StandardCharsets.UTF_8),null);}
     private static byte[] bytes(String s){return s.getBytes(StandardCharsets.UTF_8);}
