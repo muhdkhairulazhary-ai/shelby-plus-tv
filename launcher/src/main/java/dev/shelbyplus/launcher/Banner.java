@@ -55,7 +55,7 @@ final class Banner {
         GradientDrawable bg=new GradientDrawable();bg.setCornerRadius(18*unit);bg.setColor(0xE61C2224);bg.setStroke(Math.max(1,Math.round(unit)),0x33FFFFFF);box.setBackground(bg);
         View badge=new View(c){final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);@Override protected void onDraw(Canvas k){
             float s=getWidth();paint.setColor(note.badgeColor());k.drawRoundRect(0,0,s,s,s*.26f,s*.26f,paint);paint.setColor(0xFFFFFFFF);paint.setTextAlign(Paint.Align.CENTER);
-            paint.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));paint.setTextSize(s*(note.badge().length()>2?.3f:.42f));Paint.FontMetrics fm=paint.getFontMetrics();k.drawText(note.badge(),s/2,s/2-(fm.ascent+fm.descent)/2,paint);}};
+            paint.setTypeface(Fonts.of("sans-serif-medium",Typeface.BOLD));paint.setTextSize(s*(note.badge().length()>2?.3f:.42f));Paint.FontMetrics fm=paint.getFontMetrics();k.drawText(note.badge(),s/2,s/2-(fm.ascent+fm.descent)/2,paint);}};
         int b=Math.round(42*unit);box.addView(badge,new LinearLayout.LayoutParams(b,b));
         LinearLayout col=new LinearLayout(c);col.setOrientation(LinearLayout.VERTICAL);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-2,1);cp.leftMargin=Math.round(14*unit);box.addView(col,cp);
         if(!note.eyebrow().isEmpty())col.addView(text(c,note.eyebrow(),11*unit,0xFFD0F590,"sans-serif-medium"));
@@ -64,6 +64,6 @@ final class Banner {
         return box;
     }
     private static TextView text(Context c,String s,float px,int color,String family){
-        TextView t=new TextView(c);t.setText(s);t.setTextSize(TypedValue.COMPLEX_UNIT_PX,px);t.setTextColor(color);t.setTypeface(Typeface.create(family,Typeface.NORMAL));t.setIncludeFontPadding(false);t.setMaxLines(2);return t;
+        TextView t=new TextView(c);t.setText(s);t.setTextSize(TypedValue.COMPLEX_UNIT_PX,px);t.setTextColor(color);t.setTypeface(Fonts.of(family,Typeface.NORMAL));t.setIncludeFontPadding(false);t.setMaxLines(2);return t;
     }
 }

@@ -61,7 +61,7 @@ public final class AzanActivity extends Activity {
         handler.post(this::tick);
     }
     private int u(float v){return Math.round(v*unit);}
-    private TextView text(String s,float px,int color,String family,int style){TextView t=new TextView(this);t.setText(s);t.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(px));t.setTextColor(color);t.setTypeface(Typeface.create(family,style));t.setGravity(Gravity.CENTER_HORIZONTAL);t.setIncludeFontPadding(false);return t;}
+    private TextView text(String s,float px,int color,String family,int style){TextView t=new TextView(this);t.setText(s);t.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(px));t.setTextColor(color);t.setTypeface(Fonts.of(family,style));t.setGravity(Gravity.CENTER_HORIZONTAL);t.setIncludeFontPadding(false);return t;}
 
     private void build(AzanService.Playing p){
         FrameLayout root=new FrameLayout(this);root.setBackground(new Backdrop());
@@ -115,7 +115,7 @@ public final class AzanActivity extends Activity {
         doa=true;doaUntil=System.currentTimeMillis()+12_000;
         eyebrow.setText("SELESAI AZAN  ·  "+label.toUpperCase(new Locale("ms","MY"))+"  ·  DOA SELEPAS AZAN");
         arabic.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(44));arabic.setText(AzanTiming.DOA_ARABIC);
-        latin.setTypeface(Typeface.create("sans-serif-light",Typeface.NORMAL));latin.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(20));latin.setTextColor(0xFFC9D0D1);latin.setLineSpacing(u(6),1f);latin.setText(AzanTiming.DOA_MEANING);
+        latin.setTypeface(Fonts.of("sans-serif-light",Typeface.NORMAL));latin.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(20));latin.setTextColor(0xFFC9D0D1);latin.setLineSpacing(u(6),1f);latin.setText(AzanTiming.DOA_MEANING);
         meaning.setText("");steps.set(AzanTiming.phrases(AzanService.fajr()).length,0,true);bars.setVisibility(View.GONE);
         setChip("Tekan OK untuk "+(AzanService.mediaWasPlaying()?"sambung sekarang":"tutup"));hint.setText("BACK — kekal di sini");
     }

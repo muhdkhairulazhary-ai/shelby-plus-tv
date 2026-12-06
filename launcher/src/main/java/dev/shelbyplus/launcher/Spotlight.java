@@ -43,7 +43,7 @@ final class Spotlight extends FrameLayout {
         View lens=new View(activity){final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);@Override protected void onDraw(Canvas c){float s=getWidth();p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(s*.09f);p.setStrokeCap(Paint.Cap.ROUND);p.setColor(0xCCFFFFFF);c.drawCircle(s*.42f,s*.42f,s*.28f,p);c.drawLine(s*.63f,s*.63f,s*.9f,s*.9f,p);}};
         bar.addView(lens,new LinearLayout.LayoutParams(u(24),u(24)));
         query=new EditText(activity);query.setBackground(null);query.setTextColor(WHITE);query.setHintTextColor(0x80FFFFFF);query.setHint("Cari app, tetapan, pasukan…");query.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(24));
-        query.setTypeface(Typeface.create("sans-serif-light",Typeface.NORMAL));query.setSingleLine(true);query.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);query.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        query.setTypeface(Fonts.of("sans-serif-light",Typeface.NORMAL));query.setSingleLine(true);query.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);query.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         query.setPadding(u(14),0,0,0);query.setContentDescription("Spotlight");query.setId(View.generateViewId());
         bar.addView(query,new LinearLayout.LayoutParams(0,-2,1));
         TextView hint=text("telefon boleh menaip",12,0x80FFFFFF,false);bar.addView(hint);
@@ -62,7 +62,7 @@ final class Spotlight extends FrameLayout {
     void focusQuery(){query.requestFocus();}
 
     private int u(float v){return Math.round(v*unit);}
-    private TextView text(String s,float px,int color,boolean medium){TextView t=new TextView(activity);t.setText(s);t.setTextColor(color);t.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(px));t.setTypeface(Typeface.create(medium?"sans-serif-medium":"sans-serif",Typeface.NORMAL));t.setIncludeFontPadding(false);t.setMaxLines(1);t.setEllipsize(TextUtils.TruncateAt.END);t.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);return t;}
+    private TextView text(String s,float px,int color,boolean medium){TextView t=new TextView(activity);t.setText(s);t.setTextColor(color);t.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(px));t.setTypeface(Fonts.of(medium?"sans-serif-medium":"sans-serif",Typeface.NORMAL));t.setIncludeFontPadding(false);t.setMaxLines(1);t.setEllipsize(TextUtils.TruncateAt.END);t.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);return t;}
 
     /** Ranked matches: titles that start with the query first, then any word or keyword containing it; at most 8. */
     static List<Result> search(List<Result> all,String raw,int limit){

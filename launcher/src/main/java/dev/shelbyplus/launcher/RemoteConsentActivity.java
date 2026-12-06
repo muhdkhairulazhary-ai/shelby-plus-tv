@@ -32,7 +32,7 @@ public final class RemoteConsentActivity extends Activity {
         yes.requestFocus();
     }
     private int u(float v){return Math.round(v*unit);}
-    private TextView text(String s,float px,int color,String family){TextView t=new TextView(this);t.setText(s);t.setTextColor(color);t.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(px));t.setTypeface(Typeface.create(family,Typeface.NORMAL));return t;}
+    private TextView text(String s,float px,int color,String family){TextView t=new TextView(this);t.setText(s);t.setTextColor(color);t.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(px));t.setTypeface(Fonts.of(family,Typeface.NORMAL));return t;}
     private TextView button(String label,boolean primary){
         TextView b=text(label,17,primary?0xFF0B0F0C:0xFFFFFFFF,"sans-serif-medium");b.setGravity(Gravity.CENTER);b.setFocusable(true);b.setClickable(true);
         Runnable paint=()->{GradientDrawable d=new GradientDrawable();d.setCornerRadius(u(26));d.setColor(primary?0xFFD0F590:0xFF2C2C2E);if(b.isFocused())d.setStroke(u(3),0xFFFFFFFF);b.setBackground(d);};

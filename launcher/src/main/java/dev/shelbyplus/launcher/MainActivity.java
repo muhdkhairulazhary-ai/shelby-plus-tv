@@ -155,9 +155,9 @@ public final class MainActivity extends Activity {
 
     // ---------- small view helpers ----------
     private int dp(float value){return Math.round(value*getResources().getDisplayMetrics().density);}
-    private TextView text(String value,float size,int color){TextView view=new TextView(this);view.setText(value);view.setTextSize(size);view.setTextColor(color);view.setFontFeatureSettings("tnum");view.setIncludeFontPadding(false);return view;}
-    private TextView label(String value){TextView v=text(value,10,MUTED);v.setLetterSpacing(.16f);v.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));return v;}
-    private static Typeface face(String family){return Typeface.create(family,Typeface.NORMAL);}
+    private TextView text(String value,float size,int color){TextView view=new TextView(this);view.setTypeface(Fonts.of("sans-serif",Typeface.NORMAL));view.setText(value);view.setTextSize(size);view.setTextColor(color);view.setFontFeatureSettings("tnum");view.setIncludeFontPadding(false);return view;}
+    private TextView label(String value){TextView v=text(value,10,MUTED);v.setLetterSpacing(.16f);v.setTypeface(Fonts.of("sans-serif-medium",Typeface.NORMAL));return v;}
+    private static Typeface face(String family){return Fonts.of(family,Typeface.NORMAL);}
     private LinearLayout vertical(){LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);return layout;}
     private LinearLayout horizontal(){LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.HORIZONTAL);layout.setGravity(Gravity.CENTER_VERTICAL);return layout;}
     private void spacer(LinearLayout box,int height){box.addView(new View(this),new LinearLayout.LayoutParams(1,dp(height)));}
@@ -567,6 +567,7 @@ public final class MainActivity extends Activity {
     // ---------- clock screen (protects the panel when Home is left idle) ----------
     @Override public void onUserInteraction(){super.onUserInteraction();lastInput=android.os.SystemClock.elapsedRealtime();}
     @Override public boolean dispatchKeyEvent(KeyEvent event){
+        Parallax.key(event);
         if(clockSaver!=null&&azanOverlay==null){
             int key=event.getKeyCode();
             if(key==KeyEvent.KEYCODE_VOLUME_UP||key==KeyEvent.KEYCODE_VOLUME_DOWN||key==KeyEvent.KEYCODE_VOLUME_MUTE)return super.dispatchKeyEvent(event);
@@ -1292,11 +1293,11 @@ public final class MainActivity extends Activity {
     }
     /** Flat focusable surface: a faint fill at rest, a white ring and slight lift when focused. */
     private class Tile extends FrameLayout {
-        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);private final float radius;private Runnable focusAction;
+        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);private final float radius;private Runnable focusAction;private float glare=.5f;
         boolean round,quiet,dimWhenIdle,outlined,badge,menu,bare;
         Tile(Context c,float radius){super(c);this.radius=radius;setWillNotDraw(false);setFocusable(true);setFocusableInTouchMode(true);setId(View.generateViewId());setClipChildren(true);setClipToOutline(true);
             setOutlineProvider(new android.view.ViewOutlineProvider(){@Override public void getOutline(View view,android.graphics.Outline outline){outline.setRoundRect(0,0,view.getWidth(),view.getHeight(),round?view.getHeight()/2f:radius);}});
-            setOnFocusChangeListener((v,focused)->{float to=focused&&!quiet&&!menu?(bare?1.12f:round?1.08f:1.06f):1f;if(!preferences.reducedMotion())animate().scaleX(to).scaleY(to).setDuration(150).start();else{setScaleX(to);setScaleY(to);}setTranslationZ(focused&&!quiet&&!menu&&!bare?dp(8):0);invalidate();if(focused&&focusAction!=null)focusAction.run();});}
+            setOnFocusChangeListener((v,focused)->{if(!quiet&&!menu){if(focused)glare=Parallax.glareX();Parallax.focus(this,focused,preferences.reducedMotion(),unit);}float to=focused&&!quiet&&!menu?(bare?1.12f:round?1.08f:1.06f):1f;if(!preferences.reducedMotion())animate().scaleX(to).scaleY(to).setDuration(150).start();else{setScaleX(to);setScaleY(to);}setTranslationZ(focused&&!quiet&&!menu&&!bare?dp(8):0);invalidate();if(focused&&focusAction!=null)focusAction.run();});}
         void setFocusAction(Runnable callback){focusAction=callback;}
         private float corner(){return round?getHeight()/2f:radius;}
         @Override protected void onDraw(Canvas canvas){
@@ -1308,6 +1309,10 @@ public final class MainActivity extends Activity {
             super.dispatchDraw(canvas);float r=corner();
             if(dimWhenIdle&&!isFocused()){paint.setStyle(Paint.Style.FILL);paint.setColor(0x47000000);canvas.drawRoundRect(0,0,getWidth(),getHeight(),r,r,paint);}
             if(badge){paint.setStyle(Paint.Style.FILL);paint.setColor(ACCENT);float br=Math.min(getWidth(),getHeight())*.13f;canvas.drawCircle(getWidth()-br*1.4f,br*1.4f,br,paint);}
+            if(isFocused()&&!menu&&!quiet&&!preferences.reducedMotion()){ // tvOS glare, on the side the card leans to
+                float w=getWidth(),h=getHeight();paint.setStyle(Paint.Style.FILL);
+                paint.setShader(new android.graphics.RadialGradient(w*glare,-h*.15f,Math.max(w,h)*.85f,new int[]{0x40FFFFFF,0x00FFFFFF},null,android.graphics.Shader.TileMode.CLAMP));
+                canvas.drawRoundRect(0,0,w,h,r,r,paint);paint.setShader(null);}
             if(isFocused()&&!menu&&!bare){paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(quiet?1.5f:2.5f));paint.setColor(quiet?0xB3FFFFFF:WHITE);float inset=paint.getStrokeWidth()/2;canvas.drawRoundRect(inset,inset,getWidth()-inset,getHeight()-inset,r,r,paint);}
         }
     }
