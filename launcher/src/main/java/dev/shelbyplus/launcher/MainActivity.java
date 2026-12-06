@@ -462,7 +462,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         LinearLayout.LayoutParams ttp=(LinearLayout.LayoutParams)heroTitle.getLayoutParams();ttp.height=u(compactHome?60:72);heroTitle.setLayoutParams(ttp);
         for(View v:ramadanViews)v.setVisibility(compactHome||!ramadanSoon?View.GONE:View.VISIBLE);
         // Room for the row: a little less space above the hero, slimmer prayer chips, no "Bola sepak" heading (the cards speak for themselves).
-        LinearLayout.LayoutParams hp=(LinearLayout.LayoutParams)heroRow.getLayoutParams();hp.topMargin=u(compactHome?12:22);heroRow.setLayoutParams(hp);
+        LinearLayout.LayoutParams hp=(LinearLayout.LayoutParams)heroWrapRow.getLayoutParams();hp.topMargin=u(compactHome?12:22);heroWrapRow.setLayoutParams(hp);
         LinearLayout.LayoutParams cp=(LinearLayout.LayoutParams)chips.getLayoutParams();cp.height=u(compactHome?44:50);cp.topMargin=u(compactHome?8:14);chips.setLayoutParams(cp);
         // Fewer rows: with Teruskan menonton showing, the league pills step aside (the JDT widget stays on top).
         footballTitle.setVisibility(compactHome?View.GONE:View.VISIBLE);footballScroll.setVisibility(compactHome?View.GONE:View.VISIBLE);
