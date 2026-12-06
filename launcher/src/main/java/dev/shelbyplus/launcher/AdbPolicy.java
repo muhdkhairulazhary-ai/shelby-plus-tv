@@ -150,6 +150,8 @@ final class AdbPolicy {
         out.add("pm grant "+own+" android.permission.READ_TV_LISTINGS");
         out.add("appops set "+own+" GET_USAGE_STATS allow");
         if(sdk>=31)out.add("pm grant "+own+" android.permission.BLUETOOTH_CONNECT");
+        // Notification-listener access, only to read what other apps report as playing (title, artwork) for Teruskan menonton.
+        out.add("cmd notification allow_listener "+own+"/"+own+".MediaWatcher");
         return out;
     }
     private static String checked(String pkg){if(!valid(pkg))throw new IllegalArgumentException("Nama pakej tidak sah");return pkg;}

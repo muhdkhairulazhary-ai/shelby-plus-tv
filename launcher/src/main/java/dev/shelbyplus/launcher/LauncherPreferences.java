@@ -59,6 +59,9 @@ final class LauncherPreferences {
     String teamId(){String v=preferences.getString("teamId",TeamData.DEFAULT_ID);return v.matches("[0-9]{1,12}")?v:TeamData.DEFAULT_ID;}
     String teamName(){return preferences.getString("teamName",TeamData.DEFAULT_NAME);}
     void team(String id,String name){preferences.edit().putString("teamId",id).putString("teamName",name).commit();}
+    // "Tonton perlawanan dengan": the app the favourite team's widget opens around kickoff ("" = none).
+    String matchApp(){String v=preferences.getString("matchApp","");return AdbPolicy.valid(v)?v:"";}
+    void matchApp(String pkg){preferences.edit().putString("matchApp",pkg==null?"":pkg).commit();}
     // Phone keyboard & D-pad through ADB: off until the owner turns it on, on the TV.
     boolean phoneKeyboard(){return preferences.getBoolean("phoneKeyboard",false);}
     void phoneKeyboard(boolean on){preferences.edit().putBoolean("phoneKeyboard",on).commit();}
