@@ -77,7 +77,7 @@ public final class MainActivity extends Activity {
     private static final int DOCK_APPS=9;
     private TextView clock,date,heroEyebrow,heroTitle,heroTime,heroLeft,footballSub,weatherLabel,weatherTemp,weatherCond,weatherSub,ramadanLabel,ramadanValue,ramadanNote;
     private LinearLayout heroMeta,today,footballRow,menuBar;private TextView barPrayer,barTemp;private WeatherIcon barWeather;
-    private WeatherFx weatherFx;private WeatherIcon weatherIcon;private ProgressLine ramadanBar;private LinearLayout forecast;private boolean ramadanSoon;
+    private WeatherFx weatherFx;private long fxPreviewUntil;private WeatherIcon weatherIcon;private ProgressLine ramadanBar;private LinearLayout forecast;private boolean ramadanSoon;
     private View lastPill,remoteButton,gridReturn,lastWatch;
     private LinearLayout heroRow;private View footballTitle,footballScroll,controlButton,searchButton;private ControlCenter controlCenter;private Spotlight spotlight;private ZoomCard zoom;
     private TextView watchTitle,watchSubtitle;
@@ -136,7 +136,7 @@ public final class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent intent){
         // Preview of the weather effect (used by the emulator check): rain / storm / stars, until the next weather update.
         String fx=intent==null?null:intent.getStringExtra("weatherfx");
-        if(fx!=null&&weatherFx!=null)try{weatherFx.set(WeatherFx.Mode.valueOf(fx.toUpperCase(Locale.ROOT)));}catch(IllegalArgumentException ignored){}
+        if(fx!=null&&weatherFx!=null)try{WeatherFx.Mode m=WeatherFx.Mode.valueOf(fx.toUpperCase(Locale.ROOT));weatherFx.set(m);fxPreviewUntil=m==WeatherFx.Mode.NONE?0:android.os.SystemClock.elapsedRealtime()+60_000;}catch(IllegalArgumentException ignored){}
 super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elapsedRealtime();if(clockSaver!=null)hideClockSaver();if(azanOverlay!=null)return;closeControl();closeSpotlight();if(settingsPanel!=null)closeSettings();if(appGrid!=null)closeGrid();focusDock(true);}
     @Override public void onBackPressed(){if(failed){super.onBackPressed();return;}if(azanOverlay!=null)AzanService.stop(this);else if(controlCenter!=null)closeControl();else if(spotlight!=null)closeSpotlight();else if(tvPanel!=null)tvPanel.back();else if(settingsPanel!=null)settingsPanel.back();else if(appGrid!=null)closeGrid();else if(macDock!=null&&macDock.first()!=null)macDock.first().requestFocus();}
     @Override public boolean onKeyDown(int code,KeyEvent event){if(failed)return super.onKeyDown(code,event);if(code==KeyEvent.KEYCODE_SEARCH&&azanOverlay==null&&settingsPanel==null){if(spotlight==null)showSpotlight();return true;}
@@ -346,9 +346,9 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         if(w!=null&&w.fresh(now)){
             setTextChanged(weatherTemp,w.temp()+"°");setTextChanged(weatherCond,WeatherInfo.describe(w.code()));
             setTextChanged(weatherSub,"Maks "+w.max()+"°"+(w.rain()>=0?"  ·  Hujan "+w.rain()+"%":""));weatherIcon.set(WeatherInfo.icon(w.code()),w.day());
-            weatherFx.set(preferences.weatherFx()&&!preferences.reducedMotion()?WeatherFx.mode(w.code(),w.day()):WeatherFx.Mode.NONE);
+            if(android.os.SystemClock.elapsedRealtime()>fxPreviewUntil)weatherFx.set(preferences.weatherFx()&&!preferences.reducedMotion()?WeatherFx.mode(w.code(),w.day()):WeatherFx.Mode.NONE);
             setTextChanged(barTemp,w.temp()+"°");barWeather.set(WeatherInfo.icon(w.code()),w.day());barWeather.setVisibility(View.VISIBLE);
-        }else{setTextChanged(weatherTemp,"—");setTextChanged(weatherCond,zone.isEmpty()?"Pilih zon dahulu":"Menunggu data");setTextChanged(weatherSub,zone.isEmpty()?"":"Open-Meteo");weatherIcon.set("cloud",true);setTextChanged(barTemp,"");barWeather.setVisibility(View.GONE);weatherFx.set(WeatherFx.Mode.NONE);}
+        }else{setTextChanged(weatherTemp,"—");setTextChanged(weatherCond,zone.isEmpty()?"Pilih zon dahulu":"Menunggu data");setTextChanged(weatherSub,zone.isEmpty()?"":"Open-Meteo");weatherIcon.set("cloud",true);setTextChanged(barTemp,"");barWeather.setVisibility(View.GONE);if(android.os.SystemClock.elapsedRealtime()>fxPreviewUntil)weatherFx.set(WeatherFx.Mode.NONE);}
         // Forecast: tomorrow onwards (day name, icon, high).
         List<int[]> days=zone.isEmpty()?new ArrayList<>():Weather.days(this,zone);forecast.setVisibility(days.isEmpty()?View.GONE:View.VISIBLE);
         String[] names={"Isn","Sel","Rab","Kha","Jum","Sab","Ahd"};int dow=ZonedDateTime.now(PrayerTimes.ZONE).getDayOfWeek().getValue(); // 1=Isnin
