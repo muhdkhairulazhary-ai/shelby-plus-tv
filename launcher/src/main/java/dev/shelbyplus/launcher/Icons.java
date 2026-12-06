@@ -45,6 +45,16 @@ final class Icons {
         drawGlyph(c,g.spec(),Color.WHITE,1.7f);c.restore();
         CACHE.put(key,b);return b;
     }
+    /** iOS 26 settings style: the glyph in its colour on a dark rounded tile. */
+    static synchronized Bitmap darkGlyph(String name,int size){
+        String key="d:"+name+":"+size;Bitmap cached=CACHE.get(key);if(cached!=null)return cached;
+        GlyphPath.Glyph g=GlyphPath.GLYPHS.getOrDefault(name,GlyphPath.GLYPHS.get("apps"));
+        Bitmap b=Bitmap.createBitmap(Math.max(8,size),Math.max(8,size),Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);float s=b.getWidth();
+        Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);paint.setColor(0xFF2C2C2E);c.drawRoundRect(0,0,s,s,s*.27f,s*.27f,paint);
+        int tint=g.top();if(Color.red(tint)<60&&Color.green(tint)<60&&Color.blue(tint)<60)tint=0xFFAEAEB2; // dark tiles: grey glyph
+        c.save();float scale=s/34f;c.translate(5*scale,5*scale);c.scale(scale,scale);drawGlyph(c,g.spec(),tint,1.9f);c.restore();
+        CACHE.put(key,b);return b;
+    }
     /** Draw a line glyph spec on a 24x24 canvas region. */
     static void drawGlyph(Canvas c,String spec,int color,float stroke){
         Paint line=new Paint(Paint.ANTI_ALIAS_FLAG);line.setStyle(Paint.Style.STROKE);line.setStrokeWidth(stroke);line.setStrokeCap(Paint.Cap.ROUND);line.setStrokeJoin(Paint.Join.ROUND);line.setColor(color);

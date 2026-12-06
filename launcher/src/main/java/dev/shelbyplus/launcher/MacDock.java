@@ -63,14 +63,14 @@ final class MacDock extends LinearLayout {
         Icon(Item item,int index){
             super(MacDock.this.getContext());this.item=item;this.index=index;setId(View.generateViewId());setFocusable(true);setFocusableInTouchMode(true);setContentDescription(item.label());setTag(item.tag());
             setOnClickListener(v->item.click().run());if(item.longClick()!=null)setOnLongClickListener(v->{item.longClick().run();return true;});
-            setOnFocusChangeListener((v,f)->{if(f){focused=this;last=this;magnify();}else post(()->{if(!MacDock.this.hasFocus()){focused=null;magnify();}});invalidate();});
+            setOnFocusChangeListener((v,f)->{Parallax.focus(this,f,reducedMotion,unit);if(f){focused=this;last=this;magnify();}else post(()->{if(!MacDock.this.hasFocus()){focused=null;magnify();}});invalidate();});
             setOnKeyListener((v,key,e)->{
                 if(e.getAction()!=KeyEvent.ACTION_DOWN||keys==null)return false;
                 if(key==KeyEvent.KEYCODE_DPAD_UP)return keys.up();
                 if(key==KeyEvent.KEYCODE_DPAD_DOWN)return keys.down();
                 return false;
             });
-            text.setColor(0xFFF2F4F3);text.setTextSize(u(13));text.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));text.setTextAlign(Paint.Align.CENTER);
+            text.setColor(0xFFF2F4F3);text.setTextSize(u(13));text.setTypeface(Fonts.of("sans-serif-medium",Typeface.NORMAL));text.setTextAlign(Paint.Align.CENTER);
         }
         void to(float next){
             if(next==target)return;target=next;if(anim!=null)anim.cancel();

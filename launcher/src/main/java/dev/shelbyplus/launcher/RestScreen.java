@@ -86,7 +86,7 @@ final class RestScreen extends FrameLayout {
         LayoutParams mp=new LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.END);mp.rightMargin=u(96);mp.bottomMargin=u(130);content.addView(match,mp);match.setVisibility(GONE);
     }
     private int u(float v){return Math.round(v*unit);}
-    private TextView text(float px,int color,String family){TextView t=new TextView(getContext());t.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(px));t.setTextColor(color);t.setTypeface(Typeface.create(family,Typeface.NORMAL));t.setIncludeFontPadding(false);t.setMaxLines(1);return t;}
+    private TextView text(float px,int color,String family){TextView t=new TextView(getContext());t.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(px));t.setTextColor(color);t.setTypeface(Fonts.of(family,Typeface.NORMAL));t.setIncludeFontPadding(false);t.setMaxLines(1);return t;}
     /** Malay time-of-day word shown beside a 12-hour clock: "10:28 malam" reads better than a clipped "PM". */
     static String period(int hour){if(hour<12)return "pagi";if(hour<14)return "tengah hari";if(hour<19)return "petang";return "malam";}
     private static void set(TextView t,CharSequence s){if(!TextUtils.equals(t.getText(),s))t.setText(s);}
@@ -161,7 +161,7 @@ final class RestScreen extends FrameLayout {
         void set(String n){if(n.equals(name))return;name=n;invalidate();}
         @Override protected void onDraw(Canvas canvas){
             float s=getWidth();int hue=Math.abs(name.hashCode())%360;paint.setColor(android.graphics.Color.HSVToColor(new float[]{hue,.65f,.62f}));canvas.drawCircle(s/2,s/2,s/2,paint);
-            paint.setColor(WHITE);paint.setTextAlign(Paint.Align.CENTER);paint.setTextSize(s*.3f);paint.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
+            paint.setColor(WHITE);paint.setTextAlign(Paint.Align.CENTER);paint.setTextSize(s*.3f);paint.setTypeface(Fonts.of("sans-serif-medium",Typeface.BOLD));
             String m=TeamData.shortName(name);m=m.length()<=3?m:FootballData.monogram(name);Paint.FontMetrics fm=paint.getFontMetrics();canvas.drawText(m,s/2,s/2-(fm.ascent+fm.descent)/2,paint);
         }
     }
