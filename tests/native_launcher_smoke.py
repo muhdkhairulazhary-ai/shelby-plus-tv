@@ -373,8 +373,11 @@ class NativeSmoke:
             raise AssertionError("Remote pairing code is not shown on the TV")
         self.run("forward", "tcp:18642", "tcp:8642")
         status, page, _ = self.http("GET", "/")
-        if status != 200 or b"Shelby+ Remote" not in page:
+        if status != 200 or b"shelby+ Remote" not in page or b"manifest.webmanifest" not in page:
             raise AssertionError(f"Remote page not served ({status})")
+        status, icon, _ = self.http("GET", "/icon-180.png")
+        if status != 200 or icon[:8] != b"\x89PNG\r\n\x1a\n" or self.http("GET", "/manifest.webmanifest")[0] != 200:
+            raise AssertionError("Home-screen icon or manifest not served")
         if self.http("GET", "/api/state")[0] != 401:
             raise AssertionError("Remote state readable without pairing")
         wrong = "000000" if code != "000000" else "111111"
@@ -389,6 +392,14 @@ class NativeSmoke:
         # The phone keyboard stays off until turned on at the TV.
         if self.http("POST", "/api/input", json.dumps({"text": "hai"}).encode(), auth)[0] != 403:
             raise AssertionError("Phone keyboard worked without being enabled on the TV")
+        # The phone asks; the TV shows a consent prompt answered with the TV remote (here: BACK = no).
+        if self.http("POST", "/api/input/request", b"{}", auth)[0] != 200:
+            raise AssertionError("Remote consent request failed")
+        self.wait_for("Benarkan telefon kawal TV?", "remote-consent")
+        self.screenshot("remote-consent")
+        self.key("KEYCODE_BACK", 0.8)
+        if self.http("POST", "/api/input", json.dumps({"text": "hai"}).encode(), auth)[0] != 403:
+            raise AssertionError("Declining the prompt still allowed phone input")
         state = json.loads(body)
         if status != 200 or not state.get("paired") or not state.get("apps"):
             raise AssertionError("Paired state is incomplete")
@@ -901,7 +912,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.15.1", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.16.0", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:

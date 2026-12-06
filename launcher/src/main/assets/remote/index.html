@@ -2,203 +2,262 @@
 <html lang="ms">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b0f12">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Shelby+">
-<title>Shelby+ Remote</title>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="shelby+">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" href="/icon-180.png">
+<title>shelby+ Remote</title>
 <style>
-:root{--ink:#0b0f12;--card:#141a1e;--line:#232b30;--white:#f2f4f3;--muted:#8f9a9c;--accent:#d0f590;--danger:#ff8a80}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--ink);color:var(--white);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-body{padding:calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 28px);max-width:520px;margin:0 auto}
-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
-.brand{font-weight:600;font-size:20px;letter-spacing:.02em}.brand b{color:var(--accent);font-weight:600}
-.status{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:7px}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}.dot.on{background:var(--accent)}
-.eyebrow{font-size:11px;letter-spacing:.16em;color:var(--muted);text-transform:uppercase;margin:0 0 10px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px}
-.next{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-.next .name{font-size:30px;font-weight:300}.next .time{color:var(--muted)}.next .left{color:var(--accent);margin-left:auto;font-variant-numeric:tabular-nums}
-.strip{display:grid;grid-template-columns:repeat(5,1fr);margin-top:14px;text-align:center;font-size:12px;color:var(--muted)}
-.strip div b{display:block;color:var(--white);font-weight:400;font-size:13px;margin-top:2px;white-space:nowrap}.strip .is-next,.strip .is-next b{color:var(--accent)}
-.strip .past{opacity:.45}
-.pad{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
-button,.btn{appearance:none;border:1px solid var(--line);background:var(--card);color:var(--white);border-radius:14px;padding:14px 10px;font:inherit;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px}
-button:active{transform:scale(.97);background:#1c2328}
-button.primary{background:var(--accent);color:#0b0f12;border-color:var(--accent);font-weight:600}
-button.home{grid-column:1/-1;min-height:64px;font-size:17px}
-button.ghost{background:transparent}
-button:disabled{opacity:.45}
-svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
-.row:first-of-type{border-top:0;padding-top:0}
-.row .label{font-size:15px}.row .sub{font-size:12px;color:var(--muted);margin-top:2px;word-break:break-word}
-.switch{position:relative;width:52px;height:30px;border-radius:15px;background:#2a3338;border:0;padding:0;min-height:0;flex:none}
-.switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--white);transition:left .15s}
-.switch.on{background:var(--accent)}.switch.on::after{left:25px;background:#0b0f12}
-.chips{display:flex;gap:8px;flex-wrap:wrap}
-.chip{min-height:38px;padding:8px 14px;border-radius:19px;font-size:14px}.chip.on{background:var(--white);color:#0b0f12;border-color:var(--white)}
-.actions{display:flex;gap:8px;flex:none}.actions button{min-height:40px;padding:8px 14px;font-size:14px}
-.apps{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-.app{flex-direction:column;gap:6px;padding:10px 4px;min-height:86px;font-size:11px;color:var(--muted);text-align:center;line-height:1.2}
-.app img{width:40px;height:40px;object-fit:contain}
-.app span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-select{width:100%;appearance:none;background:var(--ink);color:var(--white);border:1px solid var(--line);border-radius:12px;padding:13px;font:inherit;margin-bottom:10px}
-.progress{height:4px;border-radius:2px;background:var(--line);overflow:hidden;margin-top:10px;display:none}.progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
-.note{font-size:12px;color:var(--muted);text-align:center;margin-top:18px}
-.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 20px);transform:translateX(-50%) translateY(20px);background:var(--white);color:#0b0f12;padding:12px 18px;border-radius:14px;font-size:14px;opacity:0;transition:.2s;pointer-events:none;max-width:90%;text-align:center}
-.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}.toast.err{background:var(--danger)}
-#pair{text-align:center;padding-top:8vh}
-#pair h1{font-weight:300;font-size:30px;margin:0 0 8px}#pair p{color:var(--muted);margin:0 0 26px}
-#code{width:100%;font-size:34px;letter-spacing:.4em;text-align:center;padding:16px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--white);margin-bottom:14px;font-variant-numeric:tabular-nums}
-.playing{border-color:var(--accent)}
+:root{--bg:#000;--group:#1c1c1e;--fill:#2c2c2e;--sep:#38383a;--white:#fff;--muted:#8e8e93;--accent:#d0f590;--ink:#0b0f0c;--danger:#ff453a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+input,textarea{-webkit-user-select:text;user-select:text}
+html,body{margin:0;background:var(--bg);color:var(--white);font:17px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+body{min-height:100vh}
 [hidden]{display:none!important}
+svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+button{appearance:none;border:0;background:none;color:inherit;font:inherit;padding:0;cursor:pointer}
+/* top: Dynamic-Island style status pill */
+.island{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translateX(-50%);z-index:20;height:34px;border-radius:17px;background:#000;border:1px solid #1c1c1e;display:flex;align-items:center;gap:8px;padding:0 15px;font-size:13px;color:#d1d1d6;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.6)}
+.island i{width:8px;height:8px;border-radius:50%;background:var(--muted)}.island i.on{background:#30d158}
+.topfade{position:fixed;left:0;right:0;top:0;height:calc(env(safe-area-inset-top) + 56px);background:linear-gradient(#000 55%,rgba(0,0,0,0));z-index:10;pointer-events:none}
+.page{padding:calc(env(safe-area-inset-top) + 58px) 16px calc(env(safe-area-inset-bottom) + 110px);max-width:520px;margin:0 auto}
+h1{font-size:30px;font-weight:700;text-align:center;margin:6px 0 18px}
+.sect{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px;margin:22px 16px 7px}
+.group{background:var(--group);border-radius:26px;overflow:hidden}
+.row{display:flex;align-items:center;gap:14px;min-height:56px;padding:8px 16px;position:relative}
+.plain .row+.row:before{left:16px}
+.row+.row:before{content:"";position:absolute;left:64px;right:16px;top:0;height:1px;background:var(--sep)}
+.row .t{flex:1;min-width:0}.row .t small{display:block;color:var(--muted);font-size:13px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .v{color:var(--muted);font-size:16px}
+.row.tap:active{background:#2c2c2e}
+.ic{width:34px;height:34px;border-radius:10px;background:var(--fill);display:flex;align-items:center;justify-content:center;flex:none}
+.ic svg{width:19px;height:19px}
+.chev{color:#5a5a5e}.chev svg{width:16px;height:16px}
+.switch{position:relative;width:52px;height:32px;border-radius:16px;background:#39393d;flex:none;transition:background .2s}
+.switch:after{content:"";position:absolute;top:2px;left:2px;width:28px;height:28px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 2px 4px rgba(0,0,0,.3)}
+.switch.on{background:var(--accent)}.switch.on:after{left:22px}
+.seg{display:flex;background:#2c2c2e;border-radius:10px;padding:2px;flex:none}
+.seg button{padding:6px 11px;font-size:14px;border-radius:8px;color:#d1d1d6}.seg button.on{background:#636366;color:#fff;font-weight:600}
+.wide{display:block}.wide .seg{margin-top:10px;width:100%}.wide .seg button{flex:1}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:52px;border-radius:26px;background:var(--group);color:var(--accent);font-weight:600;font-size:17px;margin-top:14px}
+.btn.primary{background:var(--accent);color:var(--ink)}
+.btn:active,.key:active,.app:active{transform:scale(.96)}
+.mini{background:#2c2c2e;border-radius:15px;padding:6px 12px;font-size:14px;color:var(--accent);font-weight:600}
+.mini.warn{color:var(--danger)}
+/* remote */
+.dev{text-align:center;color:var(--muted);font-size:14px;margin-top:4px}.dev b{display:block;color:#fff;font-size:17px;margin-bottom:2px}
+.allow{background:var(--group);border-radius:26px;padding:18px;margin-top:16px;text-align:center}
+.allow p{margin:0 0 4px;font-size:15px}.allow small{color:var(--muted);font-size:13px}
+.pad{position:relative;margin-top:18px;height:min(330px,40vh);border-radius:34px;background:var(--group);overflow:hidden;touch-action:none}
+.pad .ring{position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px;border-radius:50%;border:1.5px solid #2c2c2e}
+.pad .hint{position:absolute;bottom:14px;width:100%;text-align:center;font-size:12px;color:#636366}
+.pad .touch{position:absolute;width:46px;height:46px;margin:-23px;border-radius:50%;background:rgba(208,245,144,.22);border:1px solid rgba(208,245,144,.5);opacity:0;transition:opacity .15s}
+.pad .arrow{position:absolute;left:50%;top:50%;width:70px;height:70px;margin:-35px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--accent);opacity:0}
+.pad .arrow svg{width:38px;height:38px;stroke-width:2.6}
+.pad .arrow.show{animation:pulse .32s ease-out}
+@keyframes pulse{0%{opacity:.9;transform:scale(.8)}100%{opacity:0;transform:scale(1.25)}}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:22px 18px 0;justify-items:center;align-items:start}
+.key{width:74px;height:74px;border-radius:50%;background:var(--group);display:flex;align-items:center;justify-content:center;color:#fff}
+.key svg{width:27px;height:27px}
+.vol{grid-row:span 2;width:74px;height:164px;border-radius:37px;background:var(--group);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:12px 0;color:#fff}
+.vol button{width:74px;height:56px;display:flex;align-items:center;justify-content:center}.vol small{font-size:11px;color:var(--muted)}
+.kb{background:var(--group);border-radius:26px;padding:14px;margin-top:16px}
+.kb textarea{width:100%;font:inherit;font-size:17px;padding:12px 14px;border-radius:16px;border:0;background:#2c2c2e;color:#fff;resize:none;outline:none}
+.kb .r{display:flex;gap:10px;margin-top:10px}.kb .r .btn{margin:0;height:46px}.kb .r .key{width:46px;height:46px;flex:none;background:#2c2c2e}
+/* apps */
+.now{display:flex;gap:14px;align-items:center;padding:14px}
+.apps{display:grid;grid-template-columns:repeat(4,1fr);gap:20px 6px;padding:6px 4px}
+.app{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:12px;color:#ebebf5;text-align:center;line-height:1.2}
+.app img{width:64px;height:64px;border-radius:16px;object-fit:cover;background:#1c1c1e}
+.app span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:80px}
+/* azan */
+.hero{background:var(--group);border-radius:26px;padding:18px 18px 16px}
+.hero small{color:var(--muted);font-size:12px;letter-spacing:.5px;text-transform:uppercase}
+.hero .n{font-size:36px;font-weight:300;margin-top:2px}.hero .n span{font-size:17px;color:var(--muted);margin-left:8px}
+.hero .l{color:var(--accent);font-size:15px;font-variant-numeric:tabular-nums}
+.strip{display:grid;grid-template-columns:repeat(5,1fr);margin-top:14px;text-align:center;font-size:12px;color:var(--muted)}
+.strip b{display:block;color:#fff;font-weight:500;font-size:14px;margin-top:2px}.strip .nx,.strip .nx b{color:var(--accent)}.strip .past{opacity:.4}
+.playing{box-shadow:0 0 0 2px var(--accent) inset}
+.progress{height:4px;background:#2c2c2e;margin:0 16px 12px;border-radius:2px;overflow:hidden;display:none}.progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+select{flex:1;min-width:0;width:100%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;appearance:none;-webkit-appearance:none;background:transparent;color:#fff;border:0;font:inherit;font-size:16px;padding:0;outline:none;text-align:right;direction:rtl}
+select option{direction:ltr}
+.shot img{display:block;width:100%;border-radius:18px;margin-top:12px}
+/* tab bar: the only glass, floating like iOS 26 */
+.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);width:min(calc(100% - 32px),488px);height:64px;border-radius:32px;z-index:30;
+  background:rgba(40,40,42,.55);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);
+  border:1px solid rgba(255,255,255,.14);box-shadow:inset 1px 1px 0 rgba(255,255,255,.18),0 10px 28px rgba(0,0,0,.55);display:flex;padding:5px}
+.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;color:#a1a1a6;border-radius:27px;transition:background .2s,color .2s}
+.tabs button svg{width:24px;height:24px}
+.tabs button.on{background:rgba(255,255,255,.12);color:var(--accent)}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 90px);transform:translateX(-50%) translateY(16px);background:rgba(44,44,46,.92);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:#fff;padding:12px 18px;border-radius:18px;font-size:14px;opacity:0;transition:.2s;pointer-events:none;max-width:88%;text-align:center;z-index:40}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}.toast.err{color:#ff6961}
+/* pairing */
+#pair{text-align:center;padding:calc(env(safe-area-inset-top) + 12vh) 24px 40px;max-width:440px;margin:0 auto}
+#pair img{width:96px;height:96px;border-radius:22px}
+#pair h1{margin:22px 0 8px}#pair p{color:var(--muted);margin:0 0 26px;font-size:15px}
+#code,#adbCode{width:100%;font-size:32px;letter-spacing:.4em;text-align:center;padding:14px;border-radius:20px;border:0;background:var(--group);color:#fff;outline:none;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
-<header><div class="brand">shelby<b>+</b></div><div class="status"><span class="dot" id="dot"></span><span id="conn">Menyambung…</span></div></header>
+<div class="topfade"></div>
+<div class="island"><i id="dot"></i><span id="conn">Menyambung…</span></div>
 
 <section id="pair" hidden>
+  <img src="/icon-180.png" alt="">
   <h1>Sambung ke TV</h1>
-  <p>Buka <b>Tetapan → Remote telefon</b> di TV,<br>kemudian masukkan kod 6 digit.</p>
+  <p>Di TV, buka <b>Tetapan → Remote telefon</b>,<br>kemudian masukkan kod 6 digit.</p>
   <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••">
-  <button class="primary" style="width:100%" id="pairBtn">Sambung</button>
+  <button class="btn primary" id="pairBtn">Sambung</button>
 </section>
 
 <main id="app" hidden>
-  <div class="card" id="kbCard">
-    <p class="eyebrow">Papan kekunci TV</p>
-    <div id="kbOff" class="sub" style="font-size:13px;color:var(--muted)">Hidupkan di TV: Tetapan → Remote telefon → Papan kekunci &amp; D-pad telefon (perlukan ADB Tools).</div>
-    <div id="kbOn" hidden>
-      <textarea id="kbText" rows="2" maxlength="200" placeholder="Taip di sini, kemudian Hantar" style="width:100%;font:inherit;font-size:17px;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--ink);color:var(--white);resize:none;margin-bottom:10px"></textarea>
-      <div class="actions" style="margin-bottom:12px"><button class="primary" id="kbSend" style="flex:1">Hantar</button><button data-in="del" aria-label="Padam">⌫</button><button data-in="enter" aria-label="Enter">↵</button></div>
-      <div class="pad">
-        <span></span><button data-in="up" aria-label="Atas">▲</button><span></span>
-        <button data-in="left" aria-label="Kiri">◀</button><button class="primary" data-in="ok">OK</button><button data-in="right" aria-label="Kanan">▶</button>
-        <button data-in="back">Back</button><button data-in="down" aria-label="Bawah">▼</button><button data-in="play" aria-label="Main/Jeda">⏯</button>
-      </div>
+  <!-- REMOTE -->
+  <section class="page" data-tab="remote">
+    <div class="dev"><b id="devName">TV shelby+</b>Leret untuk gerak · ketik untuk OK</div>
+    <div class="allow" id="allow" hidden><p>Benarkan remote ini kawal TV</p><small>TV akan bertanya sekali. Tekan <b>Benarkan</b> dengan remote TV.</small>
+      <button class="btn primary" id="askBtn">Minta kebenaran di TV</button></div>
+    <div class="pad" id="pad"><div class="ring"></div><div class="touch" id="touch"></div><div class="arrow" id="arrow"></div><div class="hint">Leret · ketik = OK</div></div>
+    <div class="keys">
+      <button class="key" data-in="back" aria-label="Kembali"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="key" data-key="home" aria-label="Home"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg></button>
+      <div class="vol"><button data-key="vol_up" aria-label="Kuat"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><small>VOL</small><button data-key="vol_down" aria-label="Perlahan"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button></div>
+      <button class="key" data-in="play" aria-label="Main/Jeda"><svg viewBox="0 0 24 24" style="fill:#fff;stroke:none"><path d="M5 5l8 7-8 7zM15 5h2.5v14H15zM19 5h2.5v14H19z"/></svg></button>
+      <button class="key" id="kbBtn" aria-label="Papan kekunci"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M9 10h.01M12 10h.01M15 10h.01M18 10h.01M7 14h10"/></svg></button>
     </div>
-  </div>
-  <div class="card" id="adbCard" hidden>
-    <p class="eyebrow">Pasangan ADB (Wireless debugging)</p>
-    <p class="sub" style="margin:0 0 12px;color:var(--muted);font-size:13px">Masukkan kod 6 digit yang TV tunjuk di skrin "Pasangkan peranti dengan kod". Jangan tutup skrin itu di TV.</p>
-    <input id="adbCode" inputmode="numeric" maxlength="6" placeholder="Kod 6 digit" style="width:100%;font-size:26px;letter-spacing:.3em;text-align:center;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--ink);color:var(--white);margin-bottom:12px">
-    <button class="primary" style="width:100%" id="adbPairBtn">Pasangkan TV</button>
-  </div>
-  <div class="card" id="prayerCard">
-    <p class="eyebrow" id="zoneLabel">Solat seterusnya</p>
-    <div class="next"><span class="name" id="nextName">—</span><span class="time" id="nextTime"></span><span class="left" id="nextLeft"></span></div>
-    <div class="strip" id="strip"></div>
-  </div>
-
-  <div class="card">
-    <div class="pad">
-      <button class="home" data-key="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
-      <button data-key="vol_down" aria-label="Perlahan"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 12h4"/></svg></button>
-      <button data-key="mute" aria-label="Senyap"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg></button>
-      <button data-key="vol_up" aria-label="Kuat"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 12h4M19 10v4"/></svg></button>
+    <div class="kb" id="kb" hidden>
+      <textarea id="kbText" rows="2" maxlength="200" placeholder="Taip untuk TV…"></textarea>
+      <div class="r"><button class="btn primary" id="kbSend">Hantar</button><button class="key" data-in="del" aria-label="Padam"><svg viewBox="0 0 24 24"><path d="M9 6h11v12H9l-6-6z"/><path d="M12 10l4 4M16 10l-4 4"/></svg></button><button class="key" data-key="mute" aria-label="Senyap"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg></button></div>
     </div>
-  </div>
+  </section>
 
-  <div class="card">
-    <p class="eyebrow">Gambar skrin TV</p>
-    <button class="primary" style="width:100%" id="shotBtn"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Ambil gambar skrin</button>
-    <p class="sub" id="shotMsg" style="margin:10px 0 0;font-size:13px;color:var(--muted)" hidden></p>
-    <div id="shotBox" hidden style="margin-top:12px">
-      <img id="shotImg" alt="Gambar skrin TV" style="width:100%;border-radius:12px;border:1px solid var(--line);display:block">
-      <a class="btn" id="shotSave" download style="margin-top:10px;text-decoration:none">Simpan ke telefon</a>
-      <p class="note" style="margin-top:8px">iPhone: tekan lama gambar → Simpan ke Foto.</p>
+  <!-- APPS -->
+  <section class="page" data-tab="apps" hidden>
+    <h1>Aplikasi</h1>
+    <div class="apps" id="apps"></div>
+  </section>
+
+  <!-- AZAN -->
+  <section class="page" data-tab="azan" hidden>
+    <h1>Azan</h1>
+    <div class="hero" id="prayerCard"><small id="zoneLabel">Solat seterusnya</small><div class="n" id="nextName">—<span></span></div><div class="l" id="nextLeft"></div><div class="strip" id="strip"></div></div>
+    <div class="group" style="margin-top:14px" id="azanCard">
+      <div class="row"><span class="ic" style="color:#30d158"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg></span><div class="t">Azan automatik<small id="azanSub"></small></div><button class="switch" id="azanSwitch" aria-label="Azan"></button></div>
+      <div class="row wide"><div style="display:flex;align-items:center;gap:14px"><span class="ic" style="color:#ff9f0a"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9a4 4 0 0 1 0 6"/></svg></span><div class="t">Kelantangan</div></div><div class="seg" id="volChips"></div></div>
+      <div class="row wide"><div style="display:flex;align-items:center;gap:14px"><span class="ic" style="color:#64d2ff"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3L2 6M22 6l-3-3"/></svg></span><div class="t">Peringatan sebelum waktu</div></div><div class="seg" id="remChips"></div></div>
     </div>
-  </div>
-
-  <div class="card" id="azanCard">
-    <p class="eyebrow">Azan</p>
-    <div class="row"><div><div class="label">Azan automatik</div><div class="sub" id="azanSub"></div></div><button class="switch" id="azanSwitch" aria-label="Azan"></button></div>
-    <div class="row"><div class="label">Uji</div><div class="actions"><button id="testBtn">Uji azan</button><button id="stopBtn" class="primary" hidden>Hentikan</button></div></div>
-    <div class="row" style="display:block"><div class="label" style="margin-bottom:10px">Kelantangan azan</div><div class="chips" id="volChips"></div></div>
-    <div class="row" style="display:block"><div class="label" style="margin-bottom:10px">Peringatan sebelum waktu</div><div class="chips" id="remChips"></div></div>
-    <div class="row"><div><div class="label">Suara azan</div><div class="sub" id="soundSub"></div></div><div class="actions"><button data-upload="default">Upload</button><button data-clear="default" hidden>Buang</button></div></div>
-    <div class="row"><div><div class="label">Azan Subuh</div><div class="sub" id="fajrSub"></div></div><div class="actions"><button data-upload="fajr">Upload</button><button data-clear="fajr" hidden>Buang</button></div></div>
-    <div class="progress" id="progress"><i></i></div>
+    <div class="sect">Bunyi</div>
+    <div class="group">
+      <div class="row"><span class="ic" style="color:#bf5af2"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2.5"/><circle cx="17" cy="16" r="2.5"/></svg></span><div class="t">Azan biasa<small id="soundSub"></small></div><button class="mini" data-upload="default">Upload</button><button class="mini warn" data-clear="default" hidden>Buang</button></div>
+      <div class="row"><span class="ic" style="color:#5e5ce6"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></span><div class="t">Azan Subuh<small id="fajrSub"></small></div><button class="mini" data-upload="fajr">Upload</button><button class="mini warn" data-clear="fajr" hidden>Buang</button></div>
+      <div class="progress" id="progress"><i></i></div>
+    </div>
     <input type="file" id="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg" hidden>
-  </div>
+    <button class="btn" id="testBtn">Uji azan di TV</button><button class="btn primary" id="stopBtn" hidden>Hentikan azan</button>
+  </section>
 
-  <div class="card">
-    <p class="eyebrow">Wallpaper</p>
-    <div class="chips" id="wallChips"></div>
-    <button style="width:100%;margin-top:12px" id="wallUpload">Upload gambar dari telefon</button>
-    <div class="progress" id="wallProgress"><i></i></div>
+  <!-- SETTINGS -->
+  <section class="page" data-tab="settings" hidden>
+    <h1>Tetapan</h1>
+    <div class="group" id="adbCard" hidden style="padding:16px;margin-bottom:14px">
+      <div style="font-weight:600;margin-bottom:4px">Pasangan ADB</div><div style="color:var(--muted);font-size:13px;margin-bottom:12px">Masukkan kod 6 digit yang TV tunjuk di "Pasangkan peranti dengan kod".</div>
+      <input id="adbCode" inputmode="numeric" maxlength="6" placeholder="Kod"><button class="btn primary" id="adbPairBtn">Pasangkan TV</button>
+    </div>
+    <div class="sect" style="margin-top:0">Waktu solat</div>
+    <div class="group">
+      <div class="row"><span class="ic" style="color:#30d158"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span><div class="t" style="flex:none">Negeri</div><select id="stateSel"></select></div>
+      <div class="row"><span class="ic" style="color:#30d158"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h12"/></svg></span><div class="t" style="flex:none">Zon</div><select id="zoneSel"></select></div>
+    </div>
+    <button class="btn" id="zoneBtn">Simpan zon</button>
+    <div class="sect">Wallpaper TV</div>
+    <div class="group plain" id="wallChips"></div>
+    <button class="btn" id="wallUpload">Upload gambar dari telefon</button>
+    <div class="progress" id="wallProgress" style="margin-top:10px"><i></i></div>
     <input type="file" id="wallFile" accept="image/*" hidden>
-  </div>
-
-  <div class="card"><p class="eyebrow">Aplikasi</p><div class="apps" id="apps"></div></div>
-
-  <div class="card">
-    <p class="eyebrow">Zon waktu solat</p>
-    <select id="stateSel"></select><select id="zoneSel"></select>
-    <button class="primary" style="width:100%" id="zoneBtn">Simpan zon</button>
-  </div>
-
-  <p class="note">Untuk anak panah, OK dan Kembali, guna remote dalam aplikasi Google Home.</p>
+    <div class="sect">Skrin TV</div>
+    <div class="group shot" style="padding:16px">
+      <button class="btn primary" id="shotBtn" style="margin:0">Ambil gambar skrin TV</button>
+      <div id="shotMsg" style="color:var(--muted);font-size:13px;margin-top:10px;text-align:center" hidden></div>
+      <div id="shotBox" hidden><img id="shotImg" alt="Gambar skrin TV"><a class="btn" id="shotSave" download style="text-decoration:none">Simpan ke telefon</a></div>
+    </div>
+    <div class="sect">Tentang</div>
+    <div class="group"><div class="row"><span class="ic"><img src="/icon-180.png" alt="" style="width:34px;height:34px;border-radius:10px"></span><div class="t">shelby+ Remote<small>Kongsi → Add to Home Screen untuk buka macam app</small></div></div></div>
+  </section>
 </main>
+
+<nav class="tabs" id="tabs" hidden>
+  <button data-go="remote" class="on"><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="5"/><circle cx="12" cy="7.5" r="1.6" fill="currentColor"/></svg>Remote</button>
+  <button data-go="apps"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>Aplikasi</button>
+  <button data-go="azan"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>Azan</button>
+  <button data-go="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Tetapan</button>
+</nav>
 <div class="toast" id="toast"></div>
 
 <script>
-const $=id=>document.getElementById(id);let S=null,skew=0,uploadKind=null,timer=null;
+const $=id=>document.getElementById(id);let S=null,skew=0,uploadKind=null,timer=null,tab='remote';
+const ARROWS={up:'<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>',down:'<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',left:'<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>',right:'<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',ok:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/></svg>'};
 function toast(msg,err){const t=$('toast');t.textContent=msg;t.className='toast show'+(err?' err':'');clearTimeout(t._h);t._h=setTimeout(()=>t.className='toast',2600);}
+function buzz(ms){if(navigator.vibrate)navigator.vibrate(ms||8);}
 async function api(path,body,opts={}){
   const r=await fetch(path,{method:body===undefined?'GET':'POST',credentials:'same-origin',headers:body===undefined?{}:{'X-Shelby':'1','Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),...opts});
   let data={};try{data=await r.json();}catch(e){}
   if(r.status===401&&path!=='/api/pair'){show(false);throw new Error('unpaired');}
   if(!r.ok)throw new Error(data.error||'Ralat '+r.status);return data;
 }
-function show(paired){$('pair').hidden=paired;$('app').hidden=!paired;$('dot').className='dot'+(paired?' on':'');$('conn').textContent=paired?'Disambung':'Belum disambung';}
-function hm(ms){ms=Math.max(0,ms);const s=Math.floor(ms/1000);return Math.floor(s/3600)+':'+String(Math.floor(s/60)%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
-function tick(){if(!S)return;const now=Date.now()+skew;$('nextLeft').textContent=S.next.at>0?'dalam '+hm(S.next.at-now):'';
-  [...$('strip').children].forEach(d=>d.classList.toggle('past',+d.dataset.at<=now&&!d.classList.contains('is-next')));}
+function show(paired){$('pair').hidden=paired;$('app').hidden=!paired;$('tabs').hidden=!paired;$('dot').className=paired?'on':'';if(!paired)$('conn').textContent='Belum disambung';}
+function go(name){tab=name;document.querySelectorAll('[data-tab]').forEach(s=>s.hidden=s.dataset.tab!==name);document.querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===name));window.scrollTo(0,0);buzz(5);}
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+function hm(ms){ms=Math.max(0,ms);const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s/60)%60;return h?h+' jam '+m+' minit':m?m+' minit':'kurang seminit';}
+function clock(at){return new Date(at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Kuala_Lumpur'}).toUpperCase();}
+function tick(){if(!S)return;const now=Date.now()+skew;
+  $('nextLeft').textContent=S.next.at>0?'dalam '+hm(S.next.at-now):'';
+  $('conn').textContent=S.next.at>0?'TV · '+S.next.label+' '+clock(S.next.at):'TV disambung';
+  [...$('strip').children].forEach(d=>d.classList.toggle('past',+d.dataset.at<=now&&!d.classList.contains('nx')));}
+function seg(el,items,current,onpick){el.innerHTML='';items.forEach(([v,l])=>{const b=document.createElement('button');b.textContent=l;if(v===current)b.className='on';b.onclick=()=>{buzz();onpick(v,l);};el.appendChild(b);});}
 function render(s){
-  S=s;skew=s.now-Date.now();show(true);$('adbCard').hidden=!s.adbPairing;$('kbOn').hidden=!s.keyboard;$('kbOff').hidden=!!s.keyboard;
-  $('zoneLabel').textContent=s.zone?'Solat seterusnya · '+s.zone:'Waktu solat';
-  $('nextName').textContent=s.next.at>0?s.next.label:(s.zone?'Jadual belum tersedia':'Pilih zon di bawah');
-  $('nextTime').textContent=s.next.at>0?new Date(s.next.at).toLocaleTimeString('en-MY',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Kuala_Lumpur'}):'';
-  $('strip').innerHTML='';s.prayers.forEach(p=>{const d=document.createElement('div');d.dataset.at=p.at;if(p.at===s.next.at)d.className='is-next';d.innerHTML='<span></span><b></b>';d.firstChild.textContent=p.label;d.lastChild.textContent=p.time;$('strip').appendChild(d);});
+  S=s;skew=s.now-Date.now();show(true);$('adbCard').hidden=!s.adbPairing;$('allow').hidden=!!s.keyboard;$('pad').style.opacity=s.keyboard?1:.45;
+  $('zoneLabel').textContent=s.zone?'Seterusnya · '+s.zone:'Waktu solat';
+  $('nextName').firstChild.textContent=s.next.at>0?s.next.label:(s.zone?'Jadual belum tersedia':'Pilih zon di Tetapan');
+  $('nextName').lastChild.textContent=s.next.at>0?clock(s.next.at):'';
+  $('strip').innerHTML='';s.prayers.forEach(p=>{const d=document.createElement('div');d.dataset.at=p.at;if(p.at===s.next.at)d.className='nx';d.innerHTML='<span></span><b></b>';d.firstChild.textContent=p.label;d.lastChild.textContent=p.time.replace(/ ?[AP]M$/,'');$('strip').appendChild(d);});
   const a=s.azan;$('azanSwitch').className='switch'+(a.enabled?' on':'');
   $('azanSub').textContent=a.enabled?(a.prayers.length===5?'Hidup · 5 waktu':'Hidup · '+a.prayers.length+' waktu'):'Mati';
-  $('azanCard').classList.toggle('playing',!!a.playing);$('testBtn').hidden=!!a.playing;$('stopBtn').hidden=!a.playing;
-  $('volChips').innerHTML='';[40,60,80,100].forEach(v=>{const b=document.createElement('button');b.className='chip'+(a.volume===v?' on':'');b.textContent=v+'%';b.onclick=()=>post('/api/azan/settings',{volume:v},'Kelantangan '+v+'%');$('volChips').appendChild(b);});
-  const desc=(x,fallback)=>x.custom?(x.name||'Fail anda')+(x.seconds?' · '+Math.floor(x.seconds/60)+':'+String(x.seconds%60).padStart(2,'0'):''):x.bundled?'Azan terbina dalam APK':fallback;
+  $('prayerCard').classList.toggle('playing',!!a.playing);$('testBtn').hidden=!!a.playing;$('stopBtn').hidden=!a.playing;
+  seg($('volChips'),[[40,'40%'],[60,'60%'],[80,'80%'],[100,'100%']],a.volume,(v,l)=>post('/api/azan/settings',{volume:v},'Kelantangan '+l));
+  seg($('remChips'),[[0,'Mati'],[5,'5 min'],[10,'10 min'],[15,'15 min']],s.reminder,(v)=>post('/api/azan/settings',{reminder:v},v?'Peringatan '+v+' minit':'Peringatan dimatikan'));
+  const desc=(x,fallback)=>x.custom?(x.name||'Fail anda')+(x.seconds?' · '+Math.floor(x.seconds/60)+':'+String(x.seconds%60).padStart(2,'0'):''):x.bundled?'Azan terbina dalam':fallback;
   $('soundSub').textContent=desc(a.sound,'Bunyi loceng asas');$('fajrSub').textContent=desc(a.fajr,'Sama seperti azan biasa');
   document.querySelector('[data-clear="default"]').hidden=!a.sound.custom;document.querySelector('[data-clear="fajr"]').hidden=!a.fajr.custom;
-  $('remChips').innerHTML='';[[0,'Mati'],[5,'5 min'],[10,'10 min'],[15,'15 min']].forEach(([v,l])=>{const b=document.createElement('button');b.className='chip'+(s.reminder===v?' on':'');b.textContent=l;b.onclick=()=>post('/api/azan/settings',{reminder:v},v?'Peringatan '+v+' minit':'Peringatan dimatikan');$('remChips').appendChild(b);});
-  $('wallChips').innerHTML='';[['auto','Automatik'],['bukit','Bukit'],['gurun','Gurun'],['gunung','Gunung'],['custom','Gambar sendiri'],['none','Gelap']].forEach(([m,l])=>{if(m==='custom'&&!s.wallpaper.custom)return;const b=document.createElement('button');b.className='chip'+(s.wallpaper.mode===m?' on':'');b.textContent=l;b.onclick=()=>post('/api/wallpaper',{mode:m},'Wallpaper: '+l);$('wallChips').appendChild(b);});
+  const w=$('wallChips');w.innerHTML='';[['auto','Automatik','ikut waktu'],['bukit','Bukit',''],['gurun','Gurun',''],['gunung','Gunung',''],['custom','Gambar sendiri',''],['none','Gelap','']].forEach(([m,l,sub])=>{if(m==='custom'&&!s.wallpaper.custom)return;
+    const r=document.createElement('div');r.className='row tap';r.innerHTML='<div class="t"></div><span class="v"></span>';r.firstChild.textContent=l;if(sub){const sm=document.createElement('small');sm.textContent=sub;r.firstChild.appendChild(sm);}
+    r.lastChild.innerHTML=s.wallpaper.mode===m?'<svg viewBox="0 0 24 24" style="color:var(--accent)"><path d="M5 12l5 5L20 7"/></svg>':'';r.onclick=()=>{buzz();post('/api/wallpaper',{mode:m},'Wallpaper: '+l);};w.appendChild(r);});
   const apps=$('apps');if(apps.dataset.sig!==s.apps.map(x=>x.pkg).join()){apps.dataset.sig=s.apps.map(x=>x.pkg).join();apps.innerHTML='';
-    s.apps.slice(0,12).forEach(x=>{const b=document.createElement('button');b.className='app';const i=document.createElement('img');i.alt='';i.loading='lazy';i.src='/api/icon?pkg='+encodeURIComponent(x.pkg);const n=document.createElement('span');n.textContent=x.name;b.append(i,n);b.onclick=()=>post('/api/launch',{pkg:x.pkg},'Membuka '+x.name);apps.appendChild(b);});}
+    s.apps.forEach(x=>{const b=document.createElement('button');b.className='app';const i=document.createElement('img');i.alt='';i.loading='lazy';i.src='/api/icon?pkg='+encodeURIComponent(x.pkg);const n=document.createElement('span');n.textContent=x.name;b.append(i,n);b.onclick=()=>{buzz(12);post('/api/launch',{pkg:x.pkg},'Membuka '+x.name);};apps.appendChild(b);});}
   const st=$('stateSel');if(!st.options.length){s.states.forEach((x,i)=>st.add(new Option(x.name,i)));const cur=s.states.findIndex(x=>x.zones.some(z=>z.code===s.zone));st.value=cur<0?0:cur;fillZones();if(s.zone)$('zoneSel').value=s.zone;}
   tick();
 }
 function fillZones(){const z=$('zoneSel');z.innerHTML='';S.states[+$('stateSel').value].zones.forEach(x=>z.add(new Option(x.code+' · '+x.areas,x.code)));}
-async function refresh(){try{const r=await fetch('/api/state',{credentials:'same-origin'});const d=await r.json();if(r.status===401||!d.paired){show(false);return;}render(d);}catch(e){$('dot').className='dot';$('conn').textContent='TV tidak dapat dicapai';}}
+async function refresh(){try{const r=await fetch('/api/state',{credentials:'same-origin'});const d=await r.json();if(r.status===401||!d.paired){show(false);return;}render(d);}catch(e){$('dot').className='';$('conn').textContent='TV tidak dapat dicapai';}}
 async function post(path,body,ok){try{const d=await api(path,body);if(d&&d.paired)render(d);if(ok)toast(ok);setTimeout(refresh,600);}catch(e){if(e.message!=='unpaired')toast(e.message,true);}}
-document.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>post('/api/key',{key:b.dataset.key}));
-$('azanSwitch').onclick=()=>post('/api/azan/settings',{enabled:!S.azan.enabled},S.azan.enabled?'Azan dimatikan':'Azan dihidupkan');
+document.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>{buzz();post('/api/key',{key:b.dataset.key});});
+$('azanSwitch').onclick=()=>{buzz();post('/api/azan/settings',{enabled:!S.azan.enabled},S.azan.enabled?'Azan dimatikan':'Azan dihidupkan');};
 $('testBtn').onclick=()=>post('/api/azan/test',{},'Azan diuji di TV');
 $('stopBtn').onclick=()=>post('/api/azan/stop',{},'Azan dihentikan');
 document.querySelectorAll('[data-upload]').forEach(b=>b.onclick=()=>{uploadKind=b.dataset.upload;$('file').value='';$('file').click();});
 document.querySelectorAll('[data-clear]').forEach(b=>b.onclick=()=>{if(confirm('Buang fail ini?'))post('/api/azan/clear?kind='+b.dataset.clear,{},'Dibuang');});
+function upload(url,f,bar,done){const x=new XMLHttpRequest();bar.style.display='block';bar.firstChild.style.width='0';
+  x.open('POST',url);x.setRequestHeader('X-Shelby','1');x.setRequestHeader('Content-Type',f.type||'application/octet-stream');
+  x.upload.onprogress=e=>{if(e.lengthComputable)bar.firstChild.style.width=(e.loaded/e.total*100)+'%';};
+  x.onload=()=>{bar.style.display='none';let d={};try{d=JSON.parse(x.responseText);}catch(e){}if(x.status===200){render(d);toast(done);}else toast(d.error||'Upload gagal',true);};
+  x.onerror=()=>{bar.style.display='none';toast('Sambungan terputus',true);};x.send(f);}
 $('file').onchange=()=>{const f=$('file').files[0];if(!f)return;if(f.size>40*1024*1024){toast('Fail mesti di bawah 40 MB',true);return;}
-  const x=new XMLHttpRequest();const bar=$('progress');bar.style.display='block';bar.firstChild.style.width='0';
-  x.open('POST','/api/azan/upload?kind='+uploadKind+'&name='+encodeURIComponent(f.name));x.setRequestHeader('X-Shelby','1');x.setRequestHeader('Content-Type',f.type||'audio/mpeg');
-  x.upload.onprogress=e=>{if(e.lengthComputable)bar.firstChild.style.width=(e.loaded/e.total*100)+'%';};
-  x.onload=()=>{bar.style.display='none';let d={};try{d=JSON.parse(x.responseText);}catch(e){}if(x.status===200){render(d);toast(uploadKind==='fajr'?'Azan Subuh disimpan di TV':'Azan disimpan di TV');}else toast(d.error||'Upload gagal',true);};
-  x.onerror=()=>{bar.style.display='none';toast('Sambungan terputus',true);};x.send(f);};
+  upload('/api/azan/upload?kind='+uploadKind+'&name='+encodeURIComponent(f.name),f,$('progress'),uploadKind==='fajr'?'Azan Subuh disimpan di TV':'Azan disimpan di TV');};
 $('wallUpload').onclick=()=>{$('wallFile').value='';$('wallFile').click();};
-$('wallFile').onchange=()=>{const f=$('wallFile').files[0];if(!f)return;if(f.size>15*1024*1024){toast('Gambar mesti di bawah 15 MB',true);return;}
-  const x=new XMLHttpRequest();const bar=$('wallProgress');bar.style.display='block';bar.firstChild.style.width='0';
-  x.open('POST','/api/wallpaper/upload');x.setRequestHeader('X-Shelby','1');x.setRequestHeader('Content-Type',f.type||'image/jpeg');
-  x.upload.onprogress=e=>{if(e.lengthComputable)bar.firstChild.style.width=(e.loaded/e.total*100)+'%';};
-  x.onload=()=>{bar.style.display='none';let d={};try{d=JSON.parse(x.responseText);}catch(e){}if(x.status===200){render(d);toast('Wallpaper ditukar di TV');}else toast(d.error||'Upload gagal',true);};
-  x.onerror=()=>{bar.style.display='none';toast('Sambungan terputus',true);};x.send(f);};
+$('wallFile').onchange=()=>{const f=$('wallFile').files[0];if(!f)return;if(f.size>15*1024*1024){toast('Gambar mesti di bawah 15 MB',true);return;}upload('/api/wallpaper/upload',f,$('wallProgress'),'Wallpaper ditukar di TV');};
 let shotTimer=null;
 $('shotBtn').onclick=async()=>{
   $('shotBtn').disabled=true;$('shotMsg').hidden=false;$('shotMsg').textContent='Mengambil gambar skrin…';
@@ -208,7 +267,7 @@ $('shotBtn').onclick=async()=>{
     let st;try{st=await api('/api/screenshot');}catch(e){return;}
     $('shotMsg').textContent=st.message;
     if(st.status==='ready'||st.status==='error'||Date.now()-started>45000){clearInterval(shotTimer);$('shotBtn').disabled=false;
-      if(st.status==='ready'){const url='/api/screenshot/image?id='+encodeURIComponent(st.id);$('shotImg').src=url+'&t='+Date.now();$('shotSave').href=url;$('shotSave').setAttribute('download',st.id+'.png');$('shotBox').hidden=false;$('shotMsg').hidden=true;toast('Gambar skrin diambil');}
+      if(st.status==='ready'){const url='/api/screenshot/image?id='+encodeURIComponent(st.id);$('shotImg').src=url+'&t='+Date.now();$('shotSave').href=url;$('shotSave').setAttribute('download',st.id+'.png');$('shotBox').hidden=false;$('shotMsg').textContent='iPhone: tekan lama gambar → Simpan ke Foto';toast('Gambar skrin diambil');}
       else if(st.status!=='error')$('shotMsg').textContent='Tiada jawapan dari TV';}
   },700);
 };
@@ -220,12 +279,32 @@ $('adbPairBtn').onclick=async()=>{const code=$('adbCode').value.trim();if(!/^[0-
   const b=$('adbPairBtn');b.disabled=true;b.textContent='Memasangkan…';
   try{const d=await api('/api/adb/pair',{code});$('adbCode').value='';render(d);toast(d.adbMessage||'Dipasangkan');}catch(e){if(e.message!=='unpaired')toast(e.message,true);}
   finally{b.disabled=false;b.textContent='Pasangkan TV';}};
-async function sendInput(body){try{await api('/api/input',body);if(navigator.vibrate)navigator.vibrate(8);}catch(e){if(e.message!=='unpaired')toast(e.message,true);}}
-document.querySelectorAll('[data-in]').forEach(b=>b.onclick=()=>sendInput({key:b.dataset.in}));
-$('kbSend').onclick=async()=>{const t=$('kbText').value;if(!t)return;await sendInput({text:t});$('kbText').value='';};
+$('askBtn').onclick=async()=>{try{const d=await api('/api/input/request',{});toast(d.keyboard?'Sudah dibenarkan':'Lihat TV dan tekan Benarkan');setTimeout(refresh,4000);setTimeout(refresh,9000);}catch(e){if(e.message!=='unpaired')toast(e.message,true);}};
+// Keys go one at a time, in order, so a fast swipe never reorders or floods the TV.
+const queue=[];let sending=false;
+async function pump(){if(sending)return;sending=true;while(queue.length){const body=queue.shift();try{await api('/api/input',body);}catch(e){queue.length=0;if(e.message!=='unpaired'){toast(e.message,true);if(/Hidupkan/.test(e.message))$('allow').hidden=false;}}}sending=false;}
+function sendInput(body){if(queue.length<6)queue.push(body);pump();}
+function flash(dir){const a=$('arrow');a.innerHTML=ARROWS[dir];a.classList.remove('show');void a.offsetWidth;a.classList.add('show');}
+document.querySelectorAll('[data-in]').forEach(b=>b.onclick=()=>{buzz();sendInput({key:b.dataset.in});});
+// Touchpad: every 46 px of travel is one arrow; a quick tap is OK.
+(function(){const pad=$('pad'),dot=$('touch');let sx=0,sy=0,ox=0,oy=0,t0=0,moved=false,id=null;const STEP=46;
+  function at(e){const r=pad.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top];}
+  pad.addEventListener('pointerdown',e=>{id=e.pointerId;pad.setPointerCapture(id);[sx,sy]=at(e);ox=sx;oy=sy;t0=Date.now();moved=false;dot.style.left=sx+'px';dot.style.top=sy+'px';dot.style.opacity=1;});
+  pad.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;const[x,y]=at(e);dot.style.left=x+'px';dot.style.top=y+'px';
+    const dx=x-ox,dy=y-oy;if(Math.abs(dx)<STEP&&Math.abs(dy)<STEP)return;moved=true;
+    const dir=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');
+    if(dir==='left'||dir==='right')ox+=Math.sign(dx)*STEP,oy=y;else oy+=Math.sign(dy)*STEP,ox=x;
+    buzz(6);flash(dir);sendInput({key:dir});});
+  const end=e=>{if(e.pointerId!==id)return;id=null;dot.style.opacity=0;const[x,y]=at(e);
+    if(!moved&&Math.abs(x-sx)<12&&Math.abs(y-sy)<12&&Date.now()-t0<450){buzz(12);flash('ok');sendInput({key:'ok'});}};
+  pad.addEventListener('pointerup',end);pad.addEventListener('pointercancel',e=>{id=null;dot.style.opacity=0;});
+})();
+$('kbBtn').onclick=()=>{$('kb').hidden=!$('kb').hidden;if(!$('kb').hidden)$('kbText').focus();};
+$('kbSend').onclick=()=>{const t=$('kbText').value;if(!t)return;sendInput({text:t});$('kbText').value='';};
 $('kbText').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('kbSend').onclick();}});
 function loop(){clearInterval(timer);timer=setInterval(()=>{if(document.visibilityState==='visible')refresh();},3000);}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh();});
+const start=location.hash.slice(1);if(['apps','azan','settings'].includes(start))go(start);
 setInterval(tick,1000);refresh();loop();
 </script>
 </body>
