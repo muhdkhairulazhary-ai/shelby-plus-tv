@@ -26,6 +26,10 @@ final class TopShelf extends View {
 
     TopShelf(Context c,float unit){super(c);this.unit=unit;setWillNotDraw(false);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
     private float u(float v){return v*unit;}
+    /** Takes the widgets' height (the frame sizes it to them), never the free space below. */
+    @Override protected void onMeasure(int w,int h){
+        setMeasuredDimension(MeasureSpec.getSize(w),MeasureSpec.getMode(h)==MeasureSpec.EXACTLY?MeasureSpec.getSize(h):0);
+    }
 
     void show(String name,Bitmap banner,Bitmap icon,String opened){
         this.name=name==null?"":name;this.banner=banner;this.icon=icon;this.opened=opened==null?"":opened;
