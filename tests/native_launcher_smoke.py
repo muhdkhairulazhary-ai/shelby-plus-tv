@@ -580,6 +580,37 @@ class NativeSmoke:
             raise AssertionError("BACK did not close Spotlight")
         self.report["spotlight"] = {"found": "Play Store", "closedWithBack": True}
 
+    def animation_record(self):
+        # Record opening an app from the dock (system animations are off on this emulator, as on many TVs)
+        # and keep a few frames, so the zoom can be seen. Soft: skipped without screenrecord/ffmpeg.
+        import shutil
+        self.shell("am", "start", "-W", "-n", COMPONENT)
+        time.sleep(1.5)
+        self.key("KEYCODE_DPAD_RIGHT", 0.8)
+        label = self.focus(self.hierarchy("anim-focus"), "anim-focus")
+        self.run("logcat", "-c")
+        rec = subprocess.Popen(self.adb + ["shell", "screenrecord", "--time-limit", "4", "--size", "960x540", "/sdcard/anim.mp4"])
+        time.sleep(1.0)
+        self.shell("input", "keyevent", "KEYCODE_DPAD_CENTER")
+        rec.wait(timeout=20)
+        time.sleep(0.5)
+        local = self.out / "anim.mp4"
+        self.run("pull", "/sdcard/anim.mp4", str(local))
+        frames = self.out / "anim-frames"
+        frames.mkdir(exist_ok=True)
+        if shutil.which("ffmpeg"):
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(local), "-vf", "fps=12", str(frames / "f%03d.png")], check=False)
+        got = sorted(frames.glob("f*.png"))
+        # Frames from just before the press to ~1 s after it.
+        for i, f in enumerate(got[8:26:2]):
+            shutil.copy(f, self.out / f"anim-{i}.png")
+        motion = [l.split("ShelbyMotion")[-1].strip(": ") for l in self.run("logcat", "-d", "-s", "ShelbyMotion:I").splitlines() if "done" in l]
+        self.report["animation"] = {"focused": label, "videoFrames": len(got), "motion": motion}
+        self.shell("input", "keyevent", "KEYCODE_HOME")
+        time.sleep(1.5)
+        self.shell("am", "start", "-W", "-n", COMPONENT)
+        time.sleep(1.5)
+
     def rest_screen_checks(self):
         # Preview from Settings (same view as the screensaver); any key closes it.
         self.key("KEYCODE_MENU")
@@ -785,6 +816,7 @@ class NativeSmoke:
         self.football_checks()
         self.control_center_checks()
         self.spotlight_checks()
+        self.animation_record()
         self.key("KEYCODE_MENU")
         self.wait_for("Tetapan", "settings")
         time.sleep(0.5)
