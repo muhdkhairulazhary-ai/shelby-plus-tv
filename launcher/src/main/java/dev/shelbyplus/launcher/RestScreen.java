@@ -36,7 +36,7 @@ import java.util.Random;
  * The scene drifts slowly and the text shifts a little every few minutes, so nothing burns in.
  */
 final class RestScreen extends FrameLayout {
-    private static final int WHITE=0xFFF2F4F3,MUTED=0xFF9AA5A7,ACCENT=0xFFD0F590;
+    private static final int WHITE=0xFFF2F4F3,MUTED=0xFF9AA5A7;
     private final float unit;private final LauncherPreferences preferences;private final Handler handler=new Handler(Looper.getMainLooper());
     private final ImageView scene;private final FrameLayout content;private final WeatherFx fx;
     private final TextView clock,date,hijri,nextName,nextTime,nextLeft,temp,cond,matchTitle,matchSub,brand;
@@ -63,8 +63,8 @@ final class RestScreen extends FrameLayout {
         dateRow.addView(date);LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-2,-2);hp.leftMargin=u(14);dateRow.addView(hijri,hp);
         LinearLayout.LayoutParams dp=new LinearLayout.LayoutParams(-2,-2);dp.topMargin=u(18);dp.leftMargin=u(8);left.addView(dateRow,dp);
         LinearLayout next=new LinearLayout(c);next.setGravity(Gravity.CENTER_VERTICAL);
-        dot=new View(c);GradientDrawable d=new GradientDrawable();d.setShape(GradientDrawable.OVAL);d.setColor(ACCENT);dot.setBackground(d);next.addView(dot,new LinearLayout.LayoutParams(u(8),u(8)));
-        nextName=text(20,WHITE,"sans-serif-medium");nextTime=text(20,WHITE,"sans-serif-light");nextLeft=text(20,ACCENT,"sans-serif-light");
+        dot=new View(c);GradientDrawable d=new GradientDrawable();d.setShape(GradientDrawable.OVAL);d.setColor(Accent.color);dot.setBackground(d);next.addView(dot,new LinearLayout.LayoutParams(u(8),u(8)));
+        nextName=text(20,WHITE,"sans-serif-medium");nextTime=text(20,WHITE,"sans-serif-light");nextLeft=text(20,Accent.color,"sans-serif-light");
         for(TextView t:new TextView[]{nextName,nextTime,nextLeft}){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);p.leftMargin=u(14);next.addView(t,p);}
         LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-2,-2);np.topMargin=u(22);np.leftMargin=u(8);left.addView(next,np);
         LayoutParams lp=new LayoutParams(-2,-2,Gravity.TOP|Gravity.START);lp.leftMargin=u(96);lp.topMargin=u(140);content.addView(left,lp);
@@ -74,13 +74,13 @@ final class RestScreen extends FrameLayout {
         LayoutParams wp=new LayoutParams(-2,-2,Gravity.TOP|Gravity.END);wp.rightMargin=u(96);wp.topMargin=u(76);content.addView(weather,wp);
         // Prayer times (bottom left), brand (bottom right).
         chips=new LinearLayout(c);LayoutParams cp=new LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.START);cp.leftMargin=u(104);cp.bottomMargin=u(72);content.addView(chips,cp);
-        brand=text(14,0xFF8F9A9C,"sans-serif");brand.setText(android.text.Html.fromHtml("shelby<font color='#D0F590'>+</font>",android.text.Html.FROM_HTML_MODE_LEGACY));
+        brand=text(14,0xFF8F9A9C,"sans-serif");brand.setText(android.text.Html.fromHtml("shelby<font color='"+Accent.hex()+"'>+</font>",android.text.Html.FROM_HTML_MODE_LEGACY));
         LayoutParams bp=new LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.END);bp.rightMargin=u(96);bp.bottomMargin=u(78);content.addView(brand,bp);
         // Favourite team's match (bottom right, only around kickoff).
         match=new LinearLayout(c);match.setGravity(Gravity.CENTER_VERTICAL);match.setPadding(u(20),u(14),u(20),u(14));
         GradientDrawable mb=new GradientDrawable();mb.setCornerRadius(u(22));mb.setColor(0x990A0E12);mb.setStroke(Math.max(1,u(1)),0x24FFFFFF);match.setBackground(mb);
         home=new Crest(c);match.addView(home,new LinearLayout.LayoutParams(u(40),u(40)));
-        LinearLayout mt=new LinearLayout(c);mt.setOrientation(LinearLayout.VERTICAL);matchTitle=text(18,WHITE,"sans-serif-medium");matchSub=text(13,ACCENT,"sans-serif");
+        LinearLayout mt=new LinearLayout(c);mt.setOrientation(LinearLayout.VERTICAL);matchTitle=text(18,WHITE,"sans-serif-medium");matchSub=text(13,Accent.color,"sans-serif");
         mt.addView(matchTitle);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-2,-2);sp.topMargin=u(3);mt.addView(matchSub,sp);
         LinearLayout.LayoutParams mtp=new LinearLayout.LayoutParams(-2,-2);mtp.leftMargin=u(14);mtp.rightMargin=u(14);match.addView(mt,mtp);
         away=new Crest(c);match.addView(away,new LinearLayout.LayoutParams(u(40),u(40)));
@@ -137,7 +137,7 @@ final class RestScreen extends FrameLayout {
         updateCountdown(now);
         chips.removeAllViews();
         for(Prayers.Time t:p.times()){TextView chip=text(14,0xFFAAB4B6,"sans-serif");chip.setText(t.label()+" "+t.display());chip.setPadding(u(14),u(8),u(14),u(8));
-            boolean on=nextAt>0&&t.label().equals(p.nextLabel());/* by name: tomorrow's Subuh */GradientDrawable g=new GradientDrawable();g.setCornerRadius(u(16));g.setColor(0x47000000);g.setStroke(Math.max(1,u(1)),on?ACCENT:0x1AFFFFFF);chip.setBackground(g);if(on)chip.setTextColor(WHITE);
+            boolean on=nextAt>0&&t.label().equals(p.nextLabel());/* by name: tomorrow's Subuh */GradientDrawable g=new GradientDrawable();g.setCornerRadius(u(16));g.setColor(0x47000000);g.setStroke(Math.max(1,u(1)),on?Accent.color:0x1AFFFFFF);chip.setBackground(g);if(on)chip.setTextColor(WHITE);
             LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-2,-2);if(chips.getChildCount()>0)cp.leftMargin=u(10);chips.addView(chip,cp);}
         Weather.Now w=p.zone().isEmpty()?null:Weather.cached(c,p.zone());
         fx.set(w!=null&&preferences.weatherFx()&&!preferences.reducedMotion()?WeatherFx.mode(w.code(),w.day()):WeatherFx.Mode.NONE);

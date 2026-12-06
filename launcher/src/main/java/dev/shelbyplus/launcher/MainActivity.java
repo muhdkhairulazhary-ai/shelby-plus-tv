@@ -63,7 +63,7 @@ import java.util.concurrent.Executors;
 
 /** Native TV home. Every visible app tile comes from the device's package manager. */
 public final class MainActivity extends Activity {
-    static final int INK=Color.rgb(11,15,18), WHITE=Color.rgb(242,244,243), MUTED=Color.rgb(143,154,156), ACCENT=Color.rgb(208,245,144);
+    static final int INK=Color.rgb(11,15,18), WHITE=Color.rgb(242,244,243), MUTED=Color.rgb(143,154,156);
     private static final int REQUEST_WALLPAPER=71, REQUEST_AZAN=72, REQUEST_AZAN_FAJR=73, REQUEST_APK=74;
     private static final Locale MALAY=new Locale("ms","MY");
     private final Handler handler=new Handler(Looper.getMainLooper());
@@ -100,7 +100,7 @@ public final class MainActivity extends Activity {
         updateClockAndPrayer();syncAzanOverlay();updateClockSaver();
         if(android.os.SystemClock.elapsedRealtime()>=nextDataRefresh){nextDataRefresh=android.os.SystemClock.elapsedRealtime()+60_000;Prayers.ensureFresh(MainActivity.this,MainActivity.this::updateClockAndPrayer);football.refresh();refreshWatch();
             String zone=Prayers.zone(MainActivity.this);if(!zone.isEmpty())Weather.refresh(MainActivity.this,zone,MainActivity.this::updateClockAndPrayer);
-            Updater.check(MainActivity.this,false,error->updateBadge());updateBadge();}
+            Updater.check(MainActivity.this,false,error->updateBadge());updateBadge();updateSky();}
         if(!wallpaperKey.equals(wantedWallpaper())||wallpaperVersion!=Wallpapers.version)loadWallpaper();
         if(resumed)handler.postDelayed(this,1000);
     }};
@@ -113,6 +113,7 @@ public final class MainActivity extends Activity {
         unit=Math.min(getResources().getDisplayMetrics().heightPixels/720f,getResources().getDisplayMetrics().widthPixels/1280f);
         try{buildHome();}catch(RuntimeException e){CrashLog.save(this,e);failed=true;showStartupError(e);return;}
         loadWallpaper();loadApps();
+        maybeSplash(getIntent(),false);
         IntentFilter filter=new IntentFilter();filter.addAction(Intent.ACTION_PACKAGE_ADDED);filter.addAction(Intent.ACTION_PACKAGE_REMOVED);filter.addAction(Intent.ACTION_PACKAGE_CHANGED);filter.addDataScheme("package");
         if(Build.VERSION.SDK_INT>=33)registerReceiver(packageChanges,filter,Context.RECEIVER_EXPORTED);else registerReceiver(packageChanges,filter);
         AzanScheduler.schedule(this);receiverRegistered=true;
@@ -121,6 +122,13 @@ public final class MainActivity extends Activity {
 
         String previous=CrashLog.takePrevious(this);
         if(!previous.isEmpty())handler.postDelayed(()->{if(!isFinishing())new AlertDialog.Builder(this).setTitle("Launcher terhenti sebelum ini").setMessage(previous).setPositiveButton("Tutup",null).show();},1200);
+    }
+    /** Boot splash after the TV starts (or on request from the emulator check). */
+    private void maybeSplash(Intent intent,boolean onlyForced){
+        boolean force=intent!=null&&intent.getBooleanExtra("splash",false);
+        if(onlyForced&&!force)return;
+        if(root==null||!(force||preferences.bootSplash()&&Splash.due(false)))return;
+        new Splash(this,unit).play(root,preferences.reducedMotion(),null);
     }
     /** If Home cannot be built, show why (readable on the TV, no ADB needed) instead of a crash loop. */
     private void showStartupError(Throwable error){
@@ -136,6 +144,9 @@ public final class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent intent){
         // Preview of the weather effect (used by the emulator check): rain / storm / stars, until the next weather update.
         String fx=intent==null?null:intent.getStringExtra("weatherfx");
+        String sky=intent==null?null:intent.getStringExtra("skyat");
+        if(sky!=null)try{java.time.LocalTime lt=java.time.LocalTime.parse(sky);skyPreviewAt=java.time.ZonedDateTime.of(java.time.LocalDate.now(PrayerTimes.ZONE),lt,PrayerTimes.ZONE).toInstant().toEpochMilli();skyPreviewUntil=android.os.SystemClock.elapsedRealtime()+60_000;updateSky();}catch(RuntimeException ignored){}
+        maybeSplash(intent,true);
         if(fx!=null&&weatherFx!=null)try{WeatherFx.Mode m=WeatherFx.Mode.valueOf(fx.toUpperCase(Locale.ROOT));weatherFx.set(m);fxPreviewUntil=m==WeatherFx.Mode.NONE?0:android.os.SystemClock.elapsedRealtime()+60_000;}catch(IllegalArgumentException ignored){}
 super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elapsedRealtime();if(clockSaver!=null)hideClockSaver();if(azanOverlay!=null)return;closeControl();closeSpotlight();if(settingsPanel!=null)closeSettings();if(appGrid!=null)closeGrid();focusDock(true);}
     @Override public void onBackPressed(){if(failed){super.onBackPressed();return;}if(azanOverlay!=null)AzanService.stop(this);else if(controlCenter!=null)closeControl();else if(spotlight!=null)closeSpotlight();else if(tvPanel!=null)tvPanel.back();else if(settingsPanel!=null)settingsPanel.back();else if(appGrid!=null)closeGrid();else if(macDock!=null&&macDock.first()!=null)macDock.first().requestFocus();}
@@ -184,6 +195,43 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         scroll.setOnScrollChangeListener((v,x,y,ox,oy)->{for(int i=0;i<row.getChildCount();i++)row.getChildAt(i).invalidate();}); /* glass follows the scroll */
         scroll.addView(row,new HorizontalScrollView.LayoutParams(-2,-1));return scroll;
     }
+    private TextView brandName;private TopShelf shelf;private View heroWrapRow;private long skyPreviewAt;private long skyPreviewUntil;
+    private void paintBrand(){if(brandName!=null)brandName.setText(android.text.Html.fromHtml("<b>shelby</b><font color='"+Accent.hex()+"'><b>+</b></font>",android.text.Html.FROM_HTML_MODE_LEGACY));}
+    /** Accent for the wallpaper now showing (or lime); applied live, no restart. */
+    private void applyAccent(String key,Bitmap small){
+        int next=Accent.LIME;
+        if(preferences.accentFollows()&&!key.equals(Wallpapers.NONE)){int[] px=null;
+            if(key.equals(Wallpapers.CUSTOM)&&small!=null)try{px=new int[small.getWidth()*small.getHeight()];small.getPixels(px,0,small.getWidth(),0,0,small.getWidth(),small.getHeight());}catch(RuntimeException e){px=null;}
+            next=Accent.forScene(key,px);}
+        if(Accent.set(this,next,root))paintBrand();
+    }
+    /** Sky colour over the wallpaper for now (or the preview time). */
+    private void updateSky(){
+        if(backdrop==null)return;
+        long now=System.currentTimeMillis();
+        if(android.os.SystemClock.elapsedRealtime()<skyPreviewUntil)now=skyPreviewAt;
+        backdrop.sky(preferences.skyTint()?SkyTint.at(Prayers.days(this),now):0);
+    }
+    /** Top Shelf: show the focused dock app above the dock in place of the widgets. */
+    private Object shelfFor;private long lastDockMove;
+    /** Only once you move along the dock: arriving on Home (focus lands in the dock) keeps the widgets. */
+    private void showShelf(Object tag){
+        if(shelf==null||heroRow==null)return;
+        if(shelfFor==null&&android.os.SystemClock.uptimeMillis()-lastDockMove>600)return;
+        AppsCatalog.App app=null;if(tag instanceof String pkg&&!pkg.startsWith("__"))for(AppsCatalog.App a:apps)if(a.pkg().equals(pkg)){app=a;break;}
+        if(app==null||!preferences.topShelf()||settingsPanel!=null||appGrid!=null){hideShelf();return;}
+        shelf.show(app.name(),app.banner(),Icons.app(app.pkg(),app.icon(),u(120)),RecentApps.ago(RecentApps.openedAt(this,app.pkg()),System.currentTimeMillis()));
+        boolean was=shelfFor!=null;shelfFor=tag;
+        if(was)return;
+        shelf.setVisibility(View.VISIBLE);
+        if(preferences.reducedMotion()){shelf.setAlpha(1);heroRow.setAlpha(0);heroRow.setVisibility(View.INVISIBLE);return;}
+        Motion.run(shelf,0,260,new android.view.animation.DecelerateInterpolator(),t->{if(shelfFor==null)return;shelf.setAlpha(t);shelf.setTranslationY(u(14)*(1-t));heroRow.setAlpha(1-t);},()->{if(shelfFor!=null)heroRow.setVisibility(View.INVISIBLE);});
+    }
+    private void hideShelf(){
+        if(shelf==null||shelfFor==null)return;shelfFor=null;heroRow.setVisibility(View.VISIBLE);
+        if(preferences.reducedMotion()){shelf.setVisibility(View.GONE);heroRow.setAlpha(1);return;}
+        Motion.run(shelf,0,220,new android.view.animation.DecelerateInterpolator(),t->{if(shelfFor!=null)return;shelf.setAlpha(1-t);heroRow.setAlpha(t);},()->{if(shelfFor==null){shelf.setVisibility(View.GONE);heroRow.setAlpha(1);}});
+    }
     private void buildHome(){
         backdrop=new Backdrop(this);root=backdrop;setContentView(root);
         weatherFx=new WeatherFx(this,unit);root.addView(weatherFx,new FrameLayout.LayoutParams(-1,-1)); // over the wallpaper, under everything else
@@ -192,7 +240,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
 
         // macOS-style menu bar: brand and menu on the left, status on the right. Edge to edge (applySafeArea).
         menuBar=horizontal();menuBar.setBackground(new Glass(menuBar,0,Math.max(1,u(1))).bar().tint(0x33141A1E));home.addView(menuBar,lp(-1,u(34)));
-        TextView brandName=utext("",16,WHITE);brandName.setText(android.text.Html.fromHtml("<b>shelby</b><font color='#D0F590'><b>+</b></font>",android.text.Html.FROM_HTML_MODE_LEGACY));brandName.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        brandName=utext("",16,WHITE);paintBrand();brandName.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         LinearLayout.LayoutParams bnp=lp(-2,-2);bnp.rightMargin=u(10);menuBar.addView(brandName,bnp);
         searchButton=menuItem("Cari","Spotlight",this::showSpotlight);menuBar.addView(searchButton);
         allAppsButton=menuItem("Aplikasi","Semua aplikasi",this::showGrid);menuBar.addView(allAppsButton);
@@ -200,7 +248,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         remoteButton=menuItem("Remote","Remote telefon",this::showRemote);menuBar.addView(remoteButton);
         settingsButton=menuItem("Tetapan","Tetapan Shelby",this::showSettings);menuBar.addView(settingsButton);
         menuBar.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
-        barPrayer=barText(ACCENT);menuBar.addView(barPrayer);
+        barPrayer=Accent.tint(barText(Accent.color));menuBar.addView(barPrayer);
         barWeather=new WeatherIcon(this);LinearLayout.LayoutParams bwp=lp(u(22),u(22));bwp.leftMargin=u(22);menuBar.addView(barWeather,bwp);
         barTemp=barText(0xF2FFFFFF);LinearLayout.LayoutParams btp=lp(-2,-2);btp.leftMargin=u(4);menuBar.addView(barTemp,btp);
         date=barText(0xF2FFFFFF);date.setMaxLines(1);LinearLayout.LayoutParams dp1=lp(-2,-2);dp1.leftMargin=u(22);menuBar.addView(date,dp1);
@@ -212,7 +260,9 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         LinearLayout.LayoutParams ccp=lp(u(34),u(26));ccp.leftMargin=u(12);menuBar.addView(cc,ccp);controlButton=cc;
 
         // Hero (next prayer, or Berbuka/Imsak in Ramadan) and the "Hari ini" card.
-        heroRow=horizontal();heroRow.setGravity(Gravity.TOP);heroRow.setClipChildren(false);LinearLayout.LayoutParams hp=lp(-1,-2);hp.topMargin=u(22);home.addView(heroRow,hp);
+        heroRow=horizontal();heroRow.setGravity(Gravity.TOP);heroRow.setClipChildren(false);LinearLayout.LayoutParams hp=lp(-1,-2);hp.topMargin=u(22);
+        FrameLayout heroWrap=new FrameLayout(this);heroWrap.setClipChildren(false);heroWrap.addView(heroRow,new FrameLayout.LayoutParams(-1,-2));home.addView(heroWrap,hp);heroWrapRow=heroWrap;
+        shelf=new TopShelf(this,unit);shelf.setVisibility(View.GONE);heroWrap.addView(shelf,new FrameLayout.LayoutParams(-1,-1));
         // Widgets on the desktop: frosted glass cards, all the same height.
         LinearLayout hero=vertical();hero.setClipChildren(false);hero.setPadding(u(26),u(20),u(26),u(18));hero.setBackground(new Glass(hero,u(24),Math.max(1,u(1))));heroRow.addView(hero,new LinearLayout.LayoutParams(0,-1,1));
         heroEyebrow=utext("",12,MUTED);heroEyebrow.setLetterSpacing(.22f);heroEyebrow.setTypeface(face("sans-serif-medium"));hero.addView(heroEyebrow);
@@ -220,7 +270,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         heroTitle.setAutoSizeTextTypeUniformWithConfiguration(u(30),u(64),Math.max(1,u(2)),TypedValue.COMPLEX_UNIT_PX); // long words shrink to fit the widget
         LinearLayout.LayoutParams tp=lp(-1,u(72));tp.topMargin=u(6);hero.addView(heroTitle,tp);
         heroMeta=horizontal();heroMeta.setGravity(Gravity.BOTTOM);heroTime=utext("",20,0xFFC9D0D1);heroTime.setTypeface(face("sans-serif-light"));heroMeta.addView(heroTime);
-        heroLeft=utext("",20,ACCENT);heroLeft.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);LinearLayout.LayoutParams lpl=lp(-2,-2);lpl.leftMargin=u(16);heroMeta.addView(heroLeft,lpl);
+        heroLeft=Accent.tint(utext("",20,Accent.color));heroLeft.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);LinearLayout.LayoutParams lpl=lp(-2,-2);lpl.leftMargin=u(16);heroMeta.addView(heroLeft,lpl);
         LinearLayout.LayoutParams mp=lp(-2,-2);mp.topMargin=u(8);hero.addView(heroMeta,mp);
         chips=new PrayerChips(this);chips.setId(View.generateViewId());chips.setFocusable(true);chips.setFocusableInTouchMode(true);chips.setContentDescription("Waktu solat. Tekan OK untuk memilih zon.");chips.setOnClickListener(v->showZoneDialog());
         LinearLayout.LayoutParams cp=lp(-1,u(50));cp.topMargin=u(14);hero.addView(chips,cp);
@@ -246,7 +296,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         FrameLayout dockWrap=new FrameLayout(this);dockWrap.setClipChildren(false);dockWrap.setClipToPadding(false);LinearLayout.LayoutParams dw=lp(-1,u(MacDock.base()+30));dw.topMargin=u(30);home.addView(dockWrap,dw);
         macDock=new MacDock(this,unit,preferences.reducedMotion());
         macDock.keys(new MacDock.Keys(){
-            @Override public boolean up(){View target=aboveDock();if(target==null)return false;target.requestFocus();revealDockCard(target);return true;}
+            @Override public boolean up(){hideShelf();View target=aboveDock();if(target==null)return false;target.requestFocus();revealDockCard(target);return true;}
             @Override public boolean down(){showGrid();return true;}
         });
         dockWrap.addView(macDock,new FrameLayout.LayoutParams(-2,-1,Gravity.CENTER_HORIZONTAL|Gravity.BOTTOM));
@@ -412,7 +462,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         LinearLayout.LayoutParams ttp=(LinearLayout.LayoutParams)heroTitle.getLayoutParams();ttp.height=u(compactHome?60:72);heroTitle.setLayoutParams(ttp);
         for(View v:ramadanViews)v.setVisibility(compactHome||!ramadanSoon?View.GONE:View.VISIBLE);
         // Room for the row: a little less space above the hero, slimmer prayer chips, no "Bola sepak" heading (the cards speak for themselves).
-        LinearLayout.LayoutParams hp=(LinearLayout.LayoutParams)heroRow.getLayoutParams();hp.topMargin=u(compactHome?12:22);heroRow.setLayoutParams(hp);
+        LinearLayout.LayoutParams hp=(LinearLayout.LayoutParams)heroWrapRow.getLayoutParams();hp.topMargin=u(compactHome?12:22);heroWrapRow.setLayoutParams(hp);
         LinearLayout.LayoutParams cp=(LinearLayout.LayoutParams)chips.getLayoutParams();cp.height=u(compactHome?44:50);cp.topMargin=u(compactHome?8:14);chips.setLayoutParams(cp);
         // Fewer rows: with Teruskan menonton showing, the league pills step aside (the JDT widget stays on top).
         footballTitle.setVisibility(compactHome?View.GONE:View.VISIBLE);footballScroll.setVisibility(compactHome?View.GONE:View.VISIBLE);
@@ -476,14 +526,14 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         int separator=items.size();
         items.add(new MacDock.Item(apps.isEmpty()?"__loading":"__all",apps.isEmpty()&&loading?"Memuatkan aplikasi…":"Semua aplikasi ("+apps.size()+")",Icons.glyph("apps",size),this::showGrid,null));
         macDock.set(items,separator,tag);
-        for(View icon:macDock.icons())icon.setOnFocusChangeListener(chain(icon.getOnFocusChangeListener(),(v,f)->{if(f)lastDockFocus=v;}));
+        for(View icon:macDock.icons())icon.setOnFocusChangeListener(chain(icon.getOnFocusChangeListener(),(v,f)->{if(f){lastDockFocus=v;showShelf(v.getTag());}else handler.post(()->{if(macDock==null||!macDock.hasFocus())hideShelf();});}));
         lastDockFocus=macDock.focusedOrFirst();
         if(restore&&lastDockFocus!=null)lastDockFocus.requestFocus();
         linkRows();
     }
     /** Focus the dock: the last focused icon, or (fresh) the first app after Input TV. */
     private void focusDock(boolean fresh){
-        if(macDock==null)return;View v=!fresh&&lastDockFocus!=null&&lastDockFocus.isAttachedToWindow()?lastDockFocus:macDock.icons().size()>1?macDock.icons().get(1):macDock.first();
+        if(macDock==null)return;if(fresh)hideShelf();View v=!fresh&&lastDockFocus!=null&&lastDockFocus.isAttachedToWindow()?lastDockFocus:macDock.icons().size()>1?macDock.icons().get(1):macDock.first();
         if(v!=null)v.requestFocus();
     }
     private boolean pillsShown(){return footballScroll!=null&&footballScroll.getVisibility()==View.VISIBLE;}
@@ -574,6 +624,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     @Override public void onUserInteraction(){super.onUserInteraction();lastInput=android.os.SystemClock.elapsedRealtime();}
     @Override public boolean dispatchKeyEvent(KeyEvent event){
         Parallax.key(event);
+        if(event.getAction()==KeyEvent.ACTION_DOWN&&(event.getKeyCode()==KeyEvent.KEYCODE_DPAD_LEFT||event.getKeyCode()==KeyEvent.KEYCODE_DPAD_RIGHT)){View f=getCurrentFocus();if(f!=null&&f.getParent()==macDock)lastDockMove=android.os.SystemClock.uptimeMillis();}
         if(clockSaver!=null&&azanOverlay==null){
             int key=event.getKeyCode();
             if(key==KeyEvent.KEYCODE_VOLUME_UP||key==KeyEvent.KEYCODE_VOLUME_DOWN||key==KeyEvent.KEYCODE_VOLUME_MUTE)return super.dispatchKeyEvent(event);
@@ -599,7 +650,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         LinearLayout box=vertical();box.setGravity(Gravity.CENTER_HORIZONTAL);
         saverClock=text("",compact?84:104,WHITE);saverClock.setTypeface(face("sans-serif-thin"));saverClock.setAlpha(.82f);saverClock.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(saverClock,new LinearLayout.LayoutParams(-2,-2));
         spacer(box,10);saverDate=text("",compact?14:16,MUTED);saverDate.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(saverDate,new LinearLayout.LayoutParams(-2,-2));
-        spacer(box,6);saverPrayer=text("",compact?14:16,ACCENT);saverPrayer.setAlpha(.8f);saverPrayer.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(saverPrayer,new LinearLayout.LayoutParams(-2,-2));
+        spacer(box,6);saverPrayer=Accent.tint(text("",compact?14:16,Accent.color));saverPrayer.setAlpha(.8f);saverPrayer.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(saverPrayer,new LinearLayout.LayoutParams(-2,-2));
         screen.addView(box,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));screen.setContentDescription("Mod jam. Tekan mana-mana butang untuk kembali.");
         home.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         clockSaver=screen;root.addView(screen,new FrameLayout.LayoutParams(-1,-1));saverMoved=android.os.SystemClock.elapsedRealtime();
@@ -633,7 +684,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         home.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         boolean test="test".equals(playing.key());
         LinearLayout box=vertical();box.setGravity(Gravity.CENTER);box.setBackgroundColor(0xEB0B0F12);box.setFocusable(true);box.setFocusableInTouchMode(true);
-        TextView eyebrow=label(test?"UJIAN AZAN":"MASUK WAKTU");eyebrow.setTextColor(ACCENT);eyebrow.setTextSize(12);eyebrow.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(eyebrow);spacer(box,18);
+        TextView eyebrow=label(test?"UJIAN AZAN":"MASUK WAKTU");eyebrow.setTextColor(Accent.color);eyebrow.setTextSize(12);eyebrow.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(eyebrow);spacer(box,18);
         TextView name=text(test?"Azan":playing.label(),compact?64:80,WHITE);name.setTypeface(face("sans-serif-thin"));name.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(name);spacer(box,14);
         String when=Instant.ofEpochMilli(playing.at()).atZone(PrayerTimes.ZONE).format(DateTimeFormatter.ofPattern("h:mm a",Locale.ENGLISH));
         TextView detail=text(test?"Bunyi seperti yang akan dimainkan pada waktu solat":when+(playing.zone().isEmpty()?"":"   ·   "+playing.zone()),compact?14:16,MUTED);detail.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(detail);spacer(box,compact?40:56);
@@ -798,6 +849,10 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             List<SettingsPanel.Row> r=new ArrayList<>();String wmode=preferences.wallpaperMode();
             r.add(SettingsPanel.Row.of("Wallpaper",wmode.equals(Wallpapers.AUTO)?"Automatik ikut waktu solat":wmode.equals(Wallpapers.CUSTOM)?"Gambar sendiri":wmode.equals(Wallpapers.NONE)?"Latar gelap biasa":Character.toUpperCase(wmode.charAt(0))+wmode.substring(1),this::chooseWallpaper));
             r.add(SettingsPanel.Row.of("Ruang tepi skrin",preferences.screenMargin()+"%  ·  tambah jika paparan terpotong",()->new AlertDialog.Builder(this).setTitle("Ruang tepi skrin").setSingleChoiceItems(new String[]{"3% — lebih luas","5% — biasa","7% — lebih ruang tepi"},preferences.screenMargin()==3?0:preferences.screenMargin()==5?1:2,(choice,which)->{preferences.screenMargin(new int[]{3,5,7}[which]);applySafeArea(root.getWidth(),root.getHeight());choice.dismiss();}).setNegativeButton("Batal",null).show()));
+            r.add(SettingsPanel.Row.toggle("Langit ikut matahari (warna Subuh, senja, malam)",preferences.skyTint(),()->{preferences.skyTint(!preferences.skyTint());updateSky();refreshSettings();}));
+            r.add(SettingsPanel.Row.segment("Warna aksen",new String[]{"Ikut wallpaper","Lime shelby+"},preferences.accentFollows()?0:1,i->{preferences.accentFollows(i==0);applyAccent(wallpaperKey,Glass.current());refreshSettings();}));
+            r.add(SettingsPanel.Row.toggle("Top Shelf (kad besar aplikasi di dok)",preferences.topShelf(),()->{preferences.topShelf(!preferences.topShelf());refreshSettings();}));
+            r.add(SettingsPanel.Row.toggle("Skrin pembuka bila TV dihidupkan",preferences.bootSplash(),()->{preferences.bootSplash(!preferences.bootSplash());refreshSettings();}));
             r.add(SettingsPanel.Row.toggle("Kesan cuaca (hujan, bintang malam)",preferences.weatherFx(),()->{preferences.weatherFx(!preferences.weatherFx());updateClockAndPrayer();refreshSettings();}));
             r.add(SettingsPanel.Row.of("Semak Teruskan menonton","Dari mana kad Teruskan menonton datang",this::watchDiagnostics));
             r.add(SettingsPanel.Row.toggle("Jam 24 jam",preferences.clock24(),()->{preferences.toggle("clock24");updateClockAndPrayer();refreshSettings();}));
@@ -1098,7 +1153,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         TextView step=text("Di telefon (Wi-Fi yang sama), buka:",14,MUTED);step.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(step,new LinearLayout.LayoutParams(-1,-2));spacer(box,8);
         TextView url=text(address.isEmpty()?"TV tidak bersambung ke Wi-Fi":address,22,WHITE);url.setGravity(Gravity.CENTER_HORIZONTAL);url.setTypeface(face("sans-serif-medium"));box.addView(url,new LinearLayout.LayoutParams(-1,-2));spacer(box,18);
         TextView label=text("Kemudian masukkan kod:",14,MUTED);label.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(label,new LinearLayout.LayoutParams(-1,-2));spacer(box,6);
-        TextView digits=text(code.substring(0,3)+" "+code.substring(3),40,ACCENT);digits.setLetterSpacing(.12f);digits.setGravity(Gravity.CENTER_HORIZONTAL);digits.setContentDescription("Kod "+code);box.addView(digits,new LinearLayout.LayoutParams(-1,-2));spacer(box,12);
+        TextView digits=text(code.substring(0,3)+" "+code.substring(3),40,Accent.color);digits.setLetterSpacing(.12f);digits.setGravity(Gravity.CENTER_HORIZONTAL);digits.setContentDescription("Kod "+code);box.addView(digits,new LinearLayout.LayoutParams(-1,-2));spacer(box,12);
         TextView note=text((remote.error().isEmpty()?"":remote.error()+". ")+"Kod sah 10 minit, sekali guna. "+(remote.devices()>0?remote.devices()+" telefon sudah disambung.":""),12,MUTED);note.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(note,new LinearLayout.LayoutParams(-1,-2));
         new AlertDialog.Builder(this).setTitle("Remote telefon").setView(box).setPositiveButton("Selesai",null)
             .setNeutralButton("Lupakan semua telefon",(d,w)->{remote.forgetAll();toast("Semua telefon dilupakan.");})
@@ -1191,12 +1246,12 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     private void loadWallpaper(){
         final int generation=++reloadGeneration;final String key=wantedWallpaper();final int version=Wallpapers.version;
         wallpaperKey=key;wallpaperVersion=version;
-        if(key.equals(Wallpapers.NONE)){backdrop.show(null,false);Glass.set(null);return;}
+        if(key.equals(Wallpapers.NONE)){backdrop.show(null,false);Glass.set(null);applyAccent(key,null);updateSky();return;}
         final String uri=preferences.wallpaperUri();
         work.execute(()->{Bitmap decoded=null;boolean customFailed=false;
             try{decoded=decodeWallpaper(key,uri);}catch(Exception e){customFailed=key.equals(Wallpapers.CUSTOM);try{decoded=decodeWallpaper(HomeScene.at(Prayers.days(this),System.currentTimeMillis()),"");}catch(Exception ignored){}}
             Bitmap ready=decoded;boolean failed=customFailed;Bitmap frosted=Glass.blur(decoded);
-            handler.post(()->{if(isFinishing()||isDestroyed()||generation!=reloadGeneration)return;backdrop.show(ready,key.equals(Wallpapers.CUSTOM)&&!failed);Glass.set(frosted);if(failed)toast("Gambar pilihan tidak dapat dibaca. Wallpaper asal digunakan.");});});
+            handler.post(()->{if(isFinishing()||isDestroyed()||generation!=reloadGeneration)return;backdrop.show(ready,key.equals(Wallpapers.CUSTOM)&&!failed);Glass.set(frosted);applyAccent(failed?HomeScene.at(Prayers.days(this),System.currentTimeMillis()):key,frosted);updateSky();if(failed)toast("Gambar pilihan tidak dapat dibaca. Wallpaper asal digunakan.");});});
     }
     private Bitmap decodeWallpaper(String key,String uri)throws Exception{
         BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;try(InputStream in=wallpaperStream(key,uri)){BitmapFactory.decodeStream(in,null,bounds);}if(bounds.outWidth<=0)throw new java.io.IOException("Fail gambar tidak sah");
@@ -1277,7 +1332,9 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     private final class Backdrop extends FrameLayout {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
         private Bitmap current,previous;private boolean photo;private long fadeStart;private static final long FADE=1400;
+        private int sky;
         Backdrop(Context c){super(c);setWillNotDraw(false);setClipChildren(false);}
+        void sky(int argb){if(argb!=sky){sky=argb;invalidate();}}
         void show(Bitmap next,boolean isPhoto){
             if(next==current)return;previous=current;current=next;photo=isPhoto;
             fadeStart=previous==null||preferences.reducedMotion()?0:android.os.SystemClock.uptimeMillis();invalidate();
@@ -1293,6 +1350,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             if(current!=null)draw(canvas,current,Math.round(255*t));
             else{paint.setShader(new RadialGradient(w*.82f,h*.12f,w*.75f,new int[]{0xFF1A2327,0xFF0B0F12},null,Shader.TileMode.CLAMP));canvas.drawRect(0,0,w,h,paint);paint.setShader(null);}
             if(photo)canvas.drawColor(0x660B0F12); // Photos get an even veil; the built-in scenes are already calm.
+            if((sky>>>24)!=0){paint.setShader(new LinearGradient(0,0,0,h,new int[]{sky,(sky&0x00FFFFFF)|((sky>>>24)*2/5<<24)},null,Shader.TileMode.CLAMP));canvas.drawRect(0,0,w,h,paint);paint.setShader(null);} // the sky, strongest at the top
             paint.setShader(new LinearGradient(0,0,w,0,new int[]{0x730B0F12,0x000B0F12},new float[]{0,.55f},Shader.TileMode.CLAMP));canvas.drawRect(0,0,w,h,paint);
             paint.setShader(new LinearGradient(0,h*.55f,0,h,new int[]{0x000B0F12,0x990B0F12},null,Shader.TileMode.CLAMP));canvas.drawRect(0,h*.55f,w,h,paint);paint.setShader(null);
             if(t<1f)postInvalidateOnAnimation();else previous=null;
@@ -1315,7 +1373,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         @Override protected void dispatchDraw(Canvas canvas){
             super.dispatchDraw(canvas);float r=corner();
             if(dimWhenIdle&&!isFocused()){paint.setStyle(Paint.Style.FILL);paint.setColor(0x47000000);canvas.drawRoundRect(0,0,getWidth(),getHeight(),r,r,paint);}
-            if(badge){paint.setStyle(Paint.Style.FILL);paint.setColor(ACCENT);float br=Math.min(getWidth(),getHeight())*.13f;canvas.drawCircle(getWidth()-br*1.4f,br*1.4f,br,paint);}
+            if(badge){paint.setStyle(Paint.Style.FILL);paint.setColor(Accent.color);float br=Math.min(getWidth(),getHeight())*.13f;canvas.drawCircle(getWidth()-br*1.4f,br*1.4f,br,paint);}
             if(isFocused()&&!menu&&!quiet&&!preferences.reducedMotion()){ // tvOS glare, on the side the card leans to
                 float w=getWidth(),h=getHeight();paint.setStyle(Paint.Style.FILL);
                 paint.setShader(new android.graphics.RadialGradient(w*glare,-h*.15f,Math.max(w,h)*.85f,new int[]{0x40FFFFFF,0x00FFFFFF},null,android.graphics.Shader.TileMode.CLAMP));
@@ -1340,12 +1398,12 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
                 paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(u(2));paint.setColor(WHITE);canvas.drawRoundRect(u(1),u(1),w-u(1),h-u(1),u(13),u(13),paint);}
             paint.setStyle(Paint.Style.FILL);paint.setTextAlign(Paint.Align.CENTER);
             if(empty){String label=labels().get(0);paint.setTextSize(u(14));paint.setTypeface(face("sans-serif-medium"));float tw=paint.measureText(label)+u(32),ph=u(32),y=(h-ph)/2;
-                paint.setColor(ACCENT);canvas.drawRoundRect(u(6),y,u(6)+tw,y+ph,ph/2,ph/2,paint);paint.setColor(INK);Paint.FontMetrics fm=paint.getFontMetrics();canvas.drawText(label,u(6)+tw/2,y+ph/2-(fm.ascent+fm.descent)/2,paint);return;}
+                paint.setColor(Accent.color);canvas.drawRoundRect(u(6),y,u(6)+tw,y+ph,ph/2,ph/2,paint);paint.setColor(INK);Paint.FontMetrics fm=paint.getFontMetrics();canvas.drawText(label,u(6)+tw/2,y+ph/2-(fm.ascent+fm.descent)/2,paint);return;}
             List<Prayers.Time> times=snapshot.times();int n=times.size();float cw=w/n;long now=System.currentTimeMillis();
             for(int i=0;i<n;i++){Prayers.Time t=times.get(i);boolean next=t.epochMillis()==snapshot.nextEpochMillis(),past=t.epochMillis()<=now&&!next;float cx=cw*i+cw/2;
                 String time=preferences.clock24()?Instant.ofEpochMilli(t.epochMillis()).atZone(PrayerTimes.ZONE).format(DateTimeFormatter.ofPattern("HH:mm",Locale.ROOT)):t.display().replace(" AM","").replace(" PM","");
-                paint.setTextSize(u(13));paint.setTypeface(face("sans-serif"));paint.setColor(next?ACCENT:past?0x8CAEB8BA:0xFFAEB8BA);canvas.drawText(t.label(),cx,h*.40f,paint);
-                paint.setTextSize(u(17));paint.setTypeface(face(next?"sans-serif-medium":"sans-serif"));paint.setColor(next?ACCENT:past?0x99F2F4F3:WHITE);canvas.drawText(time,cx,h*.82f,paint);}
+                paint.setTextSize(u(13));paint.setTypeface(face("sans-serif"));paint.setColor(next?Accent.color:past?0x8CAEB8BA:0xFFAEB8BA);canvas.drawText(t.label(),cx,h*.40f,paint);
+                paint.setTextSize(u(17));paint.setTypeface(face(next?"sans-serif-medium":"sans-serif"));paint.setColor(next?Accent.color:past?0x99F2F4F3:WHITE);canvas.drawText(time,cx,h*.82f,paint);}
         }
     }
     /** Small line-art weather glyph (sun/moon, cloud, rain, storm, fog). */
@@ -1372,7 +1430,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);private float value;
         ProgressLine(Context c){super(c);}
         void set(float v){if(Math.abs(v-value)<0.001f)return;value=v;invalidate();}
-        @Override protected void onDraw(Canvas canvas){float h=getHeight(),w=getWidth();paint.setColor(0x1AFFFFFF);canvas.drawRoundRect(0,0,w,h,h/2,h/2,paint);paint.setColor(ACCENT);canvas.drawRoundRect(0,0,Math.max(h,w*value),h,h/2,h/2,paint);}
+        @Override protected void onDraw(Canvas canvas){float h=getHeight(),w=getWidth();paint.setColor(0x1AFFFFFF);canvas.drawRoundRect(0,0,w,h,h/2,h/2,paint);paint.setColor(Accent.color);canvas.drawRoundRect(0,0,Math.max(h,w*value),h,h/2,h/2,paint);}
     }
     private final class Glyph extends View {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);private final String kind;

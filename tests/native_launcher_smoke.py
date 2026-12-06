@@ -602,6 +602,27 @@ class NativeSmoke:
         self.shell("am", "start", "-W", "-n", COMPONENT, "--es", "weatherfx", "none")
         time.sleep(0.5)
 
+    def shelf_sky_splash(self):
+        # Top Shelf: moving along the dock swaps the widgets for a big card of the focused app.
+        self.shell("am", "start", "-W", "-n", COMPONENT)
+        time.sleep(1.5)
+        self.key("KEYCODE_DPAD_RIGHT", 0.4)
+        self.key("KEYCODE_DPAD_LEFT", 1.0)
+        self.screenshot("top-shelf")
+        # Dynamic sky: preview dusk and night over the wallpaper.
+        self.shell("am", "start", "-W", "-n", COMPONENT, "--es", "skyat", "19:05")
+        time.sleep(1.5)
+        self.screenshot("sky-dusk")
+        self.shell("am", "start", "-W", "-n", COMPONENT, "--es", "skyat", "06:00")
+        time.sleep(1.5)
+        self.screenshot("sky-dawn")
+        # Boot splash, forced (the emulator has been up for a while), caught mid-way.
+        self.shell("am", "start", "-n", COMPONENT, "--ez", "splash", "true")
+        time.sleep(0.9)
+        self.screenshot("splash")
+        time.sleep(2.0)
+        self.screenshot("after-splash")
+
     def animation_record(self):
         # Record opening an app from the dock (system animations are off on this emulator, as on many TVs)
         # and keep a few frames, so the zoom can be seen. Soft: skipped without screenrecord/ffmpeg.
@@ -839,6 +860,7 @@ class NativeSmoke:
         self.control_center_checks()
         self.spotlight_checks()
         self.weather_fx_preview()
+        self.shelf_sky_splash()
         self.animation_record()
         self.key("KEYCODE_MENU")
         self.wait_for("Tetapan", "settings")
@@ -924,7 +946,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.19.0", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.20.0", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:
@@ -937,6 +959,8 @@ def main() -> int:
             try:
                 smoke.screenshot("failure")
                 (smoke.out / "logcat.txt").write_text(smoke.run("logcat", "-d", "-t", "500"), encoding="utf-8")
+                print("--- crash buffer ---\n" + smoke.run("logcat", "-d", "-b", "crash")[-6000:], file=sys.stderr)
+                print("--- launcher log ---\n" + "\n".join(l for l in smoke.run("logcat", "-d", "-t", "800").splitlines() if "shelby" in l.lower() or "AndroidRuntime" in l)[-6000:], file=sys.stderr)
             except Exception as evidence_error:
                 smoke.report["evidenceError"] = str(evidence_error)
         print(f"Native launcher smoke FAILED: {exc}", file=sys.stderr)

@@ -21,6 +21,19 @@ final class RecentApps {
     private RecentApps(){}
     private static SharedPreferences prefs(Context c){return c.getApplicationContext().getSharedPreferences("recent-apps",Context.MODE_PRIVATE);}
     static void record(Context c,String pkg){prefs(c).edit().putLong("o:"+pkg,System.currentTimeMillis()).apply();}
+    /** When Shelby+ last opened {@code pkg} (0 = never). */
+    static long openedAt(Context c,String pkg){return prefs(c).getLong("o:"+pkg,0);}
+    /** "Dibuka 5 minit lalu" and so on; empty when never opened from Shelby+. Pure, tested. */
+    static String ago(long at,long now){
+        if(at<=0||at>now+60_000)return "";
+        long m=(now-at)/60_000;
+        if(m<1)return "Dibuka sebentar tadi";
+        if(m<60)return "Dibuka "+m+" minit lalu";
+        long h=m/60;if(h<24)return "Dibuka "+h+" jam lalu";
+        long d=h/24;if(d==1)return "Dibuka semalam";
+        if(d<30)return "Dibuka "+d+" hari lalu";
+        return "Lama tidak dibuka";
+    }
     static void hide(Context c,String pkg){prefs(c).edit().putLong("h:"+pkg,System.currentTimeMillis()).apply();}
     static boolean usageAllowed(Context c){
         try{AppOpsManager ops=(AppOpsManager)c.getSystemService(Context.APP_OPS_SERVICE);
