@@ -44,7 +44,7 @@ final class SettingsPanel extends FrameLayout {
     record Slider(int value,int max,int step,java.util.function.IntConsumer change) implements Control {}
     record Segment(String[] options,int selected,java.util.function.IntConsumer pick) implements Control {}
     record Category(String name,String glyph,Supplier<List<Row>> rows) {}
-    private static final int WHITE=0xFFF2F4F3,MUTED=0xFF8E8E93,INK=0xFF0B0F12,GROUP=0xFF1C1C1E,FILL=0xFF2C2C2E,SEP=0xFF38383A,LIME=0xFFD0F590;
+    private static final int WHITE=0xFFF2F4F3,MUTED=0xFF8E8E93,INK=0xFF0B0F12,GROUP=0xFF1C1C1E,FILL=0xFF2C2C2E,SEP=0xFF38383A;
     private final float unit;private final List<Category> categories;private final Runnable onClose;
     private final List<View> items=new ArrayList<>();private final List<View> rowViews=new ArrayList<>();
     private final LinearLayout rows;private final TextView title;private final ScrollView scroll;
@@ -193,7 +193,7 @@ final class SettingsPanel extends FrameLayout {
             if(c instanceof Slider s){
                 float track=u(6),y=h/2,r=u(11),x0=r,x1=w-r,x=x0+(x1-x0)*value/Math.max(1f,s.max());
                 paint.setColor(0xFF3A3A3C);canvas.drawRoundRect(x0,y-track/2,x1,y+track/2,track/2,track/2,paint);
-                paint.setColor(LIME);canvas.drawRoundRect(x0,y-track/2,x,y+track/2,track/2,track/2,paint);
+                paint.setColor(Accent.color);canvas.drawRoundRect(x0,y-track/2,x,y+track/2,track/2,track/2,paint);
                 paint.setColor(0xFFFFFFFF);paint.setShadowLayer(u(2),0,u(1),0x66000000);canvas.drawCircle(x,y,r,paint);paint.clearShadowLayer();
             }else if(c instanceof Segment g){
                 paint.setColor(0xFF2C2C2E);canvas.drawRoundRect(0,0,w,h,u(9),u(9),paint);
@@ -210,7 +210,7 @@ final class SettingsPanel extends FrameLayout {
         private final boolean on;private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
         Switch(Context c,boolean on){super(c);this.on=on;setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
         @Override protected void onDraw(Canvas canvas){
-            float w=getWidth(),h=getHeight(),r=h/2;paint.setColor(on?LIME:0xFF39393D);canvas.drawRoundRect(0,0,w,h,r,r,paint);
+            float w=getWidth(),h=getHeight(),r=h/2;paint.setColor(on?Accent.color:0xFF39393D);canvas.drawRoundRect(0,0,w,h,r,r,paint);
             paint.setColor(0xFFFFFFFF);float knob=r-u(3);canvas.drawCircle(on?w-r:r,r,knob,paint);
         }
     }

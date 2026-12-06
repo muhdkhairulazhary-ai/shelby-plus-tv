@@ -13,7 +13,7 @@ import java.util.*;
 
 /** Home row of match pills (crests overlapping, like a "continue watching" row). Details stay opt-in. */
 final class FootballPanel {
-    private static final int WHITE=0xFFF2F4F3,MUTED=0xFF8F9A9C,ACCENT=0xFFD0F590;
+    private static final int WHITE=0xFFF2F4F3,MUTED=0xFF8F9A9C;
     static final int PILLS=4;
     private final Activity activity;
     private final boolean compact;
@@ -113,7 +113,7 @@ final class FootballPanel {
             long verified=s.error().isEmpty()?s.fetchedAt():0;boolean live=match.live(now,verified);
             changed(title,match.hasScore()?match.home()+" "+match.homeScore()+" – "+match.awayScore()+" "+match.away():match.home()+" vs "+match.away());
             String state=match.shortStatus(now,verified);if(!s.error().isEmpty())state+=" · luar talian";
-            changed(sub,short_+"  ·  "+(live?"● ":"")+state);sub.setTextColor(live?ACCENT:MUTED);
+            changed(sub,short_+"  ·  "+(live?"● ":"")+state);sub.setTextColor(live?Accent.color:MUTED);
             String desc=l.title+". "+match.home()+" lawan "+match.away()+". "+(match.hasScore()?match.score()+". ":"")+match.status(now,verified)+". "+s.checked()+". Tekan OK untuk butiran.";
             if(!desc.contentEquals(getContentDescription()==null?"":getContentDescription()))setContentDescription(desc);
         }
@@ -129,7 +129,7 @@ final class FootballPanel {
             leftName=side(match,left);
             big=label(30,WHITE,"sans-serif-medium");big.setGravity(Gravity.CENTER);match.addView(big,new LinearLayout.LayoutParams(0,-2,1));
             rightName=side(match,right);
-            accent=label(13,ACCENT,"sans-serif");accent.setGravity(Gravity.CENTER_HORIZONTAL);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,-2);ap.topMargin=u(12);addView(accent,ap);
+            accent=Accent.tint(label(13,Accent.color,"sans-serif"));accent.setGravity(Gravity.CENTER_HORIZONTAL);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,-2);ap.topMargin=u(12);addView(accent,ap);
             LinearLayout bottom=new LinearLayout(activity);bottom.setGravity(Gravity.CENTER_VERTICAL);table=label(12,MUTED,"sans-serif");bottom.addView(table);
             LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(u(66),u(8));fp.leftMargin=u(8);bottom.addView(form,fp);
             LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.topMargin=u(8);addView(bottom,bp);
@@ -296,7 +296,7 @@ final class FootballPanel {
                 long verified=snapshot.error().isEmpty()?snapshot.fetchedAt():0;boolean live=match.live(now,verified);
                 String state=detail?match.status(now,verified):match.shortStatus(now,verified);
                 if(!snapshot.error().isEmpty())state+=" · luar talian";else if(snapshot.stale(now)&&!match.completed())state+=" · tersimpan";
-                changed(status,live?"●  "+state:state);status.setTextColor(live?ACCENT:MUTED);
+                changed(status,live?"●  "+state:state);status.setTextColor(live?Accent.color:MUTED);
                 int winner=match.winner();boolean scored=match.hasScore();
                 home.bind(match.home(),match.homeLogo(),scored?match.homeScore():"",winner<0);
                 away.bind(match.away(),match.awayLogo(),scored?match.awayScore():"",winner>0);away.row.setVisibility(VISIBLE);

@@ -37,7 +37,7 @@ import java.util.Locale;
  */
 public final class AzanActivity extends Activity {
     static volatile boolean showing;
-    private static final int WHITE=0xFFF2F4F3,MUTED=0xFF9AA5A7,ACCENT=0xFFD0F590;
+    private static final int WHITE=0xFFF2F4F3,MUTED=0xFF9AA5A7;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private float unit=1f;private boolean doa,countdown=true;private long doaUntil;private String label="";private boolean test;
     private TextView eyebrow,arabic,latin,meaning,count,chip,hint;private Steps steps;private Bars bars;private View chipBox;
@@ -80,7 +80,7 @@ public final class AzanActivity extends Activity {
         // Bottom: paused-video chip, sound bars, hint.
         LinearLayout chipRow=new LinearLayout(this);chipRow.setGravity(Gravity.CENTER_VERTICAL);chipRow.setPadding(u(16),u(10),u(18),u(10));
         GradientDrawable bg=new GradientDrawable();bg.setCornerRadius(u(20));bg.setColor(0x14FFFFFF);bg.setStroke(Math.max(1,u(1)),0x1FFFFFFF);chipRow.setBackground(bg);
-        TextView pause=text("❚❚",11,ACCENT,"sans-serif-medium",Typeface.NORMAL);chipRow.addView(pause);
+        TextView pause=text("❚❚",11,Accent.color,"sans-serif-medium",Typeface.NORMAL);chipRow.addView(pause);
         chip=text("",14,0xFFD6DCDD,"sans-serif",Typeface.NORMAL);LinearLayout.LayoutParams chp=new LinearLayout.LayoutParams(-2,-2);chp.leftMargin=u(10);chipRow.addView(chip,chp);
         chipBox=chipRow;FrameLayout.LayoutParams crp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.START);crp.leftMargin=u(64);crp.bottomMargin=u(44);root.addView(chipRow,crp);
         bars=new Bars();FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(u(48),u(24),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);bp.bottomMargin=u(50);root.addView(bars,bp);
@@ -137,7 +137,7 @@ public final class AzanActivity extends Activity {
 
     private Bitmap moon(){
         int s=u(54);Bitmap b=Bitmap.createBitmap(Math.max(8,s),Math.max(8,s),Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);float k=b.getWidth()/24f;c.scale(k,k);
-        Icons.drawGlyph(c,"M15.5 4.2C11.4 2.6 6.8 4.6 5.2 8.7s.4 8.7 4.5 10.3c3.3 1.3 7 .2 9.1-2.4-3.6 1.1-7.4-.9-8.5-4.5-.9-3.1.4-6.3 3.1-7.9z|M18.5 6.5l.5 1.3 1.3.5-1.3.5-.5 1.3-.5-1.3-1.3-.5 1.3-.5z",ACCENT,1.1f);
+        Icons.drawGlyph(c,"M15.5 4.2C11.4 2.6 6.8 4.6 5.2 8.7s.4 8.7 4.5 10.3c3.3 1.3 7 .2 9.1-2.4-3.6 1.1-7.4-.9-8.5-4.5-.9-3.1.4-6.3 3.1-7.9z|M18.5 6.5l.5 1.3 1.3.5-1.3.5-.5 1.3-.5-1.3-1.3-.5 1.3-.5z",Accent.color,1.1f);
         return b;
     }
     /** Dark backdrop: today's scene, heavily softened, under a vignette. */
@@ -165,13 +165,13 @@ public final class AzanActivity extends Activity {
         @Override protected void onDraw(Canvas c){
             float gap=u(8),w=getWidth(),h=getHeight(),unitW=(w-gap*(total-1)-u(24))/total,x=0;
             for(int i=0;i<total;i++){boolean cur=!all&&i==at;float bw=unitW+(cur?u(24):0);
-                p.setColor(all||i<at?0x8CD0F590:cur?ACCENT:0x29FFFFFF);c.drawRoundRect(x,h/2-u(2),x+bw,h/2+u(2),u(2),u(2),p);x+=bw+gap;}
+                p.setColor(all||i<at?Accent.alpha(0x8C):cur?Accent.color:0x29FFFFFF);c.drawRoundRect(x,h/2-u(2),x+bw,h/2+u(2),u(2),u(2),p);x+=bw+gap;}
         }
     }
     /** A gentle level meter so the screen shows sound is playing. */
     private final class Bars extends View {
         private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-        Bars(){super(AzanActivity.this);p.setColor(ACCENT);}
+        Bars(){super(AzanActivity.this);p.setColor(Accent.color);}
         @Override protected void onDraw(Canvas c){
             long t=System.currentTimeMillis();float w=getWidth(),h=getHeight(),bw=w/13f;
             for(int i=0;i<7;i++){double v=.35+.65*Math.abs(Math.sin(t/260.0+i*1.3));float bh=(float)(h*v);c.drawRoundRect(i*bw*2,h-bh,i*bw*2+bw,h,bw/2,bw/2,p);}

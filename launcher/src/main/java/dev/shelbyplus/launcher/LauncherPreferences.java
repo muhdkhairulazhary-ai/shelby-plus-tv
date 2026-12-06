@@ -18,6 +18,14 @@ final class LauncherPreferences {
     boolean clock24(){return preferences.getBoolean("clock24",false);}
     boolean weatherFx(){return preferences.getBoolean("weatherFx",true);}
     void weatherFx(boolean on){preferences.edit().putBoolean("weatherFx",on).apply();}
+    boolean skyTint(){return preferences.getBoolean("skyTint",true);}
+    void skyTint(boolean on){preferences.edit().putBoolean("skyTint",on).apply();}
+    boolean accentFollows(){return preferences.getBoolean("accentFollows",true);}
+    void accentFollows(boolean on){preferences.edit().putBoolean("accentFollows",on).apply();}
+    boolean bootSplash(){return preferences.getBoolean("bootSplash",true);}
+    void bootSplash(boolean on){preferences.edit().putBoolean("bootSplash",on).apply();}
+    boolean topShelf(){return preferences.getBoolean("topShelf",true);}
+    void topShelf(boolean on){preferences.edit().putBoolean("topShelf",on).apply();}
     boolean reducedMotion(){return preferences.getBoolean("reducedMotion",false);}
     String wallpaperUri(){return preferences.getString("wallpaperUri","");}
     void wallpaperUri(String uri){preferences.edit().putString("wallpaperUri",uri).putBoolean("wallpaper",true).apply();}

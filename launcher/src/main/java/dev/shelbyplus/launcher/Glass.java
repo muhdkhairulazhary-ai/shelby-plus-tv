@@ -47,6 +47,7 @@ final class Glass extends Drawable {
     /** New wallpaper (or null for the plain dark background): every glass surface redraws. */
     static void set(Bitmap next){blurred=next;for(View v:new ArrayList<>(HOSTS))if(v!=null)v.invalidate();}
     static void track(View host){HOSTS.add(host);}
+    static Bitmap current(){return blurred;}
 
     /** Paint glass into {@code rect} (host-local coordinates). */
     static void paint(Canvas canvas,View host,RectF rect,float radius,int tint,int stroke,float strokeWidth){

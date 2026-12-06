@@ -58,7 +58,7 @@ final class Banner {
             paint.setTypeface(Fonts.of("sans-serif-medium",Typeface.BOLD));paint.setTextSize(s*(note.badge().length()>2?.3f:.42f));Paint.FontMetrics fm=paint.getFontMetrics();k.drawText(note.badge(),s/2,s/2-(fm.ascent+fm.descent)/2,paint);}};
         int b=Math.round(42*unit);box.addView(badge,new LinearLayout.LayoutParams(b,b));
         LinearLayout col=new LinearLayout(c);col.setOrientation(LinearLayout.VERTICAL);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-2,1);cp.leftMargin=Math.round(14*unit);box.addView(col,cp);
-        if(!note.eyebrow().isEmpty())col.addView(text(c,note.eyebrow(),11*unit,0xFFD0F590,"sans-serif-medium"));
+        if(!note.eyebrow().isEmpty())col.addView(text(c,note.eyebrow(),11*unit,Accent.color,"sans-serif-medium"));
         TextView title=text(c,note.title(),(note.eyebrow().isEmpty()?16:20)*unit,0xFFFFFFFF,"sans-serif-medium");col.addView(title);
         if(!note.subtitle().isEmpty()){TextView sub=text(c,note.subtitle(),13*unit,0xBFFFFFFF,"sans-serif");LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-2,-2);sp.topMargin=Math.round(3*unit);col.addView(sub,sp);}
         return box;
