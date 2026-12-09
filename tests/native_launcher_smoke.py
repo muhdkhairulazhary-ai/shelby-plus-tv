@@ -508,7 +508,7 @@ class NativeSmoke:
             self.key("KEYCODE_DPAD_LEFT",0.5)
             root=self.hierarchy("safe-area-home")
             label=self.focus(root,f"safe-area-{percent}")
-            if label!="Input TV":raise AssertionError("Safe-area test could not focus the first dock icon")
+            if not label or label.startswith("Semua aplikasi"):raise AssertionError("Safe-area test could not focus the first dock icon")
             node=next(n for n in root.iter("node") if n.get("focused")=="true")
             x1,y1,x2,y2=map(int,re.findall(r"[0-9]+",node.get("bounds")))
             width,height=map(int,re.findall(r"[0-9]+",self.report["screenSize"])[-2:])
@@ -537,7 +537,7 @@ class NativeSmoke:
                 raise AssertionError("Dock focus jumped backwards during right traversal")
             visited.append(label)
             if label.startswith("Semua aplikasi"):break
-        if not label.startswith("Semua aplikasi") or len(set(visited))<6:
+        if not label.startswith("Semua aplikasi") or len(set(visited))<5:
             raise AssertionError(f"Right traversal did not reach the all-apps icon: {visited}")
         time.sleep(0.4)
         self.screenshot("dock-last")
@@ -549,11 +549,14 @@ class NativeSmoke:
         time.sleep(2)
         if self.focus(self.hierarchy("dock-package-refresh"),"dock-after-package-refresh")!=keep:
             raise AssertionError("Catalog refresh reset the selected dock icon")
+        previous=None
         for index in range(14):
             self.key("KEYCODE_DPAD_LEFT",0.35)
             label=self.focus(self.hierarchy("dock-left"),f"dock-left-{index}")
-            if label=="Input TV":break
-        if label!="Input TV":raise AssertionError("Left traversal did not return to the first icon")
+            if label==previous:break
+            previous=label
+        if label!=previous or label.startswith("Semua aplikasi"):
+            raise AssertionError(f"Left traversal did not stop at the first dock app: {label}")
         self.screenshot("dock-first")
         self.report["dockScroll"]={"installedTestApps":8,"visited":visited,"reachedAllApps":True,"returnedToFirst":True,"insideSafeArea":True,"focusPreservedOnPackageRefresh":True}
         self.key("KEYCODE_DPAD_RIGHT")
@@ -946,7 +949,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.21.0", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.22.0", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:

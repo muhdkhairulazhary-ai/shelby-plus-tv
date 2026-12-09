@@ -74,7 +74,7 @@ public final class MainActivity extends Activity {
     private LinearLayout home;
     private MacDock macDock;
     private SettingsPanel settingsPanel,tvPanel;
-    private static final int DOCK_APPS=9;
+    private static final int DOCK_APPS=6;
     private TextView clock,date,heroEyebrow,heroTitle,heroTime,heroLeft,footballSub,weatherLabel,weatherTemp,weatherCond,weatherSub,ramadanLabel,ramadanValue,ramadanNote;
     private LinearLayout heroMeta,today,footballRow,menuBar;private TextView barPrayer,barTemp;private WeatherIcon barWeather;
     private WeatherFx weatherFx;private long fxPreviewUntil;private WeatherIcon weatherIcon;private ProgressLine ramadanBar;private LinearLayout forecast;private boolean ramadanSoon;
@@ -152,7 +152,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     @Override public void onBackPressed(){if(failed){super.onBackPressed();return;}if(azanOverlay!=null)AzanService.stop(this);else if(controlCenter!=null)closeControl();else if(spotlight!=null)closeSpotlight();else if(tvPanel!=null)tvPanel.back();else if(settingsPanel!=null)settingsPanel.back();else if(appGrid!=null)closeGrid();else if(macDock!=null&&macDock.first()!=null)macDock.first().requestFocus();}
     @Override public boolean onKeyDown(int code,KeyEvent event){if(failed)return super.onKeyDown(code,event);if(code==KeyEvent.KEYCODE_SEARCH&&azanOverlay==null&&settingsPanel==null){if(spotlight==null)showSpotlight();return true;}
         if(code==KeyEvent.KEYCODE_MENU&&azanOverlay==null){closeControl();closeSpotlight();if(settingsPanel!=null)closeSettings();else showSettings();return true;}return super.onKeyDown(code,event);}
-    @Override protected void onDestroy(){resumed=false;if(Screenshots.home!=null)Screenshots.home=null;handler.removeCallbacksAndMessages(null);if(receiverRegistered)unregisterReceiver(packageChanges);if(failed){work.shutdownNow();super.onDestroy();return;}work.shutdownNow();football.close();if(watchNext!=null)watchNext.close();super.onDestroy();}
+    @Override protected void onDestroy(){resumed=false;MediaWatcher.onActive=null;if(Screenshots.home!=null)Screenshots.home=null;handler.removeCallbacksAndMessages(null);if(receiverRegistered)unregisterReceiver(packageChanges);if(failed){work.shutdownNow();super.onDestroy();return;}work.shutdownNow();football.close();if(watchNext!=null)watchNext.close();super.onDestroy();}
 
     // ---------- screenshot of Home itself (instant, no permission) ----------
     private volatile boolean homeFront;
@@ -292,9 +292,10 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         footballRow=horizontal();HorizontalScrollView fs=rowScroll(footballRow);LinearLayout.LayoutParams fl=lp(-1,u(92+16));fl.topMargin=u(4);home.addView(fs,fl);
         football.pills(footballRow,this::linkRows);footballScroll=fs;
 
-        // macOS-style dock: Input TV, favourite apps, then all apps after a divider.
+        // macOS-style dock: six favourite apps, then all apps after a divider (Input TV lives in the menu bar).
         FrameLayout dockWrap=new FrameLayout(this);dockWrap.setClipChildren(false);dockWrap.setClipToPadding(false);LinearLayout.LayoutParams dw=lp(-1,u(MacDock.base()+30));dw.topMargin=u(30);home.addView(dockWrap,dw);
         macDock=new MacDock(this,unit,preferences.reducedMotion());
+        MediaWatcher.onActive=()->handler.post(()->{if(macDock!=null)macDock.refreshDots();});
         macDock.keys(new MacDock.Keys(){
             @Override public boolean up(){hideShelf();View target=aboveDock();if(target==null)return false;target.requestFocus();revealDockCard(target);return true;}
             @Override public boolean down(){showGrid();return true;}
@@ -519,7 +520,6 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         Object tag=inDock?previous.getTag():lastDockFocus==null?null:lastDockFocus.getTag();
         dockApps=AppsCatalog.dock(apps,preferences.pins(),preferences.hasPins());
         List<MacDock.Item> items=new ArrayList<>();int size=u(84);
-        items.add(new MacDock.Item("__input","Input TV",Icons.glyph("input",size),this::openInputs,null));
         for(int i=0;i<Math.min(DOCK_APPS,dockApps.size());i++){AppsCatalog.App app=dockApps.get(i);
             Bitmap art=Icons.app(app.pkg(),app.icon(),size);
             items.add(new MacDock.Item(app.pkg(),app.name(),art,()->launchFrom(getCurrentFocus(),art,()->AppsCatalog.launch(this,app.pkg())),()->appOptions(app)));}
@@ -531,9 +531,9 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         if(restore&&lastDockFocus!=null)lastDockFocus.requestFocus();
         linkRows();
     }
-    /** Focus the dock: the last focused icon, or (fresh) the first app after Input TV. */
+    /** Focus the dock: the last focused icon, or (fresh) the first app. */
     private void focusDock(boolean fresh){
-        if(macDock==null)return;if(fresh)hideShelf();View v=!fresh&&lastDockFocus!=null&&lastDockFocus.isAttachedToWindow()?lastDockFocus:macDock.icons().size()>1?macDock.icons().get(1):macDock.first();
+        if(macDock==null)return;if(fresh)hideShelf();View v=!fresh&&lastDockFocus!=null&&lastDockFocus.isAttachedToWindow()?lastDockFocus:macDock.first();
         if(v!=null)v.requestFocus();
     }
     private boolean pillsShown(){return footballScroll!=null&&footballScroll.getVisibility()==View.VISIBLE;}
