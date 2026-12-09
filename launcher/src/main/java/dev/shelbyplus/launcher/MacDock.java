@@ -17,7 +17,8 @@ import java.util.List;
 
 /**
  * A macOS-style dock: a frosted shelf of squircle icons that magnify around the focused one
- * (the focused icon most, its neighbours a little), with the name above and a dot below.
+ * (the focused icon most, its neighbours a little), with the name above while focused and a dot below apps that
+ * are playing something.
  */
 final class MacDock extends LinearLayout {
     record Item(Object tag,String label,Bitmap icon,Runnable click,Runnable longClick) {}
@@ -31,17 +32,19 @@ final class MacDock extends LinearLayout {
         setPadding(u(16),0,u(16),u(10));
     }
     private int u(float v){return Math.round(v*unit);}
-    static float base(){return 56;}
+    static float base(){return 64;}
     void keys(Keys k){keys=k;}
     List<? extends View> icons(){return icons;}
     View first(){return icons.isEmpty()?null:icons.get(0);}
-    View focusedOrFirst(){return last!=null&&last.isAttachedToWindow()?last:icons.size()>1?icons.get(1):first();}
+    View focusedOrFirst(){return last!=null&&last.isAttachedToWindow()?last:first();}
+    /** Redraw the "playing" dots. */
+    void refreshDots(){for(Icon i:icons)i.invalidate();}
     /** Replace the icons; {@code separatorBefore} is the index of the first icon after the divider (-1 for none). */
     void set(List<Item> items,int separatorBefore,Object focusTag){
         removeAllViews();icons.clear();focused=null;last=null;
         for(int i=0;i<items.size();i++){
-            if(i==separatorBefore&&i>0){View sep=new View(getContext());sep.setBackgroundColor(0x40FFFFFF);LayoutParams sp=new LayoutParams(Math.max(1,u(1)),u(44));sp.leftMargin=u(6);sp.rightMargin=u(6);sp.bottomMargin=u(6);addView(sep,sp);}
-            Icon icon=new Icon(items.get(i),i);LayoutParams p=new LayoutParams(u(base()),u(base()));if(i>0&&i!=separatorBefore)p.leftMargin=u(12);addView(icon,p);icons.add(icon);
+            if(i==separatorBefore&&i>0){View sep=new View(getContext());sep.setBackgroundColor(0x40FFFFFF);LayoutParams sp=new LayoutParams(Math.max(1,u(1.5f)),u(48));sp.leftMargin=u(10);sp.rightMargin=u(10);sp.bottomMargin=u(6);addView(sep,sp);}
+            Icon icon=new Icon(items.get(i),i);LayoutParams p=new LayoutParams(u(base()),u(base()));if(i>0&&i!=separatorBefore)p.leftMargin=u(18);addView(icon,p);icons.add(icon);
         }
         for(int i=0;i<icons.size();i++){Icon v=icons.get(i);v.setNextFocusLeftId(icons.get(Math.max(0,i-1)).getId());v.setNextFocusRightId(icons.get(Math.min(icons.size()-1,i+1)).getId());}
         if(focusTag!=null)for(Icon v:icons)if(focusTag.equals(v.item.tag())){last=v;break;}
@@ -54,7 +57,7 @@ final class MacDock extends LinearLayout {
     }
     private void magnify(){
         int at=focused==null?-1:icons.indexOf(focused);
-        for(int i=0;i<icons.size();i++){int d=at<0?9:Math.abs(i-at);icons.get(i).to(d==0?76:d==1?64:d==2?59:base());}
+        for(int i=0;i<icons.size();i++){int d=at<0?9:Math.abs(i-at);icons.get(i).to(d==0?88:d==1?75:d==2?68:base());}
     }
 
     final class Icon extends View {
@@ -90,8 +93,8 @@ final class MacDock extends LinearLayout {
                 Paint.FontMetrics fm=text.getFontMetrics();float th=fm.descent-fm.ascent;
                 paint.setColor(0xE6141A1E);canvas.drawRoundRect(w/2-tw/2-pad,y-th-u(6),w/2+tw/2+pad,y+u(4),u(8),u(8),paint);
                 canvas.drawText(label,w/2,y-fm.descent+u(1),text);
-                paint.setColor(0xFFF2F4F3);canvas.drawCircle(w/2,h+u(6),u(2.5f),paint);
             }
+            if(item.tag() instanceof String pkg&&MediaWatcher.ACTIVE.contains(pkg)){paint.setColor(0xD9F2F4F3);canvas.drawCircle(w/2,h+u(7),u(2.5f),paint);}
         }
     }
 }
