@@ -1044,7 +1044,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
                 r.add(new SettingsPanel.Row("Tetapan Wi-Fi Android","Menu asal",null,()->safeIntent(new Intent(Settings.ACTION_WIFI_SETTINGS),"Tidak tersedia"),"tetapan"));return r;}
             r.add(SettingsPanel.Row.toggle("Wi-Fi",w.enabled(),()->tv.wifiPower(!w.enabled(),e->report(e,w.enabled()?"Wi-Fi dimatikan.":"Wi-Fi dihidupkan."))));
             if(!w.enabled())return r;
-            if(!w.ssid().isEmpty()){String ip=RemoteServer.address(this).replace("http://","").replaceAll(":[0-9]+$","");
+            if(!w.ssid().isEmpty()){String ip=RemoteServer.address(this).replace("http://","");
                 r.add(SettingsPanel.Row.of("✓  "+w.ssid(),bars(new TvParse.Network(w.ssid(),w.rssi(),"").bars())+(ip.isEmpty()?"":"   "+ip),null));}
             r.add(SettingsPanel.Row.caption("Rangkaian lain"));
             int shown=0;
@@ -1149,13 +1149,28 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     private void showRemote(){
         if(!preferences.remote()){preferences.remote(true);RemoteServer.sync(this);}
         RemoteServer remote=RemoteServer.get(this);String address=RemoteServer.address(this),code=remote.newCode();
-        LinearLayout box=vertical();box.setPadding(dp(26),dp(10),dp(26),dp(4));box.setGravity(Gravity.CENTER_HORIZONTAL);
-        TextView step=text("Di telefon (Wi-Fi yang sama), buka:",14,MUTED);step.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(step,new LinearLayout.LayoutParams(-1,-2));spacer(box,8);
-        TextView url=text(address.isEmpty()?"TV tidak bersambung ke Wi-Fi":address,22,WHITE);url.setGravity(Gravity.CENTER_HORIZONTAL);url.setTypeface(face("sans-serif-medium"));box.addView(url,new LinearLayout.LayoutParams(-1,-2));spacer(box,18);
+        boolean online=!address.isEmpty();
+        LinearLayout box=vertical();box.setPadding(dp(26),dp(12),dp(26),dp(4));box.setGravity(Gravity.CENTER_HORIZONTAL);
+        if(online){
+            Bitmap qr=QrImage.of(address,dp(190));
+            if(qr!=null){
+                android.widget.ImageView img=new android.widget.ImageView(this);img.setImageBitmap(qr);
+                int pad=dp(10);img.setPadding(pad,pad,pad,pad);img.setBackgroundColor(Color.WHITE);
+                LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(190),dp(190));box.addView(img,ip);spacer(box,10);
+                TextView scan=text("Imbas dengan kamera telefon",14,MUTED);scan.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(scan,new LinearLayout.LayoutParams(-1,-2));spacer(box,14);
+            }
+        }
+        TextView step=text(online?"Atau buka di pelayar telefon (Wi-Fi sama):":"TV tidak bersambung ke Wi-Fi",14,MUTED);step.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(step,new LinearLayout.LayoutParams(-1,-2));
+        if(online){spacer(box,6);
+            TextView url=text(address.replace("http://",""),22,WHITE);url.setGravity(Gravity.CENTER_HORIZONTAL);url.setTypeface(face("sans-serif-medium"));box.addView(url,new LinearLayout.LayoutParams(-1,-2));}
+        spacer(box,18);
         TextView label=text("Kemudian masukkan kod:",14,MUTED);label.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(label,new LinearLayout.LayoutParams(-1,-2));spacer(box,6);
-        TextView digits=text(code.substring(0,3)+" "+code.substring(3),40,Accent.color);digits.setLetterSpacing(.12f);digits.setGravity(Gravity.CENTER_HORIZONTAL);digits.setContentDescription("Kod "+code);box.addView(digits,new LinearLayout.LayoutParams(-1,-2));spacer(box,12);
+        TextView digits=text(code.substring(0,3)+" "+code.substring(3),40,Accent.color);digits.setLetterSpacing(.12f);digits.setGravity(Gravity.CENTER_HORIZONTAL);digits.setContentDescription("Kod "+code);box.addView(digits,new LinearLayout.LayoutParams(-1,-2));spacer(box,8);
+        TextView tip=text("Di telefon, tekan \"Add to Home Screen\" untuk jadikan ikon — buka terus tanpa imbas lagi.",12,MUTED);tip.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(tip,new LinearLayout.LayoutParams(-1,-2));spacer(box,10);
         TextView note=text((remote.error().isEmpty()?"":remote.error()+". ")+"Kod sah 10 minit, sekali guna. "+(remote.devices()>0?remote.devices()+" telefon sudah disambung.":""),12,MUTED);note.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(note,new LinearLayout.LayoutParams(-1,-2));
-        new AlertDialog.Builder(this).setTitle("Remote telefon").setView(box).setPositiveButton("Selesai",null)
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(box);box=null;
+        android.widget.ScrollView host=scroll;
+        new AlertDialog.Builder(this).setTitle("Remote telefon").setView(host).setPositiveButton("Selesai",null)
             .setNeutralButton("Lupakan semua telefon",(d,w)->{remote.forgetAll();toast("Semua telefon dilupakan.");})
             .setNegativeButton("Matikan remote",(d,w)->{preferences.remote(false);RemoteServer.sync(this);toast("Remote telefon dimatikan.");}).show();
     }
