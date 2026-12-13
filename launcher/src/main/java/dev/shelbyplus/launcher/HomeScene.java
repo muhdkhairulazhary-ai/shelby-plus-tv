@@ -3,9 +3,24 @@ package dev.shelbyplus.launcher;
 import java.time.Instant;
 import java.util.List;
 
-/** Which built-in wallpaper fits the moment: morning hills, evening dunes, night mountains. */
+/** Which built-in wallpaper fits the moment: morning hills, evening dunes, night mountains (or the Malaysia pack). */
 final class HomeScene {
     static final String BUKIT="bukit",GURUN="gurun",GUNUNG="gunung";
+    static final String HUTAN="hutan",SAWAH="sawah",MASJID="masjid",PANTAI="pantai",BANDAR="bandar";
+    /** Every built-in picture, in the order the chooser lists them. */
+    static final String[] ALL={BUKIT,GURUN,GUNUNG,HUTAN,SAWAH,MASJID,PANTAI,BANDAR};
+    static boolean builtIn(String key){for(String s:ALL)if(s.equals(key))return true;return false;}
+    /** Malaysia pack: rainforest from Subuh, paddy fields from Asar, the mosque at night. */
+    static String malaysia(List<PrayerTimes.Day> days,long now){
+        String classic=at(days,now);
+        return classic.equals(BUKIT)?HUTAN:classic.equals(GURUN)?SAWAH:MASJID;
+    }
+    /** The built-in picture for a wallpaper mode (custom and none fall back to the classic scene of the moment). */
+    static String forMode(String mode,List<PrayerTimes.Day> days,long now){
+        if(Wallpapers.AUTO_MY.equals(mode))return malaysia(days,now);
+        if(builtIn(mode))return mode;
+        return at(days,now);
+    }
     private HomeScene(){}
     /** Subuh until Asar: Bukit. Asar until Isyak: Gurun. Isyak until Subuh: Gunung. */
     static String at(List<PrayerTimes.Day> days,long now){

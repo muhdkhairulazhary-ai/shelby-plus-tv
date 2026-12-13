@@ -126,7 +126,7 @@ final class RestScreen extends FrameLayout {
     private void data(long now){
         Context c=getContext();
         // Scene by time of day (or the owner's fixed choice), loaded small: it is blurred by the veil anyway.
-        String mode=preferences.wallpaperMode();String key=mode.equals(Wallpapers.AUTO)||mode.equals(Wallpapers.CUSTOM)||mode.equals(Wallpapers.NONE)?HomeScene.at(Prayers.days(c),now):mode;
+        String mode=preferences.wallpaperMode();String key=HomeScene.forMode(mode,Prayers.days(c),now);
         if(!key.equals(sceneKey)){sceneKey=key;try(java.io.InputStream in=c.getAssets().open(Wallpapers.asset(key))){BitmapFactory.Options o=new BitmapFactory.Options();o.inSampleSize=2;Bitmap b=BitmapFactory.decodeStream(in,null,o);scene.setImageBitmap(b);}catch(Exception ignored){}}
         Prayers.Snapshot p=Prayers.snapshot(c);
         String shortDate=p.dateLabel().replaceAll(" [0-9]{4}$","");

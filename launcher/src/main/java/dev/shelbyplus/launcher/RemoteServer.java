@@ -129,7 +129,7 @@ final class RemoteServer {
             case "/api/azan/upload":upload(r,out);return;
             case "/api/azan/clear":{String kind=kind(r.param("kind"));if(kind==null){json(out,400,new JSONObject().put("error","Jenis tidak sah"));return;}AzanSound.clear(app,kind);preferences.azanSoundName(kind,"");json(out,200,state());return;}
             case "/api/wallpaper":{String mode=new JSONObject(new String(r.bodyBytes(1024),StandardCharsets.UTF_8)).optString("mode");
-                if(!Arrays.asList("auto","bukit","gurun","gunung","custom","none").contains(mode)||(mode.equals("custom")&&!Wallpapers.customFile(app).isFile()&&preferences.wallpaperUri().isEmpty())){json(out,400,new JSONObject().put("error","Pilihan tidak sah"));return;}
+                if(!(mode.equals(Wallpapers.AUTO)||mode.equals(Wallpapers.AUTO_MY)||HomeScene.builtIn(mode)||mode.equals(Wallpapers.CUSTOM)||mode.equals(Wallpapers.NONE))||(mode.equals("custom")&&!Wallpapers.customFile(app).isFile()&&preferences.wallpaperUri().isEmpty())){json(out,400,new JSONObject().put("error","Pilihan tidak sah"));return;}
                 preferences.wallpaperMode(mode);Wallpapers.version++;json(out,200,state());return;}
             case "/api/wallpaper/upload":{
                 if(r.length()<=0||r.length()>15L*1024*1024){json(out,413,new JSONObject().put("error","Gambar mesti di bawah 15 MB"));return;}

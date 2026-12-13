@@ -19,6 +19,19 @@ public class AccentSkyTest {
         int a=SkyTint.at(maghrib,fajr,dhuhr,asr,maghrib,isha),b=SkyTint.at(maghrib+M,fajr,dhuhr,asr,maghrib,isha);
         assertTrue(Math.abs(((a>>>24)&255)-((b>>>24)&255))<=3);
     }
+    @Test public void malaysiaPackFollowsPrayerTimes(){
+        java.time.ZoneId z=PrayerTimes.ZONE;java.util.List<PrayerTimes.Day> none=java.util.Collections.emptyList();
+        long morning=java.time.ZonedDateTime.of(2026,12,13,10,0,0,0,z).toInstant().toEpochMilli();
+        long evening=java.time.ZonedDateTime.of(2026,12,13,18,0,0,0,z).toInstant().toEpochMilli();
+        long night=java.time.ZonedDateTime.of(2026,12,13,23,0,0,0,z).toInstant().toEpochMilli();
+        assertEquals(HomeScene.HUTAN,HomeScene.forMode(Wallpapers.AUTO_MY,none,morning));
+        assertEquals(HomeScene.SAWAH,HomeScene.forMode(Wallpapers.AUTO_MY,none,evening));
+        assertEquals(HomeScene.MASJID,HomeScene.forMode(Wallpapers.AUTO_MY,none,night));
+        assertEquals(HomeScene.BUKIT,HomeScene.forMode(Wallpapers.AUTO,none,morning));
+        assertEquals(HomeScene.PANTAI,HomeScene.forMode("pantai",none,night));
+        assertEquals(HomeScene.GUNUNG,HomeScene.forMode(Wallpapers.CUSTOM,none,night));
+        assertTrue(HomeScene.builtIn("bandar"));assertFalse(HomeScene.builtIn("auto-my"));
+    }
     @Test public void openedAgo(){
         long now=100*24*H;
         assertEquals("",RecentApps.ago(0,now));
@@ -33,6 +46,11 @@ public class AccentSkyTest {
         assertEquals(Accent.ICE,Accent.forScene("gunung",null));
         assertEquals(Accent.SAND,Accent.forScene("gurun",null));
         assertEquals(Accent.LIME,Accent.forScene("none",null));
+        assertEquals(Accent.MINT,Accent.forScene("hutan",null));
+        assertEquals(Accent.PEACH,Accent.forScene("sawah",null));
+        assertEquals(Accent.ROSE,Accent.forScene("masjid",null));
+        assertEquals(Accent.ICE,Accent.forScene("pantai",null));
+        assertEquals(Accent.AMBER,Accent.forScene("bandar",null));
         assertEquals(Accent.LIME,Accent.forScene("custom",new int[]{0xFF808080,0xFF7F7F7F}));
         int[] blue=new int[400];java.util.Arrays.fill(blue,0xFF1E5AC8);
         int c=Accent.forScene("custom",blue);int r=(c>>16)&255,g=(c>>8)&255,b=c&255;

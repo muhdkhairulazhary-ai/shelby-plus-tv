@@ -144,7 +144,7 @@ public final class AzanActivity extends Activity {
     private final class Backdrop extends android.graphics.drawable.Drawable {
         private final Paint paint=new Paint(Paint.FILTER_BITMAP_FLAG|Paint.ANTI_ALIAS_FLAG);private Bitmap scene;
         Backdrop(){
-            try{String key=HomeScene.at(Prayers.days(AzanActivity.this),System.currentTimeMillis());
+            try{String key=HomeScene.forMode(new LauncherPreferences(AzanActivity.this).wallpaperMode(),Prayers.days(AzanActivity.this),System.currentTimeMillis());
                 BitmapFactory.Options o=new BitmapFactory.Options();o.inSampleSize=32;
                 try(java.io.InputStream in=getAssets().open(Wallpapers.asset(key))){scene=BitmapFactory.decodeStream(in,null,o);}}catch(Exception ignored){}
         }
