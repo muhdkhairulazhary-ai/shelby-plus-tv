@@ -650,9 +650,13 @@ class NativeSmoke:
         # Back to the default.
         self.settings_row("Wallpaper", "wall-row-2", "Paparan & Wallpaper")
         self.key("KEYCODE_DPAD_CENTER")
-        root = self.wait_for("Ikut waktu solat · Klasik", "wall-choose-2")
-        self.tap_node(root, "Ikut waktu solat · Klasik")
-        time.sleep(1.0)
+        self.wait_for("Pantai malam", "wall-choose-2")
+        for _ in range(14):
+            self.key("KEYCODE_DPAD_UP", 0.12)
+        self.key("KEYCODE_DPAD_CENTER", 1.0)
+        root = self.hierarchy("wall-restored")
+        if not any("Klasik" in (n.get("content-desc", "") + n.get("text", "")) for n in root.iter("node")):
+            raise AssertionError("Wallpaper did not return to Ikut waktu solat · Klasik")
         self.key("KEYCODE_BACK", 0.5)
         self.report["wallpaperChoice"] = {"pantaiSticks": True}
 
