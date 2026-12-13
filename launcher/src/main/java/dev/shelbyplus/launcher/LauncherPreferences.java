@@ -56,11 +56,11 @@ final class LauncherPreferences {
     /** Minutes before each prayer (and Imsak in Ramadan) for a short notice; 0 = off. */
     int reminderMinutes(){int v=preferences.getInt("reminderMinutes",10);return v==0||v==5||v==10||v==15?v:10;}
     void reminderMinutes(int minutes){preferences.edit().putInt("reminderMinutes",minutes).commit();}
-    /** auto (follows prayer times), bukit, gurun, gunung, custom, none. Migrates the 0.4 settings. */
+    /** auto / auto-my (follow prayer times), any built-in picture, custom, none. Migrates the 0.4 settings. */
     String wallpaperMode(){
         String v=preferences.getString("wallpaperMode","");
         if(v.isEmpty())v=!preferences.getBoolean("wallpaper",true)?"none":!wallpaperUri().isEmpty()?"custom":"auto";
-        return java.util.Arrays.asList("auto","bukit","gurun","gunung","custom","none").contains(v)?v:"auto";
+        return HomeScene.validMode(v)?v:"auto";
     }
     void wallpaperMode(String mode){preferences.edit().putString("wallpaperMode",mode).commit();}
     String azanSoundName(String kind){return preferences.getString("azanSound."+kind,"");}

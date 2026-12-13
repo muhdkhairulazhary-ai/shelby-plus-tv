@@ -7,8 +7,8 @@ android {
         applicationId 'dev.shelbyplus.launcher'
         minSdk 26
         targetSdk 34
-        versionCode 34
-        versionName '0.24.0'
+        versionCode 35
+        versionName '0.24.1'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
