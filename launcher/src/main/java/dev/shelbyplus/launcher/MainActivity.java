@@ -742,6 +742,9 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             String extra=c.name().startsWith("Paparan")?"wallpaper skrin rehat screensaver dok":c.name().startsWith("Waktu")?"azan solat zon":c.name().startsWith("Bola")?"bola pasukan jdt alert":"";
             out.add(new Spotlight.Result("TETAPAN",c.name(),"Tetapan Shelby+",Icons.glyph(c.glyph(),s),extra,()->{closeSpotlight();showSettings();if(settingsPanel!=null)settingsPanel.open(at);}));}
         out.add(new Spotlight.Result("TETAPAN","Control Center","Wi-Fi, kelantangan, tidur selepas",Icons.glyph("tetapan",s),"control centre pusat kawalan tidur sleep timer volume",()->{closeSpotlight();showControl();}));
+        for(FootballCenterData.League l:FootballCenterData.League.values())
+            out.add(new Spotlight.Result("BOLA SEPAK",l==FootballCenterData.League.EPL?"Pusat Bola":"Pusat Bola · "+l.title,l==FootballCenterData.League.EPL?"Jadual, keputusan & kedudukan 7 liga":"Jadual, keputusan & kedudukan",Icons.glyph("bola",s),
+                (l==FootballCenterData.League.EPL?"pusat bola jadual keputusan kedudukan klasemen premier league epl":l.title+" "+l.mark+(l==FootballCenterData.League.UCL?" ucl champions league juara":"")).toLowerCase(Locale.ROOT),()->{closeSpotlight();football.openCenter(l,null);}));
         TeamData.Fixture f=TeamRepository.cachedNext(this);
         if(f!=null){String title=TeamData.shortName(f.home())+" vs "+TeamData.shortName(f.away());
             out.add(new Spotlight.Result("BOLA SEPAK",title,TeamData.when(f.kickoff(),f.timeConfirmed(),System.currentTimeMillis())+(f.timeConfirmed()?"  ·  "+FootballData.time(f.kickoff()):"")+"  ·  "+f.competition(),Icons.glyph("bola",s),

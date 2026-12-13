@@ -62,9 +62,11 @@ final class FootballData {
     }
     static String date(long millis){return Instant.ofEpochMilli(millis).atZone(ZONE).format(DateTimeFormatter.ofPattern("d MMM yyyy",MS));}
     static String time(long millis){return Instant.ofEpochMilli(millis).atZone(ZONE).format(DateTimeFormatter.ofPattern("HH:mm",Locale.ROOT));}
-    static List<Match> parse(League league,JSONObject json)throws Exception{
+    static List<Match> parse(League league,JSONObject json)throws Exception{return parse(league.slug,json);}
+    /** ESPN scoreboard for any soccer competition slug (e.g. "uefa.champions"). */
+    static List<Match> parse(String slug,JSONObject json)throws Exception{
         JSONArray leagues=json.optJSONArray("leagues");boolean correct=false;
-        if(leagues!=null)for(int i=0;i<leagues.length();i++)if(league.slug.equals(leagues.getJSONObject(i).optString("slug")))correct=true;
+        if(leagues!=null)for(int i=0;i<leagues.length();i++)if(slug.equals(leagues.getJSONObject(i).optString("slug")))correct=true;
         if(!correct)throw new IllegalArgumentException("Liga sumber tidak sepadan");
         JSONArray events=json.getJSONArray("events");if(events.length()>150)throw new IllegalArgumentException("Senarai terlalu besar");
         List<Match> result=new ArrayList<>();

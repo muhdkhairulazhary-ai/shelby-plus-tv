@@ -31,6 +31,7 @@ final class FootballPanel {
     private TextView detailNote;
     private FootballData.League selected=FootballData.League.EPL;
     private Runnable changed;
+    private FootballCenter center;
     /** @param unit pixels per 1/720 of the screen height (the Home design grid) */
     FootballPanel(Activity activity,boolean compact,float unit){
         this.activity=activity;this.compact=compact;this.unit=unit;repository=new FootballRepository(activity);team=new TeamRepository(activity);preferences=new LauncherPreferences(activity);logos=new FootballLogos(activity,dp(64));logos.onChanged(this::render);
@@ -47,7 +48,7 @@ final class FootballPanel {
     View first(){return pills.isEmpty()?null:pills.get(0);}
     View firstPill(){return pills.isEmpty()?null:pills.get(0);}
     void refresh(){repository.refresh(false,this::render);team.refresh(false,this::render);render();}
-    void close(){if(details!=null)details.dismiss();if(teamDetails!=null)teamDetails.dismiss();repository.close();team.close();logos.close();}
+    void close(){if(center!=null)center.close();if(details!=null)details.dismiss();if(teamDetails!=null)teamDetails.dismiss();repository.close();team.close();logos.close();}
     /** One line for the section heading: "JDT · Liga Super tempat ke-2 · 18 mata". */
     String summary(){
         TeamData.Snapshot s=team.snapshot();String name=TeamData.shortName(s.team());
@@ -82,6 +83,7 @@ final class FootballPanel {
         }
         if(teamCard!=null)teamCard.bind(team.snapshot(),now);
         if(details!=null&&details.isShowing())renderDetails();
+        if(center!=null)center.panelChanged();
         if(teamDetails!=null&&teamDetails.isShowing())renderTeam();
         if(changed!=null)changed.run();
     }
@@ -100,7 +102,7 @@ final class FootballPanel {
             sub=new TextView(activity);sub.setTextColor(MUTED);sub.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,u(13));sub.setMaxLines(1);sub.setEllipsize(android.text.TextUtils.TruncateAt.END);sub.setIncludeFontPadding(false);sub.setFontFeatureSettings("tnum");
             text.addView(title);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-2,-2);sp.topMargin=u(5);text.addView(sub,sp);
             LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(u(310),-2);tp.leftMargin=u(12);addView(text,tp); // Fixed width: every pill the same size
-            setOnClickListener(v->show(league));
+            setOnClickListener(v->openCenter(FootballCenterData.League.of(league),this));
         }
         void bind(FootballData.League l,FootballData.Match match,FootballData.Snapshot s,long now){
             league=l;String short_=l==FootballData.League.EPL?"EPL":"Liga Super";
@@ -183,6 +185,11 @@ final class FootballPanel {
         }
     }
     void openTeam(){showTeam();}
+    /** Pusat Bola, starting on {@code league}; focus returns to {@code back} (or the first pill) when it closes. */
+    void openCenter(FootballCenterData.League league,View back){
+        if(center==null)center=new FootballCenter(activity,unit,repository,logos,preferences,()->repository.refresh(true,this::render));
+        center.open(league,()->{View to=back!=null&&back.isAttachedToWindow()&&back.getVisibility()==View.VISIBLE?back:first();if(to!=null)to.requestFocus();});
+    }
     private static boolean liveWindow(TeamData.Fixture f,long now){return f!=null&&f.timeConfirmed()&&now>=f.kickoff()-30*60_000L&&now<=f.kickoff()+150*60_000L;}
     /** The chosen app's label when it is still installed, else null. */
     private String watchAppName(){

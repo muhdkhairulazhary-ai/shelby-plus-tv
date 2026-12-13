@@ -243,40 +243,52 @@ class NativeSmoke:
             raise AssertionError("D-pad DOWN from the JDT widget did not reach the EPL match pill")
         self.screenshot("home-football-focus")
         self.key("KEYCODE_DPAD_CENTER")
-        root = self.wait_for("Bola sepak", "football-details")
-        deadline = time.monotonic() + 50
-        while not any("Disemak" in n.get("text", "") for n in root.iter("node")) and time.monotonic() < deadline:
+        root = self.wait_for("Pusat Bola", "football-center")
+        deadline = time.monotonic() + 60
+        while not any(n.get("text", "").startswith("Premier League · ESPN · Disemak") for n in root.iter("node")) and time.monotonic() < deadline:
             time.sleep(1)
-            root = self.hierarchy("football-fetch")
-        if not any("Disemak" in n.get("text", "") for n in root.iter("node")):
-            raise AssertionError("Native EPL source data did not load; no fixtures were injected")
+            root = self.hierarchy("football-center-fetch")
+        if not any(n.get("text", "").startswith("Premier League · ESPN · Disemak") for n in root.iter("node")):
+            raise AssertionError("Pusat Bola did not load Premier League from ESPN; nothing was injected")
+        if self.focus(root, "football-center-chip") != "Premier League":
+            raise AssertionError("Pusat Bola did not open on the Premier League chip")
+        time.sleep(1.5)
         self.screenshot("football-epl")
-        self.key("KEYCODE_DPAD_RIGHT")
-        self.key("KEYCODE_DPAD_CENTER")
-        deadline = time.monotonic() + 18
+        # Table: DOWN to the tabs, then RIGHT until Kedudukan (tabs follow focus).
+        self.key("KEYCODE_DPAD_DOWN", 0.4)
+        for _ in range(3):
+            if self.focus(self.hierarchy("football-tab"), "football-tab") == "Kedudukan":
+                break
+            self.key("KEYCODE_DPAD_RIGHT", 0.4)
+        root = self.wait_for("MATA", "football-table", timeout=40)
+        time.sleep(1.5)
+        self.screenshot("football-table")
+        table_texts = [n.get("text", "") for n in root.iter("node")]
+        # Liga Super: UP to the chips, RIGHT five times (PL -> MY).
+        self.key("KEYCODE_DPAD_UP", 0.4)
+        for _ in range(5):
+            self.key("KEYCODE_DPAD_RIGHT", 0.35)
+        deadline = time.monotonic() + 40
         while True:
             root = self.hierarchy("football-malaysia-details")
             if any(n.get("text", "").startswith("Liga Super Malaysia · TheSportsDB · Disemak") for n in root.iter("node")):
                 break
             if time.monotonic() >= deadline:
-                raise AssertionError("Remote OK did not switch the actual detail content to Malaysia")
+                raise AssertionError("Remote RIGHT did not switch Pusat Bola to Liga Super")
             time.sleep(0.5)
+        time.sleep(1.5)
         self.screenshot("football-malaysia")
         texts = [n.get("text", "") for n in root.iter("node")]
         self.report["football"] = {
-            "source": "native panel -> ESPN / TheSportsDB HTTPS; no score injection",
+            "source": "Pusat Bola -> ESPN / TheSportsDB HTTPS; no score injection",
             "malaysiaVisible": any(t.startswith("Liga Super Malaysia · TheSportsDB · Disemak") for t in texts),
-            "resultScoreVisible": any(re.fullmatch(r"[0-9]+ – [0-9]+", t) for t in texts),
+            "tableVisible": "MATA" in table_texts,
             "periodicUpdateLabelVisible": any("Kemas kini berkala" in t for t in texts),
-            "dataCheckLabelVisible": any("Disemak" in t for t in texts),
-            "historicalWarningVisible": any("Rekod lama" in t or "rekod lama" in t for t in texts),
         }
-        if not (self.report["football"]["dataCheckLabelVisible"] and self.report["football"]["malaysiaVisible"] and self.report["football"]["periodicUpdateLabelVisible"]):
-            raise AssertionError("Native Malaysia source data did not load")
         self.key("KEYCODE_BACK")
         root = self.wait_for("BOLA SEPAK", "football-back")
-        if self.nodes(root, "Tutup"):
-            raise AssertionError("BACK did not close football details")
+        if self.nodes(root, "Pusat Bola"):
+            raise AssertionError("BACK did not close Pusat Bola")
         self.screenshot("home-football")
 
     def settings_row(self, value: str, name: str, category: str) -> ET.Element:
@@ -949,7 +961,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.22.0", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.23.0", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:
