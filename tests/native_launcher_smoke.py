@@ -633,6 +633,33 @@ class NativeSmoke:
         self.shell("am", "start", "-W", "-n", COMPONENT, "--es", "weatherfx", "none")
         time.sleep(0.5)
 
+    def wallpaper_choice_check(self):
+        # Real-TV report: picking a new built-in wallpaper in Settings did not stick. Pick it with the remote, read it back.
+        self.shell("am", "start", "-W", "-n", COMPONENT)
+        time.sleep(1.0)
+        self.key("KEYCODE_MENU")
+        self.settings_row("Wallpaper", "wall-row", "Paparan & Wallpaper")
+        self.key("KEYCODE_DPAD_CENTER")
+        root = self.wait_for("Pantai malam", "wall-choose")
+        self.tap_node(root, "Pantai malam")
+        time.sleep(2.0)
+        root = self.hierarchy("wall-chosen")
+        if not any("Pantai" in (n.get("content-desc", "") + n.get("text", "")) and "malam" not in n.get("text", "") for n in root.iter("node")):
+            raise AssertionError("Choosing Pantai malam did not stick in Settings")
+        self.screenshot("wall-chosen")
+        # Back to the default.
+        self.settings_row("Wallpaper", "wall-row-2", "Paparan & Wallpaper")
+        self.key("KEYCODE_DPAD_CENTER")
+        self.wait_for("Pantai malam", "wall-choose-2")
+        for _ in range(14):
+            self.key("KEYCODE_DPAD_UP", 0.12)
+        self.key("KEYCODE_DPAD_CENTER", 1.0)
+        root = self.hierarchy("wall-restored")
+        if not any("Klasik" in (n.get("content-desc", "") + n.get("text", "")) for n in root.iter("node")):
+            raise AssertionError("Wallpaper did not return to Ikut waktu solat · Klasik")
+        self.key("KEYCODE_BACK", 0.5)
+        self.report["wallpaperChoice"] = {"pantaiSticks": True}
+
     def shelf_sky_splash(self):
         # Top Shelf: moving along the dock swaps the widgets for a big card of the focused app.
         self.shell("am", "start", "-W", "-n", COMPONENT)
@@ -892,6 +919,7 @@ class NativeSmoke:
         self.spotlight_checks()
         self.weather_fx_preview()
         self.shelf_sky_splash()
+        self.wallpaper_choice_check()
         self.animation_record()
         self.key("KEYCODE_MENU")
         self.wait_for("Tetapan", "settings")
@@ -977,7 +1005,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.24.0", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.24.1", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:
