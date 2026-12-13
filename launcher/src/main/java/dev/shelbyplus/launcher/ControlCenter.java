@@ -26,7 +26,7 @@ final class ControlCenter extends FrameLayout {
     private static final int WHITE=0xFFF2F4F3,MUTED=0xFF9AA5A7,BLUE=0xFF3D8BFF;
     private final Activity activity;private final float unit;private final Host host;private final LauncherPreferences preferences;
     private final LinearLayout panel;private final List<Runnable> refreshers=new ArrayList<>();
-    private View first;
+    private View first;private final NowPlaying nowPlaying;
 
     ControlCenter(Activity activity,float unit,int right,int top,Host host){
         super(activity);this.activity=activity;this.unit=unit;this.host=host;preferences=new LauncherPreferences(activity);
@@ -35,6 +35,8 @@ final class ControlCenter extends FrameLayout {
         panel.setBackground(new Glass(panel,u(24),Math.max(1,u(1))).tint(0x8C1C2224));
         LayoutParams lp=new LayoutParams(u(380),-2,Gravity.TOP|Gravity.END);lp.rightMargin=right;lp.topMargin=top;addView(panel,lp);
         TvControl tv=TvControl.get(activity);
+        nowPlaying=new NowPlaying(activity,unit);LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2);np.bottomMargin=u(10);panel.addView(nowPlaying,np);
+        nowPlaying.onVisibilityChanged(()->{if(panel.findFocus()==null&&first!=null)first.requestFocus();});
 
         LinearLayout big=row();
         Cell wifi=wide("wifi","Wi-Fi",()->{TvParse.WifiStatus w=tv.wifi();String net=TvHub.network(activity);return new Object[]{!net.startsWith("Tidak"),w!=null&&w.enabled()&&w.ssid()!=null&&!w.ssid().isEmpty()?w.ssid():net};},()->host.tvPage(0));
@@ -54,7 +56,7 @@ final class ControlCenter extends FrameLayout {
         panel.addView(new Segment(),block());
         refresh();
     }
-    void focusFirst(){if(first!=null)first.requestFocus();}
+    void focusFirst(){nowPlaying.refresh();if(nowPlaying.getVisibility()==VISIBLE&&nowPlaying.playButton().isFocusable())nowPlaying.playButton().requestFocus();else if(first!=null)first.requestFocus();}
     void refresh(){for(Runnable r:refreshers)r.run();}
 
     private int u(float v){return Math.round(v*unit);}

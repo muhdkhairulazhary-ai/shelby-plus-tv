@@ -14,7 +14,7 @@ import java.util.List;
  */
 final class Accent {
     private Accent(){}
-    static final int LIME=0xFFD0F590,ICE=0xFF8EC5FF,SAND=0xFFFFB36B;
+    static final int LIME=0xFFD0F590,ICE=0xFF8EC5FF,SAND=0xFFFFB36B,MINT=0xFF9EE6C8,PEACH=0xFFFFB39A,ROSE=0xFFF2A9C8,AMBER=0xFFFFD27A;
     static volatile int color=LIME;
     private static boolean loaded;
     private static final List<WeakReference<TextView>> TEXTS=new ArrayList<>();
@@ -43,6 +43,11 @@ final class Accent {
         if(scene==null||scene.equals("none")||scene.equals(HomeScene.BUKIT))return LIME;
         if(scene.equals(HomeScene.GUNUNG))return ICE;
         if(scene.equals(HomeScene.GURUN))return SAND;
+        if(scene.equals(HomeScene.HUTAN))return MINT;
+        if(scene.equals(HomeScene.SAWAH))return PEACH;
+        if(scene.equals(HomeScene.MASJID))return ROSE;
+        if(scene.equals(HomeScene.PANTAI))return ICE;
+        if(scene.equals(HomeScene.BANDAR))return AMBER;
         return pixels==null?LIME:fromPixels(pixels);
     }
     /**

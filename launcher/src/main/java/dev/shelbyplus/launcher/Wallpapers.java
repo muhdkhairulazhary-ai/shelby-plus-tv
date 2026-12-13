@@ -10,7 +10,7 @@ import java.io.OutputStream;
 
 /** Built-in scenes plus one custom picture (from USB picker or the phone remote). */
 final class Wallpapers {
-    static final String AUTO="auto",CUSTOM="custom",NONE="none";
+    static final String AUTO="auto",AUTO_MY="auto-my",CUSTOM="custom",NONE="none";
     /** Bumped when the custom picture or the mode changes, so Home reloads. */
     static volatile int version;
     private Wallpapers(){}

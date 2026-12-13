@@ -586,7 +586,23 @@ class NativeSmoke:
         self.key("KEYCODE_BACK", 0.6)
         if self.nodes(self.hierarchy("cc-closed"), "Tidur selepas, Mati"):
             raise AssertionError("BACK did not close the Control Center")
-        self.report["controlCenter"] = {"opened": True, "closedWithBack": True}
+        # Now Playing card, with the app's own one-minute preview session (no other player in the emulator).
+        self.shell("am", "start", "-W", "-n", COMPONENT, "--ez", "mediademo", "true")
+        time.sleep(1.0)
+        root = self.hierarchy("np-home")
+        self.tap_node(root, "Control Center")
+        root = self.wait_for("Jeda", "now-playing")
+        if self.focus(root, "np-first") != "Jeda":
+            raise AssertionError("Control Center did not focus the play/pause button while something plays")
+        time.sleep(0.8)
+        self.screenshot("now-playing")
+        self.key("KEYCODE_BACK", 0.6)
+        self.report["controlCenter"] = {"opened": True, "closedWithBack": True, "nowPlaying": True}
+        # New wallpapers (60-second preview each).
+        for wall in ("hutan", "sawah", "masjid", "pantai", "bandar"):
+            self.shell("am", "start", "-W", "-n", COMPONENT, "--es", "wallpaper", wall)
+            time.sleep(1.8)
+            self.screenshot("wall-" + wall)
 
     def spotlight_checks(self):
         # Menu bar -> Spotlight, type like the phone keyboard does (input text), the app shows up; BACK closes it.
@@ -961,7 +977,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.23.0", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.24.0", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:

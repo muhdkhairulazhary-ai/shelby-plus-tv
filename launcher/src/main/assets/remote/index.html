@@ -232,7 +232,7 @@ function render(s){
   const desc=(x,fallback)=>x.custom?(x.name||'Fail anda')+(x.seconds?' · '+Math.floor(x.seconds/60)+':'+String(x.seconds%60).padStart(2,'0'):''):x.bundled?'Azan terbina dalam':fallback;
   $('soundSub').textContent=desc(a.sound,'Bunyi loceng asas');$('fajrSub').textContent=desc(a.fajr,'Sama seperti azan biasa');
   document.querySelector('[data-clear="default"]').hidden=!a.sound.custom;document.querySelector('[data-clear="fajr"]').hidden=!a.fajr.custom;
-  const w=$('wallChips');w.innerHTML='';[['auto','Automatik','ikut waktu'],['bukit','Bukit',''],['gurun','Gurun',''],['gunung','Gunung',''],['custom','Gambar sendiri',''],['none','Gelap','']].forEach(([m,l,sub])=>{if(m==='custom'&&!s.wallpaper.custom)return;
+  const w=$('wallChips');w.innerHTML='';[['auto','Klasik','ikut waktu'],['auto-my','Malaysia','ikut waktu'],['bukit','Bukit',''],['gurun','Gurun',''],['gunung','Gunung',''],['hutan','Hutan',''],['sawah','Sawah',''],['masjid','Masjid',''],['pantai','Pantai',''],['bandar','Bandar',''],['custom','Gambar sendiri',''],['none','Gelap','']].forEach(([m,l,sub])=>{if(m==='custom'&&!s.wallpaper.custom)return;
     const r=document.createElement('div');r.className='row tap';r.innerHTML='<div class="t"></div><span class="v"></span>';r.firstChild.textContent=l;if(sub){const sm=document.createElement('small');sm.textContent=sub;r.firstChild.appendChild(sm);}
     r.lastChild.innerHTML=s.wallpaper.mode===m?'<svg viewBox="0 0 24 24" style="color:var(--accent)"><path d="M5 12l5 5L20 7"/></svg>':'';r.onclick=()=>{buzz();post('/api/wallpaper',{mode:m},'Wallpaper: '+l);};w.appendChild(r);});
   const apps=$('apps');if(apps.dataset.sig!==s.apps.map(x=>x.pkg).join()){apps.dataset.sig=s.apps.map(x=>x.pkg).join();apps.innerHTML='';

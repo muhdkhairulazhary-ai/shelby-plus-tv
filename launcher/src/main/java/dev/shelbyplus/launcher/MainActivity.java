@@ -123,6 +123,22 @@ public final class MainActivity extends Activity {
         String previous=CrashLog.takePrevious(this);
         if(!previous.isEmpty())handler.postDelayed(()->{if(!isFinishing())new AlertDialog.Builder(this).setTitle("Launcher terhenti sebelum ini").setMessage(previous).setPositiveButton("Tutup",null).show();},1200);
     }
+    /** A one-minute sample session so the Now Playing card can be seen without another app (emulator check). */
+    private android.media.session.MediaSession demoSession;
+    private void mediaDemo(){
+        if(demoSession!=null)demoSession.release();
+        android.media.session.MediaSession s=new android.media.session.MediaSession(this,"shelby-demo");demoSession=s;
+        Bitmap art=Bitmap.createBitmap(256,256,Bitmap.Config.ARGB_8888);android.graphics.Canvas c=new android.graphics.Canvas(art);
+        Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setShader(new LinearGradient(0,0,256,256,0xFF1DB98A,0xFF1F3B8F,Shader.TileMode.CLAMP));c.drawRect(0,0,256,256,p);p.setShader(null);
+        p.setColor(0xE6FFFFFF);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(120);c.drawText("♪",128,170,p);
+        s.setMetadata(new android.media.MediaMetadata.Builder().putString(android.media.MediaMetadata.METADATA_KEY_TITLE,"Contoh lagu")
+            .putString(android.media.MediaMetadata.METADATA_KEY_ARTIST,"Pratonton Shelby+").putLong(android.media.MediaMetadata.METADATA_KEY_DURATION,215_000)
+            .putBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART,art).build());
+        s.setPlaybackState(new android.media.session.PlaybackState.Builder().setState(android.media.session.PlaybackState.STATE_PLAYING,72_000,1f)
+            .setActions(android.media.session.PlaybackState.ACTION_PLAY_PAUSE|android.media.session.PlaybackState.ACTION_SKIP_TO_NEXT|android.media.session.PlaybackState.ACTION_SKIP_TO_PREVIOUS|android.media.session.PlaybackState.ACTION_SEEK_TO).build());
+        s.setActive(true);NowPlaying.demo=s.getController();
+        handler.postDelayed(()->{if(demoSession==s){NowPlaying.demo=null;s.release();demoSession=null;}},60_000);
+    }
     /** Boot splash after the TV starts (or on request from the emulator check). */
     private void maybeSplash(Intent intent,boolean onlyForced){
         boolean force=intent!=null&&intent.getBooleanExtra("splash",false);
@@ -143,6 +159,9 @@ public final class MainActivity extends Activity {
     @Override protected void onPause(){homeFront=false;if(failed){super.onPause();return;}if(weatherFx!=null)weatherFx.stop();resumed=false;handler.removeCallbacks(tick);super.onPause();}
     @Override protected void onNewIntent(Intent intent){
         // Preview of the weather effect (used by the emulator check): rain / storm / stars, until the next weather update.
+        if(intent!=null&&intent.getBooleanExtra("mediademo",false))mediaDemo();
+        String wall=intent==null?null:intent.getStringExtra("wallpaper");
+        if(wall!=null&&HomeScene.builtIn(wall)){previewWall=wall;previewWallUntil=android.os.SystemClock.elapsedRealtime()+60_000;loadWallpaper();}
         String fx=intent==null?null:intent.getStringExtra("weatherfx");
         String sky=intent==null?null:intent.getStringExtra("skyat");
         if(sky!=null)try{java.time.LocalTime lt=java.time.LocalTime.parse(sky);skyPreviewAt=java.time.ZonedDateTime.of(java.time.LocalDate.now(PrayerTimes.ZONE),lt,PrayerTimes.ZONE).toInstant().toEpochMilli();skyPreviewUntil=android.os.SystemClock.elapsedRealtime()+60_000;updateSky();}catch(RuntimeException ignored){}
@@ -152,7 +171,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     @Override public void onBackPressed(){if(failed){super.onBackPressed();return;}if(azanOverlay!=null)AzanService.stop(this);else if(controlCenter!=null)closeControl();else if(spotlight!=null)closeSpotlight();else if(tvPanel!=null)tvPanel.back();else if(settingsPanel!=null)settingsPanel.back();else if(appGrid!=null)closeGrid();else if(macDock!=null&&macDock.first()!=null)macDock.first().requestFocus();}
     @Override public boolean onKeyDown(int code,KeyEvent event){if(failed)return super.onKeyDown(code,event);if(code==KeyEvent.KEYCODE_SEARCH&&azanOverlay==null&&settingsPanel==null){if(spotlight==null)showSpotlight();return true;}
         if(code==KeyEvent.KEYCODE_MENU&&azanOverlay==null){closeControl();closeSpotlight();if(settingsPanel!=null)closeSettings();else showSettings();return true;}return super.onKeyDown(code,event);}
-    @Override protected void onDestroy(){resumed=false;MediaWatcher.onActive=null;if(Screenshots.home!=null)Screenshots.home=null;handler.removeCallbacksAndMessages(null);if(receiverRegistered)unregisterReceiver(packageChanges);if(failed){work.shutdownNow();super.onDestroy();return;}work.shutdownNow();football.close();if(watchNext!=null)watchNext.close();super.onDestroy();}
+    @Override protected void onDestroy(){resumed=false;if(demoSession!=null){NowPlaying.demo=null;demoSession.release();demoSession=null;}MediaWatcher.onActive=null;if(Screenshots.home!=null)Screenshots.home=null;handler.removeCallbacksAndMessages(null);if(receiverRegistered)unregisterReceiver(packageChanges);if(failed){work.shutdownNow();super.onDestroy();return;}work.shutdownNow();football.close();if(watchNext!=null)watchNext.close();super.onDestroy();}
 
     // ---------- screenshot of Home itself (instant, no permission) ----------
     private volatile boolean homeFront;
@@ -850,7 +869,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             return r;}));
         out.add(new SettingsPanel.Category("Paparan & Wallpaper","paparan",()->{
             List<SettingsPanel.Row> r=new ArrayList<>();String wmode=preferences.wallpaperMode();
-            r.add(SettingsPanel.Row.of("Wallpaper",wmode.equals(Wallpapers.AUTO)?"Automatik ikut waktu solat":wmode.equals(Wallpapers.CUSTOM)?"Gambar sendiri":wmode.equals(Wallpapers.NONE)?"Latar gelap biasa":Character.toUpperCase(wmode.charAt(0))+wmode.substring(1),this::chooseWallpaper));
+            r.add(SettingsPanel.Row.of("Wallpaper",wmode.equals(Wallpapers.AUTO)?"Ikut waktu solat · Klasik":wmode.equals(Wallpapers.AUTO_MY)?"Ikut waktu solat · Malaysia":wmode.equals(Wallpapers.CUSTOM)?"Gambar sendiri":wmode.equals(Wallpapers.NONE)?"Latar gelap biasa":Character.toUpperCase(wmode.charAt(0))+wmode.substring(1),this::chooseWallpaper));
             r.add(SettingsPanel.Row.of("Ruang tepi skrin",preferences.screenMargin()+"%  ·  tambah jika paparan terpotong",()->new AlertDialog.Builder(this).setTitle("Ruang tepi skrin").setSingleChoiceItems(new String[]{"3% — lebih luas","5% — biasa","7% — lebih ruang tepi"},preferences.screenMargin()==3?0:preferences.screenMargin()==5?1:2,(choice,which)->{preferences.screenMargin(new int[]{3,5,7}[which]);applySafeArea(root.getWidth(),root.getHeight());choice.dismiss();}).setNegativeButton("Batal",null).show()));
             r.add(SettingsPanel.Row.toggle("Langit ikut matahari (warna Subuh, senja, malam)",preferences.skyTint(),()->{preferences.skyTint(!preferences.skyTint());updateSky();refreshSettings();}));
             r.add(SettingsPanel.Row.segment("Warna aksen",new String[]{"Ikut wallpaper","Lime shelby+"},preferences.accentFollows()?0:1,i->{preferences.accentFollows(i==0);applyAccent(wallpaperKey,Glass.current());refreshSettings();}));
@@ -1256,10 +1275,12 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         else if(request==REQUEST_APK)installApk(uri);
     }
     /** Which picture Home should show now: a scene for the time of day, a fixed one, custom, or none. */
+    private String previewWall;private long previewWallUntil;
     private String wantedWallpaper(){
+        if(previewWall!=null&&android.os.SystemClock.elapsedRealtime()<previewWallUntil)return previewWall;
         String mode=preferences.wallpaperMode();
-        if(mode.equals(Wallpapers.AUTO))return HomeScene.at(Prayers.days(this),System.currentTimeMillis());
-        return mode;
+        if(mode.equals(Wallpapers.CUSTOM)||mode.equals(Wallpapers.NONE))return mode;
+        return HomeScene.forMode(mode,Prayers.days(this),System.currentTimeMillis());
     }
     private void loadWallpaper(){
         final int generation=++reloadGeneration;final String key=wantedWallpaper();final int version=Wallpapers.version;
@@ -1311,8 +1332,8 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     }
     private void chooseWallpaper(){
         String mode=preferences.wallpaperMode();
-        String[] labels={"Automatik ikut waktu solat","Bukit (pagi)","Gurun (petang)","Gunung (malam)","Gambar sendiri…","Latar gelap biasa"};
-        String[] modes={Wallpapers.AUTO,HomeScene.BUKIT,HomeScene.GURUN,HomeScene.GUNUNG,Wallpapers.CUSTOM,Wallpapers.NONE};
+        String[] labels={"Ikut waktu solat · Klasik","Ikut waktu solat · Malaysia","Bukit (pagi)","Gurun (petang)","Gunung (malam)","Hutan hujan berkabus","Sawah senja","Masjid senja","Pantai malam","Bandar malam","Gambar sendiri…","Latar gelap biasa"};
+        String[] modes={Wallpapers.AUTO,Wallpapers.AUTO_MY,HomeScene.BUKIT,HomeScene.GURUN,HomeScene.GUNUNG,HomeScene.HUTAN,HomeScene.SAWAH,HomeScene.MASJID,HomeScene.PANTAI,HomeScene.BANDAR,Wallpapers.CUSTOM,Wallpapers.NONE};
         int at=java.util.Arrays.asList(modes).indexOf(mode);
         new AlertDialog.Builder(this).setTitle("Wallpaper").setSingleChoiceItems(labels,at,(d,which)->{d.dismiss();
             if(modes[which].equals(Wallpapers.CUSTOM)&&!Wallpapers.customFile(this).isFile()&&preferences.wallpaperUri().isEmpty()){pickWallpaper();return;}
