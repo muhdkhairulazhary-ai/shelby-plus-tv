@@ -1575,11 +1575,11 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             float base=anchor!=null&&anchor.getParent() instanceof View?((View)anchor.getParent()).getTop()+anchor.getTop()-u(2):h*.66f;
             float r=u(24);Path clip=new Path();clip.addRoundRect(new RectF(0,0,w,h),r,r,Path.Direction.CW);c.save();c.clipPath(clip);
             float cx=w*.82f,size=Math.min(base*1.02f,w*.30f);
-            // Dusk glow behind the domes.
-            p.setShader(new android.graphics.RadialGradient(cx,base-size*.42f,size*1.25f,new int[]{0xB08E70E0,0x58684FC0,0x00000000},new float[]{0,.45f,1},android.graphics.Shader.TileMode.CLAMP));
+            // Dusk glow behind the domes. (Opaque paint: the windows below leave a low alpha behind.)
+            p.setColor(0xFF000000);p.setStyle(Paint.Style.FILL);p.setShader(new android.graphics.RadialGradient(cx,base-size*.42f,size*1.25f,new int[]{0xB08E70E0,0x58684FC0,0x00000000},new float[]{0,.45f,1},android.graphics.Shader.TileMode.CLAMP));
             c.drawRect(0,0,w,base,p);
             // Silhouette: a horizontal gradient fill fades it in toward the right, away from the clock.
-            p.setShader(new android.graphics.LinearGradient(w*.60f,0,w*.76f,0,0x00080A16,0xFF080A16,android.graphics.Shader.TileMode.CLAMP));p.setStyle(Paint.Style.FILL);
+            p.setShader(new android.graphics.LinearGradient(w*.60f,0,w*.76f,0,0x00080A16,0xFF080A16,android.graphics.Shader.TileMode.CLAMP));p.setColor(0xFF000000);
             float dr=size*.26f,drum=size*.30f;
             // Prayer hall.
             c.drawRect(cx-size*.62f,base-drum*.82f,cx+size*.62f,base,p);
