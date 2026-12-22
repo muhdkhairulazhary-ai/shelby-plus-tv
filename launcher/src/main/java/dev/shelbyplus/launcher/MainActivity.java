@@ -104,7 +104,7 @@ public final class MainActivity extends Activity {
         if(android.os.SystemClock.elapsedRealtime()>=nextDataRefresh){nextDataRefresh=android.os.SystemClock.elapsedRealtime()+60_000;Prayers.ensureFresh(MainActivity.this,MainActivity.this::updateClockAndPrayer);football.refresh();refreshWatch();
             String zone=Prayers.zone(MainActivity.this);if(!zone.isEmpty())Weather.refresh(MainActivity.this,zone,MainActivity.this::updateClockAndPrayer);
             Updater.check(MainActivity.this,false,error->updateBadge());updateBadge();updateSky();}
-        if(!wallpaperKey.equals(wantedWallpaper())||wallpaperVersion!=Wallpapers.version||(Moon.spot(wallpaperKey)!=null&&moonDay!=Moon.today(this)))loadWallpaper();
+        if(!wallpaperKey.equals(wantedWallpaper())||wallpaperVersion!=Wallpapers.version||(Moon.spot(wallpaperKey)!=null&&moonDay!=Moon.today(MainActivity.this)))loadWallpaper();
         if(resumed)handler.postDelayed(this,1000);
     }};
 
@@ -325,7 +325,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         });
         dockWrap.addView(macDock,new FrameLayout.LayoutParams(-2,-1,Gravity.CENTER_HORIZONTAL|Gravity.BOTTOM));
         miniPlayer=new MiniPlayer(this,unit);miniPlayer.toDock(()->{if(macDock!=null&&macDock.first()!=null)macDock.first().requestFocus();});
-        FrameLayout.LayoutParams mp=new FrameLayout.LayoutParams(u(250),-2,Gravity.START|Gravity.BOTTOM);mp.bottomMargin=u(6);dockWrap.addView(miniPlayer,mp);
+        FrameLayout.LayoutParams mpp=new FrameLayout.LayoutParams(u(250),-2,Gravity.START|Gravity.BOTTOM);mpp.bottomMargin=u(6);dockWrap.addView(miniPlayer,mpp);
         drawDock();updateClockAndPrayer();
     }
     private LinearLayout buildTodayCard(){
