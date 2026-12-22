@@ -206,22 +206,20 @@ class NativeSmoke:
             self.shell("am", "start", "-W", "-n", COMPONENT)
 
     def football_checks(self):
-        # Reach sports from the actual dock using the remote; do not inject data.
-        self.key("KEYCODE_DPAD_UP")  # From the dock to the league pills.
-        root = self.hierarchy("pill-focus")
-        if not self.focus(root, "pill-focus").startswith("EPL."):
-            raise AssertionError("D-pad UP from the dock did not reach the EPL match pill")
+        # Home has no league row by default: dock UP -> prayer widget -> RIGHT team card. Real data only.
         self.key("KEYCODE_DPAD_UP")
         root = self.hierarchy("chips-focus")
         if self.focus(root, "prayer-chips") != "Waktu solat. Tekan OK untuk memilih zon.":
-            raise AssertionError("D-pad UP from football did not reach the prayer widget")
+            raise AssertionError("D-pad UP from the dock did not reach the prayer widget")
+        if self.nodes(root, "BOLA SEPAK"):
+            raise AssertionError("The league row should be hidden on Home by default")
         self.key("KEYCODE_DPAD_RIGHT")
         root = self.hierarchy("team-focus")
         if not self.focus(root, "team-card").startswith("Pasukan kegemaran"):
-            raise AssertionError("D-pad RIGHT from the prayer widget did not reach the JDT widget")
+            raise AssertionError("D-pad RIGHT from the prayer widget did not reach the team widget")
         self.screenshot("home-widgets")
-        # The team card's details (real TheSportsDB data, nothing injected).
-        self.key("KEYCODE_DPAD_CENTER")
+        # Hold OK: the team's own details (TheSportsDB).
+        self.shell("input", "keyevent", "--longpress", "KEYCODE_DPAD_CENTER")
         root = self.wait_for("Tukar pasukan", "team-details")
         deadline = time.monotonic() + 40
         while not any(n.get("text", "").startswith("Disemak") for n in root.iter("node")) and time.monotonic() < deadline:
@@ -236,25 +234,31 @@ class NativeSmoke:
         if self.nodes(root, "Tukar pasukan"):
             raise AssertionError("BACK did not close the team details")
         time.sleep(1)
-        self.screenshot("home-team-focus")
-        self.key("KEYCODE_DPAD_DOWN")
-        root = self.hierarchy("football-epl-focus")
-        if not self.focus(root, "football-epl").startswith("EPL."):
-            raise AssertionError("D-pad DOWN from the JDT widget did not reach the EPL match pill")
-        self.screenshot("home-football-focus")
+        # OK on the team card: Pusat Bola, starting on Liga Super.
         self.key("KEYCODE_DPAD_CENTER")
         root = self.wait_for("Pusat Bola", "football-center")
         deadline = time.monotonic() + 60
-        while not any(n.get("text", "").startswith("Premier League · ESPN · Disemak") for n in root.iter("node")) and time.monotonic() < deadline:
+        while not any(n.get("text", "").startswith("Liga Super Malaysia · TheSportsDB · Disemak") for n in root.iter("node")) and time.monotonic() < deadline:
             time.sleep(1)
-            root = self.hierarchy("football-center-fetch")
-        if not any(n.get("text", "").startswith("Premier League · ESPN · Disemak") for n in root.iter("node")):
-            raise AssertionError("Pusat Bola did not load Premier League from ESPN; nothing was injected")
-        if self.focus(root, "football-center-chip") != "Premier League":
-            raise AssertionError("Pusat Bola did not open on the Premier League chip")
+            root = self.hierarchy("football-malaysia-fetch")
+        if not any(n.get("text", "").startswith("Liga Super Malaysia · TheSportsDB · Disemak") for n in root.iter("node")):
+            raise AssertionError("OK on the team card did not open Pusat Bola on Liga Super")
+        time.sleep(1.5)
+        self.screenshot("football-malaysia")
+        texts = [n.get("text", "") for n in root.iter("node")]
+        # LEFT five times: Liga Super -> Premier League.
+        for _ in range(5):
+            self.key("KEYCODE_DPAD_LEFT", 0.35)
+        deadline = time.monotonic() + 60
+        while True:
+            root = self.hierarchy("football-epl-fetch")
+            if any(n.get("text", "").startswith("Premier League · ESPN · Disemak") for n in root.iter("node")):
+                break
+            if time.monotonic() >= deadline:
+                raise AssertionError("Pusat Bola did not load Premier League from ESPN; nothing was injected")
+            time.sleep(1)
         time.sleep(1.5)
         self.screenshot("football-epl")
-        # Table: DOWN to the tabs, then RIGHT until Kedudukan (tabs follow focus).
         self.key("KEYCODE_DPAD_DOWN", 0.4)
         for _ in range(3):
             if self.focus(self.hierarchy("football-tab"), "football-tab") == "Kedudukan":
@@ -264,21 +268,6 @@ class NativeSmoke:
         time.sleep(1.5)
         self.screenshot("football-table")
         table_texts = [n.get("text", "") for n in root.iter("node")]
-        # Liga Super: UP to the chips, RIGHT five times (PL -> MY).
-        self.key("KEYCODE_DPAD_UP", 0.4)
-        for _ in range(5):
-            self.key("KEYCODE_DPAD_RIGHT", 0.35)
-        deadline = time.monotonic() + 40
-        while True:
-            root = self.hierarchy("football-malaysia-details")
-            if any(n.get("text", "").startswith("Liga Super Malaysia · TheSportsDB · Disemak") for n in root.iter("node")):
-                break
-            if time.monotonic() >= deadline:
-                raise AssertionError("Remote RIGHT did not switch Pusat Bola to Liga Super")
-            time.sleep(0.5)
-        time.sleep(1.5)
-        self.screenshot("football-malaysia")
-        texts = [n.get("text", "") for n in root.iter("node")]
         self.report["football"] = {
             "source": "Pusat Bola -> ESPN / TheSportsDB HTTPS; no score injection",
             "malaysiaVisible": any(t.startswith("Liga Super Malaysia · TheSportsDB · Disemak") for t in texts),
@@ -286,9 +275,11 @@ class NativeSmoke:
             "periodicUpdateLabelVisible": any("Kemas kini berkala" in t for t in texts),
         }
         self.key("KEYCODE_BACK")
-        root = self.wait_for("BOLA SEPAK", "football-back")
-        if self.nodes(root, "Pusat Bola"):
-            raise AssertionError("BACK did not close Pusat Bola")
+        deadline = time.monotonic() + 10
+        while self.nodes(self.hierarchy("football-back"), "Pusat Bola"):
+            if time.monotonic() >= deadline:
+                raise AssertionError("BACK did not close Pusat Bola")
+            time.sleep(0.5)
         self.screenshot("home-football")
 
     def settings_row(self, value: str, name: str, category: str) -> ET.Element:
@@ -597,7 +588,19 @@ class NativeSmoke:
         time.sleep(0.8)
         self.screenshot("now-playing")
         self.key("KEYCODE_BACK", 0.6)
-        self.report["controlCenter"] = {"opened": True, "closedWithBack": True, "nowPlaying": True}
+        # Home mini player beside the dock: LEFT from the first dock icon lands on its play/pause button.
+        self.shell("am", "start", "-W", "-n", COMPONENT)
+        time.sleep(1.2)
+        self.key("KEYCODE_DPAD_LEFT", 0.6)
+        root = self.hierarchy("mini-player")
+        if self.focus(root, "mini-focus") != "Jeda":
+            raise AssertionError("LEFT from the first dock icon did not reach the Home mini player")
+        time.sleep(0.6)
+        self.screenshot("home-miniplayer")
+        self.key("KEYCODE_DPAD_RIGHT", 0.3)
+        self.key("KEYCODE_DPAD_RIGHT", 0.3)
+        self.key("KEYCODE_DPAD_RIGHT", 0.5)
+        self.report["controlCenter"] = {"opened": True, "closedWithBack": True, "nowPlaying": True, "miniPlayer": True}
         # New wallpapers (60-second preview each).
         for wall in ("hutan", "sawah", "masjid", "pantai", "bandar"):
             self.shell("am", "start", "-W", "-n", COMPONENT, "--es", "wallpaper", wall)
@@ -909,6 +912,18 @@ class NativeSmoke:
         for index, key in enumerate(["KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_UP"]):
             self.key(key)
             self.focus(self.hierarchy("grid-navigation"), f"grid-{index}")
+        # Folders: OK opens the focused folder as a glass panel; BACK returns to the folders, then Home.
+        self.key("KEYCODE_DPAD_DOWN", 0.5)  # from the search pill back to the first folder
+        self.screenshot("all-apps-folders")
+        self.key("KEYCODE_DPAD_CENTER", 1.0)
+        root = self.hierarchy("folder-open")
+        if not any("BACK kembali ke folder" in n.get("text", "") for n in root.iter("node")):
+            raise AssertionError("OK on a folder did not open it")
+        self.screenshot("all-apps-folder")
+        self.key("KEYCODE_BACK", 0.8)
+        root = self.hierarchy("folder-closed")
+        if any("BACK kembali ke folder" in n.get("text", "") for n in root.iter("node")):
+            raise AssertionError("BACK did not return from the folder to the folder row")
         self.key("KEYCODE_BACK")
         root = self.wait_for("Waktu solat. Tekan OK untuk memilih zon.", "home-return")
         if self.nodes(root, "Kembali ke Home"):
@@ -1005,7 +1020,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.24.1", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.25.0", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:

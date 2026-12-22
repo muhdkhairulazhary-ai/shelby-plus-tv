@@ -146,7 +146,7 @@ public final class AzanActivity extends Activity {
         Backdrop(){
             try{String key=HomeScene.forMode(new LauncherPreferences(AzanActivity.this).wallpaperMode(),Prayers.days(AzanActivity.this),System.currentTimeMillis());
                 BitmapFactory.Options o=new BitmapFactory.Options();o.inSampleSize=32;
-                try(java.io.InputStream in=getAssets().open(Wallpapers.asset(key))){scene=BitmapFactory.decodeStream(in,null,o);}}catch(Exception ignored){}
+                try(java.io.InputStream in=getAssets().open(Wallpapers.asset(key))){scene=Moon.onto(BitmapFactory.decodeStream(in,null,o),key,Moon.today(AzanActivity.this));}}catch(Exception ignored){}
         }
         @Override public void draw(Canvas c){
             android.graphics.Rect r=getBounds();c.drawColor(0xFF070A0D);

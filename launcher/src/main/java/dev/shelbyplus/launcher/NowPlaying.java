@@ -99,25 +99,29 @@ final class NowPlaying extends LinearLayout {
     }
     private ComponentName listener(){return new ComponentName(activity,MediaWatcher.class);}
 
-    /** Picks the session to show: playing first, else a paused one with a title. */
-    void refresh(){
+    /** The session to show: playing first, else a paused one with a title; null when none or no access. */
+    static MediaController pick(Activity activity){
         MediaController pick=null;
         try{
             MediaSessionManager m=activity.getSystemService(MediaSessionManager.class);
-            List<MediaController> list=m==null?null:m.getActiveSessions(listener());
+            List<MediaController> list=m==null?null:m.getActiveSessions(new ComponentName(activity,MediaWatcher.class));
             if(list!=null){
                 for(MediaController c:list)if(c!=null&&!activity.getPackageName().equals(c.getPackageName())&&playing(c.getPlaybackState())){pick=c;break;}
                 if(pick==null)for(MediaController c:list)if(c!=null&&!activity.getPackageName().equals(c.getPackageName())&&!titleOf(c.getMetadata()).isEmpty()&&c.getPlaybackState()!=null&&c.getPlaybackState().getState()!=PlaybackState.STATE_STOPPED&&c.getPlaybackState().getState()!=PlaybackState.STATE_NONE){pick=c;break;}
             }
         }catch(SecurityException|IllegalStateException ignored){ /* access not allowed: stay hidden */ }
         if(pick==null&&demo!=null)pick=demo;
+        return pick;
+    }
+    void refresh(){
+        MediaController pick=pick(activity);
         if(controller!=null&&(pick==null||!pick.getSessionToken().equals(controller.getSessionToken()))){try{controller.unregisterCallback(callback);}catch(RuntimeException ignored){}controller=null;}
         if(pick!=null&&controller==null){controller=pick;try{controller.registerCallback(callback,main);}catch(RuntimeException ignored){}}
         boolean show=controller!=null;int want=show?VISIBLE:GONE;
         if(getVisibility()!=want){setVisibility(want);if(onVisibility!=null)onVisibility.run();}
         if(show)bind();
     }
-    private static boolean playing(PlaybackState s){return s!=null&&(s.getState()==PlaybackState.STATE_PLAYING||s.getState()==PlaybackState.STATE_BUFFERING);}
+    static boolean playing(PlaybackState s){return s!=null&&(s.getState()==PlaybackState.STATE_PLAYING||s.getState()==PlaybackState.STATE_BUFFERING);}
     static String titleOf(MediaMetadata m){
         if(m==null)return "";CharSequence t=m.getText(MediaMetadata.METADATA_KEY_TITLE);if(t==null||t.length()==0)t=m.getText(MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
         return t==null?"":t.toString().trim();
@@ -193,8 +197,9 @@ final class NowPlaying extends LinearLayout {
         @Override protected void onDraw(Canvas c){float w=getWidth(),h=getHeight();p.setColor(0x33FFFFFF);c.drawRoundRect(0,0,w,h,h/2,h/2,p);p.setColor(WHITE);c.drawRoundRect(0,0,Math.max(h,w*fraction),h,h/2,h/2,p);}
     }
     /** Round transport button: white disc with a dark glyph when focused, like tvOS. */
+    static final int PREV=0,BACK10=1,PLAY=2,PAUSE=3,FWD10=4,NEXT=5;
     private final class Button extends View {
-        static final int PREV=0,BACK10=1,PLAY=2,PAUSE=3,FWD10=4,NEXT=5;
+        static final int PREV=NowPlaying.PREV,BACK10=NowPlaying.BACK10,PLAY=NowPlaying.PLAY,PAUSE=NowPlaying.PAUSE,FWD10=NowPlaying.FWD10,NEXT=NowPlaying.NEXT;
         int kind;private boolean on=true;private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         Button(int kind,String label,Runnable action){
             super(activity);this.kind=kind;setFocusable(true);setFocusableInTouchMode(true);setId(View.generateViewId());setContentDescription(label);
@@ -205,7 +210,12 @@ final class NowPlaying extends LinearLayout {
         @Override protected void onDraw(Canvas c){
             float s=Math.min(getWidth(),getHeight()),cx=getWidth()/2f,cy=getHeight()/2f;boolean f=isFocused();
             p.setStyle(Paint.Style.FILL);p.setColor(f?0xFFFFFFFF:kind==PLAY||kind==PAUSE?0x33FFFFFF:0x14FFFFFF);c.drawCircle(cx,cy,s/2,p);
-            int ink=f?0xFF111416:WHITE;p.setColor(ink);float g=s*.2f;Path path=new Path();
+            int ink=f?0xFF111416:WHITE;p.setColor(ink);glyph(c,p,kind,cx,cy,s);
+        }
+    }
+    /** Transport glyphs (shared with the Home mini player). Kinds: Button.PREV … Button.NEXT. */
+    static void glyph(Canvas c,Paint p,int kind,float cx,float cy,float s){
+            float g=s*.2f;Path path=new Path();p.setStyle(Paint.Style.FILL);
             switch(kind){
                 case PLAY:path.moveTo(cx-g*.7f,cy-g);path.lineTo(cx+g,cy);path.lineTo(cx-g*.7f,cy+g);path.close();c.drawPath(path,p);break;
                 case PAUSE:{float bw=g*.45f;c.drawRoundRect(cx-g*.85f,cy-g,cx-g*.85f+bw,cy+g,bw/3,bw/3,p);c.drawRoundRect(cx+g*.85f-bw,cy-g,cx+g*.85f,cy+g,bw/3,bw/3,p);break;}
@@ -219,6 +229,5 @@ final class NowPlaying extends LinearLayout {
                     p.setTextAlign(Paint.Align.CENTER);p.setTextSize(s*.22f);p.setTypeface(Fonts.of("sans-serif-medium",Typeface.NORMAL));Paint.FontMetrics fm=p.getFontMetrics();c.drawText("10",cx,cy-(fm.ascent+fm.descent)/2,p);
                 }
             }
-        }
     }
 }

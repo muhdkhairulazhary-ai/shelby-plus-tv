@@ -24,6 +24,11 @@ final class LauncherPreferences {
     void accentFollows(boolean on){preferences.edit().putBoolean("accentFollows",on).apply();}
     boolean bootSplash(){return preferences.getBoolean("bootSplash",true);}
     void bootSplash(boolean on){preferences.edit().putBoolean("bootSplash",on).apply();}
+    boolean footballRow(){return preferences.getBoolean("footballRow",false);}
+    void footballRow(boolean on){preferences.edit().putBoolean("footballRow",on).apply();}
+    /** App folder chosen by the owner (empty = automatic). */
+    String folder(String pkg){return preferences.getString("folder:"+pkg,"");}
+    void folder(String pkg,String name){if(name==null||name.isEmpty())preferences.edit().remove("folder:"+pkg).apply();else preferences.edit().putString("folder:"+pkg,name).apply();}
     boolean topShelf(){return preferences.getBoolean("topShelf",true);}
     void topShelf(boolean on){preferences.edit().putBoolean("topShelf",on).apply();}
     boolean reducedMotion(){return preferences.getBoolean("reducedMotion",false);}
