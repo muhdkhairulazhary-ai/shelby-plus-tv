@@ -14,6 +14,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
@@ -78,7 +79,7 @@ public final class MainActivity extends Activity {
     private SettingsPanel settingsPanel,tvPanel;
     private static final int DOCK_APPS=6;
     private TextView clock,date,heroEyebrow,heroTitle,heroTime,heroLeft,footballSub,weatherLabel,weatherTemp,weatherCond,weatherSub,ramadanLabel,ramadanValue,ramadanNote;
-    private LinearLayout heroMeta,today,footballRow,menuBar;private TextView barPrayer,barTemp;private WeatherIcon barWeather;
+    private LinearLayout heroMeta,today,footballRow,menuBar;private TextView barPrayer,barTemp;private WeatherIcon barWeather;private View barSep1;private WeatherIcon heroGlyph;private View heroRule,forecastRule;
     private WeatherFx weatherFx;private long fxPreviewUntil;private WeatherIcon weatherIcon;private ProgressLine ramadanBar;private LinearLayout forecast;private boolean ramadanSoon;
     private View lastPill,remoteButton,gridReturn,lastWatch;
     private LinearLayout heroRow;private View footballTitle,footballScroll,controlButton,searchButton;private ControlCenter controlCenter;private Spotlight spotlight;private ZoomCard zoom;
@@ -261,25 +262,27 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         root.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->applySafeArea(r-l,b-t));
 
         // macOS-style menu bar: brand and menu on the left, status on the right. Edge to edge (applySafeArea).
-        menuBar=horizontal();home.addView(menuBar,lp(-1,u(34))); // see-through, like macOS 27: text straight on the wallpaper
-        brandName=utext("",16,WHITE);paintBrand();brandName.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout.LayoutParams bnp=lp(-2,-2);bnp.rightMargin=u(10);menuBar.addView(brandName,bnp);
-        searchButton=menuItem("Cari","Spotlight",this::showSpotlight);menuBar.addView(searchButton);
+        menuBar=horizontal();home.addView(menuBar,lp(-1,u(38))); // see-through, like macOS 27: text straight on the wallpaper
+        brandName=utext("",17,WHITE);paintBrand();brandName.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);menuBar.addView(brandName);
+        menuBar.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
+        searchButton=searchPill();menuBar.addView(searchButton);
         allAppsButton=menuItem("Aplikasi","Semua aplikasi",this::showGrid);menuBar.addView(allAppsButton);
         inputsButton=menuItem("Input","Input TV",this::openInputs);menuBar.addView(inputsButton);
         remoteButton=menuItem("Remote","Remote telefon",this::showRemote);menuBar.addView(remoteButton);
         settingsButton=menuItem("Tetapan","Tetapan Shelby",this::showSettings);menuBar.addView(settingsButton);
         menuBar.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
-        barPrayer=Accent.tint(barText(Accent.color));menuBar.addView(barPrayer);
-        barWeather=new WeatherIcon(this);LinearLayout.LayoutParams bwp=lp(u(22),u(22));bwp.leftMargin=u(22);menuBar.addView(barWeather,bwp);
-        barTemp=barText(0xF2FFFFFF);LinearLayout.LayoutParams btp=lp(-2,-2);btp.leftMargin=u(4);menuBar.addView(barTemp,btp);
-        date=barText(0xF2FFFFFF);date.setMaxLines(1);LinearLayout.LayoutParams dp1=lp(-2,-2);dp1.leftMargin=u(22);menuBar.addView(date,dp1);
-        clock=barText(0xFFFFFFFF);clock.setTypeface(face("sans-serif-medium"));LinearLayout.LayoutParams cl=lp(-2,-2);cl.leftMargin=u(16);menuBar.addView(clock,cl);
+        barPrayer=Accent.tint(barText(Accent.color));barPrayer.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(14));menuBar.addView(barPrayer);
+        barWeather=new WeatherIcon(this);LinearLayout.LayoutParams bwp=lp(u(22),u(22));bwp.leftMargin=u(18);menuBar.addView(barWeather,bwp);
+        barTemp=barText(0xF2FFFFFF);barTemp.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(14));LinearLayout.LayoutParams btp=lp(-2,-2);btp.leftMargin=u(4);menuBar.addView(barTemp,btp);
+        barSep1=barSeparator();menuBar.addView(barSep1);
+        date=barText(0xF2FFFFFF);date.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(14));date.setMaxLines(1);menuBar.addView(date);
+        menuBar.addView(barSeparator());
+        clock=barText(0xFFFFFFFF);clock.setTypeface(face("sans-serif-medium"));menuBar.addView(clock);
         Tile cc=new Tile(this,u(9));cc.menu=true;cc.setContentDescription("Control Center");cc.setOnClickListener(v->showControl());
         cc.addView(new View(this){final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);@Override protected void onDraw(Canvas c){ // two little switches
             float w=getWidth(),h=getHeight(),bw=u(17),bh=u(7),x=(w-bw)/2,y1=h/2-bh-u(1.5f),y2=h/2+u(1.5f);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1,u(1.4f)));p.setColor(WHITE);
             c.drawRoundRect(x,y1,x+bw,y1+bh,bh/2,bh/2,p);c.drawRoundRect(x,y2,x+bw,y2+bh,bh/2,bh/2,p);p.setStyle(Paint.Style.FILL);c.drawCircle(x+bh/2,y1+bh/2,bh*.28f,p);c.drawCircle(x+bw-bh/2,y2+bh/2,bh*.28f,p);}},new FrameLayout.LayoutParams(u(34),-1));
-        LinearLayout.LayoutParams ccp=lp(u(34),u(26));ccp.leftMargin=u(12);menuBar.addView(cc,ccp);controlButton=cc;
+        LinearLayout.LayoutParams ccp=lp(u(34),u(26));ccp.leftMargin=u(14);menuBar.addView(cc,ccp);controlButton=cc;
         shadowText(menuBar);
 
         // Hero (next prayer, or Berbuka/Imsak in Ramadan) and the "Hari ini" card.
@@ -287,16 +290,20 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         FrameLayout heroWrap=new FrameLayout(this);heroWrap.setClipChildren(false);heroWrap.addView(heroRow,new FrameLayout.LayoutParams(-1,-2));home.addView(heroWrap,hp);heroWrapRow=heroWrap;
         shelf=new TopShelf(this,unit);shelf.setVisibility(View.GONE);heroWrap.addView(shelf,new FrameLayout.LayoutParams(-1,-1));
         // Widgets on the desktop: frosted glass cards, all the same height.
-        LinearLayout hero=vertical();hero.setClipChildren(false);hero.setPadding(u(26),u(20),u(26),u(18));hero.setBackground(new Glass(hero,u(24),Math.max(1,u(1))));heroRow.addView(hero,new LinearLayout.LayoutParams(0,-1,1));
-        heroEyebrow=utext("",12,MUTED);heroEyebrow.setLetterSpacing(.22f);heroEyebrow.setTypeface(face("sans-serif-medium"));hero.addView(heroEyebrow);
+        FrameLayout heroCard=new FrameLayout(this);heroCard.setClipChildren(false);heroCard.setBackground(new Glass(heroCard,u(24),Math.max(1,u(1))));heroRow.addView(heroCard,new LinearLayout.LayoutParams(0,-1,1));
+        LinearLayout hero=vertical();hero.setClipChildren(false);hero.setPadding(u(26),u(18),u(26),u(16));
+        MosqueArt art=new MosqueArt(this);heroCard.addView(art,new FrameLayout.LayoutParams(-1,-1));heroCard.addView(hero,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout eyebrowRow=horizontal();heroGlyph=new WeatherIcon(this);heroGlyph.set("sun",true);eyebrowRow.addView(heroGlyph,lp(u(22),u(22)));
+        heroEyebrow=utext("",12,0xD9E6EBEE);heroEyebrow.setLetterSpacing(.12f);heroEyebrow.setTypeface(face("sans-serif-medium"));LinearLayout.LayoutParams ep=lp(-2,-2);ep.leftMargin=u(10);eyebrowRow.addView(heroEyebrow,ep);hero.addView(eyebrowRow);
         heroTitle=utext("",64,WHITE);heroTitle.setTypeface(face("sans-serif-thin"));heroTitle.setLetterSpacing(-.02f);heroTitle.setMaxLines(1);
-        heroTitle.setAutoSizeTextTypeUniformWithConfiguration(u(30),u(64),Math.max(1,u(2)),TypedValue.COMPLEX_UNIT_PX); // long words shrink to fit the widget
-        LinearLayout.LayoutParams tp=lp(-1,u(72));tp.topMargin=u(6);hero.addView(heroTitle,tp);
-        heroMeta=horizontal();heroMeta.setGravity(Gravity.BOTTOM);heroTime=utext("",20,0xFFC9D0D1);heroTime.setTypeface(face("sans-serif-light"));heroMeta.addView(heroTime);
+        heroTitle.setAutoSizeTextTypeUniformWithConfiguration(u(30),u(80),Math.max(1,u(2)),TypedValue.COMPLEX_UNIT_PX); // long words shrink to fit the widget
+        LinearLayout.LayoutParams tp=lp(-1,u(86));tp.topMargin=u(6);hero.addView(heroTitle,tp);
+        heroMeta=horizontal();heroMeta.setGravity(Gravity.BOTTOM);heroTime=utext("",19,0xFFD5DBDD);heroTime.setTypeface(face("sans-serif-light"));heroMeta.addView(heroTime);
         heroLeft=Accent.tint(utext("",20,Accent.color));heroLeft.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);LinearLayout.LayoutParams lpl=lp(-2,-2);lpl.leftMargin=u(16);heroMeta.addView(heroLeft,lpl);
-        LinearLayout.LayoutParams mp=lp(-2,-2);mp.topMargin=u(8);hero.addView(heroMeta,mp);
+        LinearLayout.LayoutParams mp=lp(-2,-2);mp.topMargin=u(4);hero.addView(heroMeta,mp);
+        heroRule=new View(this);heroRule.setBackgroundColor(0x24FFFFFF);LinearLayout.LayoutParams rl=lp(-1,Math.max(1,u(1)));rl.topMargin=u(14);hero.addView(heroRule,rl);art.anchor=heroRule;
         chips=new PrayerChips(this);chips.setId(View.generateViewId());chips.setFocusable(true);chips.setFocusableInTouchMode(true);chips.setContentDescription("Waktu solat. Tekan OK untuk memilih zon.");chips.setOnClickListener(v->showZoneDialog());
-        LinearLayout.LayoutParams cp=lp(-1,u(50));cp.topMargin=u(14);hero.addView(chips,cp);
+        LinearLayout.LayoutParams cp=lp(-1,u(54));cp.topMargin=u(6);hero.addView(chips,cp);
         football=new FootballPanel(this,compact,unit);
         View team=football.teamWidget();LinearLayout.LayoutParams tw=lp(u(330),-1);tw.leftMargin=u(18);heroRow.addView(team,tw);
         today=buildTodayCard();LinearLayout.LayoutParams wp=lp(u(270),-1);wp.leftMargin=u(18);heroRow.addView(today,wp);
@@ -330,13 +337,18 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     }
     private LinearLayout buildTodayCard(){
         LinearLayout card=vertical();card.setPadding(u(22),u(18),u(22),u(20));card.setBackground(new Glass(card,u(24),Math.max(1,u(1))));
-        weatherLabel=utext("CUACA",11,MUTED);weatherLabel.setLetterSpacing(.18f);card.addView(weatherLabel);
+        LinearLayout head=horizontal();
+        head.addView(new View(this){final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);@Override protected void onDraw(Canvas c){ // map pin
+            float w=getWidth(),h=getHeight(),r=w*.34f,cx=w/2,cy=h*.38f;p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.4f,u(1.6f)));p.setColor(0xD9E6EBEE);p.setStrokeJoin(Paint.Join.ROUND);
+            Path pin=new Path();pin.addArc(new RectF(cx-r,cy-r,cx+r,cy+r),150,240);pin.lineTo(cx,h*.94f);pin.close();c.drawPath(pin,p);c.drawCircle(cx,cy,r*.36f,p);}},lp(u(16),u(18)));
+        weatherLabel=utext("CUACA",12,0xD9E6EBEE);weatherLabel.setLetterSpacing(.12f);weatherLabel.setTypeface(face("sans-serif-medium"));LinearLayout.LayoutParams wlp=lp(-2,-2);wlp.leftMargin=u(8);head.addView(weatherLabel,wlp);card.addView(head);
         LinearLayout wx=horizontal();LinearLayout.LayoutParams wxp=lp(-1,-2);wxp.topMargin=u(8);card.addView(wx,wxp);
         weatherIcon=new WeatherIcon(this);wx.addView(weatherIcon,lp(u(40),u(40)));
         weatherTemp=utext("—",52,WHITE);weatherTemp.setTypeface(face("sans-serif-thin"));LinearLayout.LayoutParams tp=lp(-2,-2);tp.leftMargin=u(12);wx.addView(weatherTemp,tp);
         LinearLayout col=vertical();LinearLayout.LayoutParams cp=lp(0,-2);cp.weight=1;cp.leftMargin=u(12);wx.addView(col,cp);
-        weatherCond=utext("",15,WHITE);weatherCond.setMaxLines(2);col.addView(weatherCond);weatherSub=utext("",13,MUTED);weatherSub.setMaxLines(2);LinearLayout.LayoutParams sp=lp(-2,-2);sp.topMargin=u(3);col.addView(weatherSub,sp);
-        forecast=horizontal();LinearLayout.LayoutParams fcp=lp(-1,-2);fcp.topMargin=u(16);card.addView(forecast,fcp);
+        weatherCond=utext("",16,WHITE);weatherCond.setMaxLines(2);col.addView(weatherCond);weatherSub=utext("",13,MUTED);weatherSub.setMaxLines(2);LinearLayout.LayoutParams sp=lp(-2,-2);sp.topMargin=u(3);col.addView(weatherSub,sp);
+        View rule=new View(this);rule.setBackgroundColor(0x24FFFFFF);LinearLayout.LayoutParams rlp=lp(-1,Math.max(1,u(1)));rlp.topMargin=u(14);card.addView(rule,rlp);forecastRule=rule;
+        forecast=horizontal();LinearLayout.LayoutParams fcp=lp(-1,-2);fcp.topMargin=u(10);card.addView(forecast,fcp);
         for(int i=0;i<4;i++){LinearLayout fc=vertical();fc.setGravity(Gravity.CENTER_HORIZONTAL);TextView d=utext("",12,MUTED);fc.addView(d);
             WeatherIcon ic=new WeatherIcon(this);LinearLayout.LayoutParams ip=lp(u(26),u(26));ip.topMargin=u(4);fc.addView(ic,ip);TextView t=utext("",13,WHITE);LinearLayout.LayoutParams tp2=lp(-2,-2);tp2.topMargin=u(3);fc.addView(t,tp2);
             forecast.addView(fc,new LinearLayout.LayoutParams(0,-2,1));}
@@ -376,10 +388,21 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     /** Menu-bar entry: plain text; focus fills it like a macOS menu highlight. */
     private Tile menuItem(String label,String description,Runnable action){
         Tile item=new Tile(this,u(9));item.menu=true;item.setContentDescription(description);
-        TextView t=utext(label,15,0xF2FFFFFF);t.setGravity(Gravity.CENTER_VERTICAL);t.setPadding(u(11),0,u(11),0);t.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        item.addView(t,new FrameLayout.LayoutParams(-2,-1));LinearLayout.LayoutParams p=lp(-2,u(26));p.leftMargin=u(2);item.setLayoutParams(p);
+        TextView t=utext(label,15,0xF2FFFFFF);t.setGravity(Gravity.CENTER_VERTICAL);t.setPadding(u(16),0,u(16),0);t.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        item.addView(t,new FrameLayout.LayoutParams(-2,-1));LinearLayout.LayoutParams p=lp(-2,u(30));p.leftMargin=u(8);item.setLayoutParams(p);
         item.setOnClickListener(v->action.run());return item;
     }
+    /** "Cari" as a frosted pill with a magnifier, the first stop of the centred menu. */
+    private Tile searchPill(){
+        Tile item=new Tile(this,u(15));item.menu=true;item.round=true;item.setContentDescription("Spotlight");item.setBackground(new Glass(item,u(15),Math.max(1,u(1))).round().tint(0x33141A22));
+        LinearLayout row=horizontal();row.setPadding(u(16),0,u(20),0);
+        row.addView(new View(this){final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);@Override protected void onDraw(Canvas c){float w=getWidth(),h=getHeight(),r=Math.min(w,h)*.3f,cx=w*.44f,cy=h*.44f;
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.5f,u(1.8f)));p.setStrokeCap(Paint.Cap.ROUND);p.setColor(WHITE);c.drawCircle(cx,cy,r,p);float d=r*.72f;c.drawLine(cx+d,cy+d,cx+r*1.7f,cy+r*1.7f,p);}},lp(u(18),u(18)));
+        TextView t=utext("Cari",15,WHITE);t.setTypeface(face("sans-serif-medium"));t.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);LinearLayout.LayoutParams tp=lp(-2,-2);tp.leftMargin=u(9);row.addView(t,tp);
+        item.addView(row,new FrameLayout.LayoutParams(-2,-1));item.setLayoutParams(lp(-2,u(30)));item.setOnClickListener(v->showSpotlight());return item;
+    }
+    /** A thin vertical hairline between groups of the status side. */
+    private View barSeparator(){View v=new View(this);v.setBackgroundColor(0x40FFFFFF);LinearLayout.LayoutParams p=lp(Math.max(1,u(1)),u(16));p.leftMargin=u(14);p.rightMargin=u(14);v.setLayoutParams(p);return v;}
     /** A soft shadow so menu-bar text stays readable straight on any wallpaper. */
     private void shadowText(View v){if(v instanceof TextView t)t.setShadowLayer(u(5),0,u(1),0x73000000);else if(v instanceof ViewGroup g)for(int i=0;i<g.getChildCount();i++)shadowText(g.getChildAt(i));}
     private TextView barText(int color){TextView t=utext("",15,color);t.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);return t;}
@@ -388,22 +411,24 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         ZonedDateTime now=ZonedDateTime.now(PrayerTimes.ZONE);
         setTextChanged(clock,now.format(DateTimeFormatter.ofPattern(preferences.clock24()?"HH:mm":"h:mm a",Locale.ENGLISH)));
         Prayers.Snapshot snapshot=Prayers.snapshot(this);
-        String dateText=now.format(DateTimeFormatter.ofPattern("EEEE d MMM",MALAY));
-        if(snapshot.hijriLabel()!=null&&!snapshot.hijriLabel().isEmpty())dateText+="  ·  "+snapshot.hijriLabel().replaceAll(" [0-9]+$","");setTextChanged(date,dateText);
+        setTextChanged(date,now.format(DateTimeFormatter.ofPattern("EEEE d MMM",MALAY)));
+        String longDate=now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy",MALAY));
+        if(snapshot.hijriLabel()!=null&&!snapshot.hijriLabel().isEmpty())longDate+="  ·  "+snapshot.hijriLabel();
+        setTextChanged(heroTitle,bigClock(now));setTextChanged(heroTime,longDate);setTextChanged(heroLeft,"");
+        int hour=now.getHour();heroGlyph.set("sun",hour>=7&&hour<19);
         Prayers.RamadanInfo ramadan=Prayers.ramadan(this,nowMs);
         boolean ready=snapshot.nextEpochMillis()>0&&snapshot.times()!=null&&!snapshot.times().isEmpty();
         String zone=snapshot.zone();
         if(ramadan.active()&&ramadan.berbuka()>nowMs){
-            hero("RAMADAN "+ramadan.year()+"  ·  HARI KE-"+ramadan.day()+"  ·  "+zone,"Berbuka",ramadan.berbuka(),nowMs);
+            hero("RAMADAN "+ramadan.year()+"  ·  HARI KE-"+ramadan.day()+"  ·  "+zone,"BERBUKA",ramadan.berbuka(),nowMs);
         }else if(ramadan.active()&&ramadan.imsak()>nowMs&&ramadan.imsak()-nowMs<12*3_600_000L){
-            hero("RAMADAN "+ramadan.year()+"  ·  "+zone,"Imsak",ramadan.imsak(),nowMs);
+            hero("RAMADAN "+ramadan.year()+"  ·  "+zone,"IMSAK",ramadan.imsak(),nowMs);
         }else if(ready){
-            hero("SOLAT SETERUSNYA  ·  "+zone,snapshot.nextLabel(),snapshot.nextEpochMillis(),nowMs);
+            setTextChanged(heroEyebrow,"SOLAT SETERUSNYA  ·  "+zone);
         }else{
             boolean hasToday=snapshot.times()!=null&&!snapshot.times().isEmpty();
             setTextChanged(heroEyebrow,zone.isEmpty()?"WAKTU SOLAT":"SOLAT SETERUSNYA  ·  "+zone);
-            setTextChanged(heroTitle,zone.isEmpty()?"Assalamualaikum":hasToday?"Esok":"Jadual belum tersedia");
-            setTextChanged(heroTime,zone.isEmpty()?"Pilih zon untuk waktu solat & azan":"");setTextChanged(heroLeft,"");
+            if(!zone.isEmpty()&&!hasToday)setTextChanged(heroLeft,"Jadual belum tersedia");
         }
         if(ready&&!(ramadan.active()&&ramadan.berbuka()>nowMs))setTextChanged(barPrayer,"● "+snapshot.nextLabel()+" "+Instant.ofEpochMilli(snapshot.nextEpochMillis()).atZone(PrayerTimes.ZONE).format(DateTimeFormatter.ofPattern(preferences.clock24()?"HH:mm":"h:mm",Locale.ENGLISH)));
         else if(ramadan.active()&&ramadan.berbuka()>nowMs)setTextChanged(barPrayer,"● Berbuka "+Instant.ofEpochMilli(ramadan.berbuka()).atZone(PrayerTimes.ZONE).format(DateTimeFormatter.ofPattern(preferences.clock24()?"HH:mm":"h:mm",Locale.ENGLISH)));
@@ -411,10 +436,17 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         chips.snapshot=snapshot;chips.requestLayout();chips.invalidate();
         updateToday(zone,ramadan,nowMs);
     }
-    private void hero(String eyebrow,String title,long at,long now){
-        setTextChanged(heroEyebrow,eyebrow);setTextChanged(heroTitle,title);
-        setTextChanged(heroTime,Instant.ofEpochMilli(at).atZone(PrayerTimes.ZONE).format(DateTimeFormatter.ofPattern(preferences.clock24()?"HH:mm":"h:mm a",Locale.ENGLISH)));
+    /** Ramadan: the eyebrow names Berbuka/Imsak and its time; the countdown sits after the date. */
+    private void hero(String eyebrow,String what,long at,long now){
+        setTextChanged(heroEyebrow,eyebrow+"  ·  "+what+" "+Instant.ofEpochMilli(at).atZone(PrayerTimes.ZONE).format(DateTimeFormatter.ofPattern(preferences.clock24()?"HH:mm":"h:mm a",Locale.ENGLISH)));
         long seconds=Math.max(0,(at-now)/1000);setTextChanged(heroLeft,String.format(Locale.ROOT,"dalam %d:%02d:%02d",seconds/3600,(seconds/60)%60,seconds%60));
+    }
+    /** "9:33 PM" with a lighter, smaller PM, like a lock screen. */
+    private CharSequence bigClock(ZonedDateTime now){
+        if(preferences.clock24())return now.format(DateTimeFormatter.ofPattern("HH:mm",Locale.ENGLISH));
+        String hm=now.format(DateTimeFormatter.ofPattern("h:mm",Locale.ENGLISH)),ap=now.format(DateTimeFormatter.ofPattern(" a",Locale.ENGLISH));
+        android.text.SpannableString out=new android.text.SpannableString(hm+ap);out.setSpan(new android.text.style.RelativeSizeSpan(.62f),hm.length(),out.length(),0);
+        out.setSpan(new android.text.style.TypefaceSpan("sans-serif-light"),hm.length(),out.length(),0);return out;
     }
     private void updateToday(String zone,Prayers.RamadanInfo ramadan,long now){
         if(today==null)return;
@@ -423,12 +455,12 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         setTextChanged(weatherLabel,"CUACA"+(place==null?"":"  ·  "+place.name().toUpperCase(MALAY)));
         if(w!=null&&w.fresh(now)){
             setTextChanged(weatherTemp,w.temp()+"°");setTextChanged(weatherCond,WeatherInfo.describe(w.code()));
-            setTextChanged(weatherSub,"Maks "+w.max()+"°"+(w.rain()>=0?"  ·  Hujan "+w.rain()+"%":""));weatherIcon.set(WeatherInfo.icon(w.code()),w.day());
+            setTextChanged(weatherSub,"Maks "+w.max()+"°"+(w.min()>-100?"\nMin "+w.min()+"°":(w.rain()>=0?"  ·  Hujan "+w.rain()+"%":"")));weatherIcon.set(WeatherInfo.icon(w.code()),w.day());
             if(android.os.SystemClock.elapsedRealtime()>fxPreviewUntil)weatherFx.set(preferences.weatherFx()&&!preferences.reducedMotion()?WeatherFx.mode(w.code(),w.day()):WeatherFx.Mode.NONE);
             setTextChanged(barTemp,w.temp()+"°");barWeather.set(WeatherInfo.icon(w.code()),w.day());barWeather.setVisibility(View.VISIBLE);
         }else{setTextChanged(weatherTemp,"—");setTextChanged(weatherCond,zone.isEmpty()?"Pilih zon dahulu":"Menunggu data");setTextChanged(weatherSub,zone.isEmpty()?"":"Open-Meteo");weatherIcon.set("cloud",true);setTextChanged(barTemp,"");barWeather.setVisibility(View.GONE);if(android.os.SystemClock.elapsedRealtime()>fxPreviewUntil)weatherFx.set(WeatherFx.Mode.NONE);}
         // Forecast: tomorrow onwards (day name, icon, high).
-        List<int[]> days=zone.isEmpty()?new ArrayList<>():Weather.days(this,zone);forecast.setVisibility(days.isEmpty()?View.GONE:View.VISIBLE);
+        List<int[]> days=zone.isEmpty()?new ArrayList<>():Weather.days(this,zone);forecast.setVisibility(days.isEmpty()?View.GONE:View.VISIBLE);forecastRule.setVisibility(days.isEmpty()?View.GONE:View.VISIBLE);
         String[] names={"Isn","Sel","Rab","Kha","Jum","Sab","Ahd"};int dow=ZonedDateTime.now(PrayerTimes.ZONE).getDayOfWeek().getValue(); // 1=Isnin
         for(int i=0;i<forecast.getChildCount();i++){LinearLayout col=(LinearLayout)forecast.getChildAt(i);col.setVisibility(i<days.size()?View.VISIBLE:View.INVISIBLE);if(i>=days.size())continue;
             setTextChanged((TextView)col.getChildAt(0),names[(dow+i)%7]);((WeatherIcon)col.getChildAt(1)).set(WeatherInfo.icon(days.get(i)[0]),true);setTextChanged((TextView)col.getChildAt(2),days.get(i)[1]+"°");}
@@ -486,12 +518,12 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     /** Smaller hero and no Ramadan block while the Teruskan menonton row needs the room. */
     private void setHomeCompact(boolean compactHome){
         if(homeCompact==compactHome)return;homeCompact=compactHome;
-        heroTitle.setAutoSizeTextTypeUniformWithConfiguration(u(28),u(compactHome?52:64),Math.max(1,u(2)),TypedValue.COMPLEX_UNIT_PX);
-        LinearLayout.LayoutParams ttp=(LinearLayout.LayoutParams)heroTitle.getLayoutParams();ttp.height=u(compactHome?60:72);heroTitle.setLayoutParams(ttp);
+        heroTitle.setAutoSizeTextTypeUniformWithConfiguration(u(28),u(compactHome?60:80),Math.max(1,u(2)),TypedValue.COMPLEX_UNIT_PX);
+        LinearLayout.LayoutParams ttp=(LinearLayout.LayoutParams)heroTitle.getLayoutParams();ttp.height=u(compactHome?68:86);heroTitle.setLayoutParams(ttp);
         for(View v:ramadanViews)v.setVisibility(compactHome||!ramadanSoon?View.GONE:View.VISIBLE);
         // Room for the row: a little less space above the hero, slimmer prayer chips, no "Bola sepak" heading (the cards speak for themselves).
         LinearLayout.LayoutParams hp=(LinearLayout.LayoutParams)heroWrapRow.getLayoutParams();hp.topMargin=u(compactHome?12:22);heroWrapRow.setLayoutParams(hp);
-        LinearLayout.LayoutParams cp=(LinearLayout.LayoutParams)chips.getLayoutParams();cp.height=u(compactHome?44:50);cp.topMargin=u(compactHome?8:14);chips.setLayoutParams(cp);
+        LinearLayout.LayoutParams cp=(LinearLayout.LayoutParams)chips.getLayoutParams();cp.height=u(compactHome?46:54);cp.topMargin=u(compactHome?2:6);chips.setLayoutParams(cp);
         // Fewer rows: with Teruskan menonton showing, the league pills step aside (the JDT widget stays on top).
         applyFootballRow();
     }
@@ -1414,7 +1446,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     }
     private void chooseWallpaper(){
         String mode=preferences.wallpaperMode();
-        String[] labels={"Ikut waktu solat · Klasik","Ikut waktu solat · Malaysia","Bukit (pagi)","Gurun (petang)","Gunung (malam)","Hutan hujan berkabus","Sawah senja","Masjid senja","Pantai malam","Bandar malam","Gambar sendiri…","Latar gelap biasa"};
+        String[] labels={"Ikut waktu solat · Klasik","Ikut waktu solat · Malaysia","Bukit (pagi)","Gurun (petang)","Gunung & tasik (malam)","Hutan hujan berkabus","Sawah senja","Masjid senja","Pantai malam","Bandar malam","Gambar sendiri…","Latar gelap biasa"};
         String[] modes={Wallpapers.AUTO,Wallpapers.AUTO_MY,HomeScene.BUKIT,HomeScene.GURUN,HomeScene.GUNUNG,HomeScene.HUTAN,HomeScene.SAWAH,HomeScene.MASJID,HomeScene.PANTAI,HomeScene.BANDAR,Wallpapers.CUSTOM,Wallpapers.NONE};
         int at=java.util.Arrays.asList(modes).indexOf(mode);
         new AlertDialog.Builder(this).setTitle("Wallpaper").setSingleChoiceItems(labels,at,(d,which)->{d.dismiss();
@@ -1523,8 +1555,50 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             List<Prayers.Time> times=snapshot.times();int n=times.size();float cw=w/n;long now=System.currentTimeMillis();
             for(int i=0;i<n;i++){Prayers.Time t=times.get(i);boolean next=t.epochMillis()==snapshot.nextEpochMillis(),past=t.epochMillis()<=now&&!next;float cx=cw*i+cw/2;
                 String time=preferences.clock24()?Instant.ofEpochMilli(t.epochMillis()).atZone(PrayerTimes.ZONE).format(DateTimeFormatter.ofPattern("HH:mm",Locale.ROOT)):t.display().replace(" AM","").replace(" PM","");
-                paint.setTextSize(u(13));paint.setTypeface(face("sans-serif"));paint.setColor(next?Accent.color:past?0x8CAEB8BA:0xFFAEB8BA);canvas.drawText(t.label(),cx,h*.40f,paint);
-                paint.setTextSize(u(17));paint.setTypeface(face(next?"sans-serif-medium":"sans-serif"));paint.setColor(next?Accent.color:past?0x99F2F4F3:WHITE);canvas.drawText(time,cx,h*.82f,paint);}
+                if(i>0){paint.setColor(0x26FFFFFF);canvas.drawRect(cw*i-Math.max(1,u(1))/2f,h*.22f,cw*i+Math.max(1,u(1))/2f,h*.84f,paint);}
+                paint.setTextSize(u(14));paint.setTypeface(face("sans-serif"));paint.setColor(next?Accent.color:past?0x8CC3CBCE:0xFFC3CBCE);canvas.drawText(t.label(),cx,h*.42f,paint);
+                paint.setTextSize(u(20));paint.setTypeface(face(next?"sans-serif-medium":"sans-serif"));paint.setColor(next?Accent.color:past?0xA6F2F4F3:WHITE);canvas.drawText(time,cx,h*.86f,paint);}
+        }
+    }
+    /**
+     * A mosque silhouette with a soft dusk glow on the right of the prayer card, fading out toward the clock.
+     * Drawn from simple shapes (original art); it stands on {@link #anchor}, the rule above the prayer times.
+     */
+    private final class MosqueArt extends View {
+        View anchor;private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        MosqueArt(Context c){super(c);setLayerType(View.LAYER_TYPE_HARDWARE,null);setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);}
+        @Override protected void onDraw(Canvas c){
+            float w=getWidth(),h=getHeight();if(w<=0||h<=0)return;
+            float base=anchor!=null&&anchor.getParent() instanceof View?((View)anchor.getParent()).getTop()+anchor.getTop()-u(2):h*.66f;
+            float r=u(24);Path clip=new Path();clip.addRoundRect(new RectF(0,0,w,h),r,r,Path.Direction.CW);c.save();c.clipPath(clip);
+            int layer=c.saveLayer(0,0,w,h,null);
+            float cx=w*.80f,size=Math.min(base*.98f,w*.30f);
+            // Dusk glow behind the domes.
+            p.setShader(new android.graphics.RadialGradient(cx,base-size*.42f,size*1.25f,new int[]{0x667B62C9,0x2A5B4BA8,0x00000000},new float[]{0,.5f,1},android.graphics.Shader.TileMode.CLAMP));
+            c.drawRect(0,0,w,base,p);p.setShader(null);
+            p.setColor(0xF00A0C1A);p.setStyle(Paint.Style.FILL);
+            float dr=size*.26f,drum=size*.30f;
+            // Prayer hall.
+            c.drawRect(cx-size*.62f,base-drum*.82f,cx+size*.62f,base,p);
+            // Main dome on a drum, with a finial and crescent.
+            c.drawRect(cx-dr,base-drum*1.25f,cx+dr,base-drum*.7f,p);
+            Path dome=new Path();float dy=base-drum*1.25f;dome.moveTo(cx-dr*1.04f,dy);dome.cubicTo(cx-dr*1.15f,dy-dr*1.05f,cx-dr*.25f,dy-dr*1.45f,cx,dy-dr*1.75f);dome.cubicTo(cx+dr*.25f,dy-dr*1.45f,cx+dr*1.15f,dy-dr*1.05f,cx+dr*1.04f,dy);dome.close();c.drawPath(dome,p);
+            float tip=dy-dr*1.75f;c.drawRect(cx-u(1),tip-dr*.35f,cx+u(1),tip,p);
+            Path cres=new Path();cres.addCircle(cx,tip-dr*.45f,dr*.13f,Path.Direction.CW);Path cut=new Path();cut.addCircle(cx+dr*.06f,tip-dr*.49f,dr*.11f,Path.Direction.CW);cres.op(cut,Path.Op.DIFFERENCE);c.drawPath(cres,p);
+            // Two small domes on the wings.
+            for(int sgn=-1;sgn<=1;sgn+=2){float sx=cx+sgn*size*.42f,sr=dr*.48f,sy=base-drum*.82f;
+                Path d=new Path();d.moveTo(sx-sr,sy);d.cubicTo(sx-sr*1.1f,sy-sr*1.1f,sx-sr*.2f,sy-sr*1.4f,sx,sy-sr*1.7f);d.cubicTo(sx+sr*.2f,sy-sr*1.4f,sx+sr*1.1f,sy-sr*1.1f,sx+sr,sy);d.close();c.drawPath(d,p);}
+            // Minarets either side.
+            for(int sgn=-1;sgn<=1;sgn+=2){float mx=cx+sgn*size*.82f,mw=size*.045f,top=base-size*(sgn>0?1.02f:.86f);
+                c.drawRect(mx-mw,top,mx+mw,base,p);c.drawRect(mx-mw*1.7f,top+size*.18f,mx+mw*1.7f,top+size*.2f+u(2),p);c.drawRect(mx-mw*1.5f,top-u(2),mx+mw*1.5f,top+u(1),p);
+                Path cone=new Path();cone.moveTo(mx-mw*1.3f,top);cone.lineTo(mx,top-size*.14f);cone.lineTo(mx+mw*1.3f,top);cone.close();c.drawPath(cone,p);}
+            // Warm arched windows.
+            p.setColor(0x40FFCB8A);float ww=size*.035f,wy=base-drum*.45f;
+            for(int i=-4;i<=4;i++){float wx=cx+i*size*.12f;c.drawRoundRect(wx-ww,wy-ww*2.2f,wx+ww,wy+ww*1.2f,ww,ww,p);}
+            // Fade toward the clock on the left.
+            p.setShader(new android.graphics.LinearGradient(w*.46f,0,w*.66f,0,0x00000000,0xFF000000,android.graphics.Shader.TileMode.CLAMP));
+            p.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));c.drawRect(0,0,w,h,p);p.setXfermode(null);p.setShader(null);
+            c.restoreToCount(layer);c.restore();
         }
     }
     /** Small line-art weather glyph (sun/moon, cloud, rain, storm, fog). */

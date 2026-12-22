@@ -20,7 +20,7 @@ import org.json.JSONObject;
  * No location permission: the place comes from the JAKIM zone. Cached; refreshed every 30 minutes.
  */
 final class Weather {
-    record Now(String place,int temp,int code,boolean day,int max,int rain,long fetchedAt) {
+    record Now(String place,int temp,int code,boolean day,int max,int min,int rain,long fetchedAt) {
         boolean fresh(long now){return fetchedAt>0&&now-fetchedAt<3*3_600_000L;}
     }
     private static final ExecutorService IO=Executors.newSingleThreadExecutor();
@@ -33,7 +33,7 @@ final class Weather {
     static Now cached(Context c,String zone){
         SharedPreferences p=prefs(c);if(!zone.equals(p.getString("zone","")))return null;
         long at=p.getLong("at",0);if(at==0)return null;
-        return new Now(p.getString("place",""),p.getInt("temp",0),p.getInt("code",0),p.getBoolean("day",true),p.getInt("max",0),p.getInt("rain",-1),at);
+        return new Now(p.getString("place",""),p.getInt("temp",0),p.getInt("code",0),p.getBoolean("day",true),p.getInt("max",0),p.getInt("min",-999),p.getInt("rain",-1),at);
     }
     /** Coming days as {weather code, max °C}, tomorrow first (empty until fetched). */
     static java.util.List<int[]> days(Context c,String zone){
@@ -49,17 +49,18 @@ final class Weather {
         fetching=true;lastAttempt=now;Context app=c.getApplicationContext();
         IO.execute(()->{
             try{
-                String url=String.format(Locale.ROOT,"https://api.open-meteo.com/v1/forecast?latitude=%.3f&longitude=%.3f&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,precipitation_probability_max,weather_code&timezone=Asia%%2FKuala_Lumpur&forecast_days=5",place.lat(),place.lon());
+                String url=String.format(Locale.ROOT,"https://api.open-meteo.com/v1/forecast?latitude=%.3f&longitude=%.3f&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=Asia%%2FKuala_Lumpur&forecast_days=5",place.lat(),place.lon());
                 JSONObject json=fetch(url),current=json.getJSONObject("current"),daily=json.getJSONObject("daily");
                 int temp=(int)Math.round(current.getDouble("temperature_2m")),code=current.getInt("weather_code");
                 if(temp<-10||temp>50)throw new IOException("Suhu tidak munasabah");
                 int max=(int)Math.round(daily.getJSONArray("temperature_2m_max").optDouble(0,temp));
+                org.json.JSONArray mins=daily.optJSONArray("temperature_2m_min");int min=mins==null?-999:(int)Math.round(mins.optDouble(0,-999));
                 int rain=daily.has("precipitation_probability_max")?daily.getJSONArray("precipitation_probability_max").optInt(0,-1):-1;
                 // Next four days: "code:max" pairs for the Home widget.
                 StringBuilder days=new StringBuilder();org.json.JSONArray codes=daily.optJSONArray("weather_code"),maxes=daily.getJSONArray("temperature_2m_max");
                 for(int i=1;codes!=null&&i<Math.min(5,Math.min(codes.length(),maxes.length()));i++){if(days.length()>0)days.append(';');days.append(codes.optInt(i,3)).append(':').append((int)Math.round(maxes.optDouble(i,max)));}
                 prefs(app).edit().putString("days",days.toString()).putString("zone",zone).putString("place",place.name()).putInt("temp",temp).putInt("code",code).putBoolean("day",current.optInt("is_day",1)==1)
-                    .putInt("max",max).putInt("rain",rain).putLong("at",System.currentTimeMillis()).apply();
+                    .putInt("max",max).putInt("min",min).putInt("rain",rain).putLong("at",System.currentTimeMillis()).apply();
                 if(changed!=null)MAIN.post(changed);
             }catch(Exception ignored){/* Keep the last good reading; the card says when data is missing. */}
             finally{fetching=false;}
