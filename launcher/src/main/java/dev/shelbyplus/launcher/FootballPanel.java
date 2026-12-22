@@ -136,7 +136,7 @@ final class FootballPanel {
             LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(u(66),u(8));fp.leftMargin=u(8);bottom.addView(form,fp);
             LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.topMargin=u(8);addView(bottom,bp);
             // Around kickoff (30 min before to 2.5 h after) OK opens the chosen watching app; otherwise, and on long-press, the team details.
-            setOnClickListener(v->{if(!watchMatch())showTeam();});
+            setOnClickListener(v->{if(!watchMatch())openCenter(FootballCenterData.League.MALAYSIA,this);});
             setOnLongClickListener(v->{showTeam();return true;});
         }
         private TextView side(LinearLayout parent,Crest crest){
