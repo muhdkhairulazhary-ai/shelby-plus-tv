@@ -30,7 +30,7 @@ import java.util.Locale;
 final class MiniPlayer extends LinearLayout {
     private final Activity activity;private final float unit;private final Handler main=new Handler(Looper.getMainLooper());
     private MediaController controller;
-    private final Art art=new Art();private final TextView title,subtitle;private final LinearLayout controls;
+    private final Art art;private final TextView title,subtitle;private final LinearLayout controls;
     private final Btn prev,play,next;private float progress;private Runnable onShown;
     private final MediaController.Callback callback=new MediaController.Callback(){
         @Override public void onPlaybackStateChanged(PlaybackState s){main.post(MiniPlayer.this::bind);}
@@ -41,7 +41,7 @@ final class MiniPlayer extends LinearLayout {
     private final Runnable tick=new Runnable(){@Override public void run(){if(!isAttachedToWindow())return;if(controller==null&&NowPlaying.demo!=null)refresh();bindProgress();main.postDelayed(this,1000);}};
 
     MiniPlayer(Activity activity,float unit){
-        super(activity);this.activity=activity;this.unit=unit;setOrientation(VERTICAL);setWillNotDraw(false);setPadding(u(8),u(8),u(14),u(8));
+        super(activity);this.activity=activity;this.unit=unit;art=new Art();setOrientation(VERTICAL);setWillNotDraw(false);setPadding(u(8),u(8),u(14),u(8));
         setClipChildren(false);setFocusable(true);setFocusableInTouchMode(true);
         LinearLayout head=new LinearLayout(activity);head.setGravity(Gravity.CENTER_VERTICAL);
         head.addView(art,new LayoutParams(u(38),u(38)));
