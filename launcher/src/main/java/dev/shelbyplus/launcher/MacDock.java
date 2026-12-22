@@ -88,6 +88,10 @@ final class MacDock extends LinearLayout {
             paint.setColor(0x40000000);canvas.save();canvas.translate(0,u(3));canvas.drawPath(Icons.squircle(w*.04f,h*.04f,w*.92f),paint);canvas.restore();
             paint.setColor(0xFF000000);if(item.icon()!=null)canvas.drawBitmap(item.icon(),null,new RectF(0,0,w,h),paint);
             if(isFocused()){
+                // Accent ring with a soft glow around the focused icon.
+                Paint ring=new Paint(Paint.ANTI_ALIAS_FLAG);ring.setStyle(Paint.Style.STROKE);float o=u(5);
+                ring.setStrokeWidth(u(7));ring.setColor((Accent.color&0x00FFFFFF)|0x33000000);canvas.drawPath(Icons.squircle(-o,-o,w+o*2),ring);
+                ring.setStrokeWidth(Math.max(2,u(2.5f)));ring.setColor(Accent.color);canvas.drawPath(Icons.squircle(-o,-o,w+o*2),ring);
                 // Name above (drawn outside our bounds; the dock does not clip) and a dot below.
                 String label=item.label();float tw=text.measureText(label),pad=u(10),y=-u(14);
                 Paint.FontMetrics fm=text.getFontMetrics();float th=fm.descent-fm.ascent;
