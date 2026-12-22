@@ -543,7 +543,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     // ---------- apps ----------
     private void loadApps(){
         if(loading)return;loading=true;
-        work.execute(()->{List<AppsCatalog.App> loaded=AppsCatalog.load(this);handler.post(()->{if(isFinishing()||isDestroyed())return;loading=false;apps.clear();apps.addAll(loaded);drawDock();if(appGrid!=null){closeGrid();showGrid();}});});
+        work.execute(()->{List<AppsCatalog.App> loaded=AppsCatalog.load(this);handler.post(()->{if(isFinishing()||isDestroyed())return;loading=false;apps.clear();apps.addAll(loaded);drawDock();if(appGrid!=null){if(openFolder!=null)showFolder(openFolderKey,openFolder);else showFolders();}});});
     }
     private void drawDock(){
         if(macDock==null)return;
