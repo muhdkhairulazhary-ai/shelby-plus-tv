@@ -435,6 +435,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         else setTextChanged(barPrayer,"");
         chips.snapshot=snapshot;chips.requestLayout();chips.invalidate();
         updateToday(zone,ramadan,nowMs);
+        boolean status=barPrayer.length()>0||barWeather.getVisibility()==View.VISIBLE;if(barSep1.getVisibility()!=(status?View.VISIBLE:View.GONE))barSep1.setVisibility(status?View.VISIBLE:View.GONE);
     }
     /** Ramadan: the eyebrow names Berbuka/Imsak and its time; the countdown sits after the date. */
     private void hero(String eyebrow,String what,long at,long now){
@@ -1567,6 +1568,8 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     private final class MosqueArt extends View {
         View anchor;private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         MosqueArt(Context c){super(c);setLayerType(View.LAYER_TYPE_HARDWARE,null);setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);}
+        /** Takes no room of its own: the card's size comes from its text, the art just fills it. */
+        @Override protected void onMeasure(int w,int h){setMeasuredDimension(resolveSize(0,w),resolveSize(0,h));}
         @Override protected void onDraw(Canvas c){
             float w=getWidth(),h=getHeight();if(w<=0||h<=0)return;
             float base=anchor!=null&&anchor.getParent() instanceof View?((View)anchor.getParent()).getTop()+anchor.getTop()-u(2):h*.66f;
