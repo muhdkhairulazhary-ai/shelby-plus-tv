@@ -1567,19 +1567,19 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
      */
     private final class MosqueArt extends View {
         View anchor;private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-        MosqueArt(Context c){super(c);setLayerType(View.LAYER_TYPE_HARDWARE,null);setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);}
+        MosqueArt(Context c){super(c);setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);}
         /** Takes no room of its own: the card's size comes from its text, the art just fills it. */
         @Override protected void onMeasure(int w,int h){setMeasuredDimension(resolveSize(0,w),resolveSize(0,h));}
         @Override protected void onDraw(Canvas c){
             float w=getWidth(),h=getHeight();if(w<=0||h<=0)return;
             float base=anchor!=null&&anchor.getParent() instanceof View?((View)anchor.getParent()).getTop()+anchor.getTop()-u(2):h*.66f;
             float r=u(24);Path clip=new Path();clip.addRoundRect(new RectF(0,0,w,h),r,r,Path.Direction.CW);c.save();c.clipPath(clip);
-            int layer=c.saveLayer(0,0,w,h,null);
             float cx=w*.82f,size=Math.min(base*1.02f,w*.30f);
             // Dusk glow behind the domes.
             p.setShader(new android.graphics.RadialGradient(cx,base-size*.42f,size*1.25f,new int[]{0xB08E70E0,0x58684FC0,0x00000000},new float[]{0,.45f,1},android.graphics.Shader.TileMode.CLAMP));
-            c.drawRect(0,0,w,base,p);p.setShader(null);
-            p.setColor(0xFF080A16);p.setStyle(Paint.Style.FILL);
+            c.drawRect(0,0,w,base,p);
+            // Silhouette: a horizontal gradient fill fades it in toward the right, away from the clock.
+            p.setShader(new android.graphics.LinearGradient(w*.60f,0,w*.76f,0,0x00080A16,0xFF080A16,android.graphics.Shader.TileMode.CLAMP));p.setStyle(Paint.Style.FILL);
             float dr=size*.26f,drum=size*.30f;
             // Prayer hall.
             c.drawRect(cx-size*.62f,base-drum*.82f,cx+size*.62f,base,p);
@@ -1596,12 +1596,9 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
                 c.drawRect(mx-mw,top,mx+mw,base,p);c.drawRect(mx-mw*1.7f,top+size*.18f,mx+mw*1.7f,top+size*.2f+u(2),p);c.drawRect(mx-mw*1.5f,top-u(2),mx+mw*1.5f,top+u(1),p);
                 Path cone=new Path();cone.moveTo(mx-mw*1.3f,top);cone.lineTo(mx,top-size*.14f);cone.lineTo(mx+mw*1.3f,top);cone.close();c.drawPath(cone,p);}
             // Warm arched windows.
-            p.setColor(0x2EFFCB8A);float ww=size*.03f,wy=base-drum*.35f;
+            p.setShader(null);p.setColor(0x2EFFCB8A);float ww=size*.03f,wy=base-drum*.35f;
             for(int i=-2;i<=2;i++){float wx=cx+i*size*.12f;c.drawRoundRect(wx-ww,wy-ww*2.2f,wx+ww,wy+ww*1.2f,ww,ww,p);}
-            // Fade toward the clock on the left.
-            p.setShader(new android.graphics.LinearGradient(w*.60f,0,w*.78f,0,0x00000000,0xFF000000,android.graphics.Shader.TileMode.CLAMP));
-            p.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));c.drawRect(0,0,w,h,p);p.setXfermode(null);p.setShader(null);
-            c.restoreToCount(layer);c.restore();
+            c.restore();
         }
     }
     /** Small line-art weather glyph (sun/moon, cloud, rain, storm, fog). */
