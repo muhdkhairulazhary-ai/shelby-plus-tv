@@ -620,7 +620,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     private void showGrid(){
         if(appGrid!=null||azanOverlay!=null)return;gridReturn=getCurrentFocus();openFolder=null;openFolderKey=null;
         home.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        LinearLayout panel=vertical();panel.setPadding(home.getPaddingLeft(),home.getPaddingTop()+dp(8),home.getPaddingRight(),home.getPaddingBottom());panel.setBackground(new Glass(panel,0,0).bar().tint(0x8C0B0F12));panel.setClipChildren(false);
+        LinearLayout panel=vertical();panel.setPadding(home.getPaddingLeft(),home.getPaddingTop()+dp(8),home.getPaddingRight(),home.getPaddingBottom());panel.setBackground(new Glass(panel,0,0).bar().tint(0xA60B0F12));panel.setClipChildren(false);
         LinearLayout heading=horizontal();gridTitle=text("Aplikasi",compact?24:28,WHITE);gridTitle.setTypeface(face("sans-serif-light"));heading.addView(gridTitle,new LinearLayout.LayoutParams(0,-2,1));
         gridCount=text("",12,MUTED);LinearLayout.LayoutParams countParams=new LinearLayout.LayoutParams(-2,-2);countParams.rightMargin=dp(12);heading.addView(gridCount,countParams);
         gridClose=roundButton("back","Kembali ke Home",()->{if(openFolder!=null)showFolders();else closeGrid();});heading.addView(gridClose);panel.addView(heading,new LinearLayout.LayoutParams(-1,dp(48)));spacer(panel,compact?8:14);
@@ -642,9 +642,13 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         spacer(column,compact?30:56);
         LinearLayout row=horizontal();row.setGravity(Gravity.CENTER);row.setClipChildren(false);row.setClipToPadding(false);
         List<View> tiles=new ArrayList<>();
+        // Fit the whole row on screen: six folders on a 1280×720 TV must not run off either edge.
+        int count=1;for(String f:AppFolders.ORDER)if(!appsIn(f).isEmpty())count++;
+        int gap=dp(compact?12:20),avail=Math.max(dp(400),(root.getWidth()>0?root.getWidth():getResources().getDisplayMetrics().widthPixels)-home.getPaddingLeft()-home.getPaddingRight()-dp(32));
+        int tileW=Math.min(dp(156),(avail-gap*(count-1))/count);folderBox=tileW-dp(20);
         for(String f:AppFolders.ORDER){List<AppsCatalog.App> in=appsIn(f);if(!in.isEmpty())tiles.add(folderTile(f,f,in));}
         tiles.add(folderTile("Semua",null,apps));
-        for(int i=0;i<tiles.size();i++){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(156),dp(210));if(i>0)p.leftMargin=dp(compact?14:26);row.addView(tiles.get(i),p);}
+        for(int i=0;i<tiles.size();i++){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(tileW,folderBox+dp(80));if(i>0)p.leftMargin=gap;row.addView(tiles.get(i),p);}
         column.addView(row,new LinearLayout.LayoutParams(-2,-2));
         FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(-1,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);cp.topMargin=dp(compact?4:18);gridBody.addView(column,cp);
         for(int i=0;i<tiles.size();i++){View t=tiles.get(i);t.setNextFocusLeftId(tiles.get(Math.max(0,i-1)).getId());t.setNextFocusRightId(tiles.get(Math.min(tiles.size()-1,i+1)).getId());t.setNextFocusUpId(search.getId());t.setNextFocusDownId(t.getId());}
@@ -652,14 +656,15 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         View focus=tiles.get(0);if(lastFolder!=null)for(View t:tiles)if(("folder:"+lastFolder).equals(t.getTag()))focus=t;
         focus.requestFocus();
     }
+    private int folderBox;
     private View folderTile(String title,String key,List<AppsCatalog.App> in){
-        Tile card=new Tile(this,dp(30));card.bare=true;card.setTag("folder:"+title);card.setContentDescription(title+", "+in.size()+" aplikasi");
+        Tile card=new Tile(this,folderBox*.26f);card.bare=true;card.setTag("folder:"+title);card.setContentDescription(title+", "+in.size()+" aplikasi");
         LinearLayout content=vertical();content.setGravity(Gravity.CENTER_HORIZONTAL);
-        FrameLayout box=new FrameLayout(this);box.setBackground(new Glass(box,dp(32),Math.max(1,dp(1))).tint(0x33FFFFFF));
-        GridLayout mini=new GridLayout(this);mini.setColumnCount(3);int s=dp(compact?28:32);
+        FrameLayout box=new FrameLayout(this);box.setBackground(new Glass(box,folderBox*.24f,Math.max(1,dp(1))).tint(0x590E1216)); // smoky dark glass, not milky: bright wallpapers turned it lavender
+        GridLayout mini=new GridLayout(this);mini.setColumnCount(3);int s=Math.min(dp(compact?28:32),(folderBox-dp(16))/3-dp(8));
         for(int i=0;i<Math.min(9,in.size());i++){ImageView iv=new ImageView(this);iv.setImageBitmap(Icons.app(in.get(i).pkg(),in.get(i).icon(),s));GridLayout.LayoutParams p=new GridLayout.LayoutParams();p.width=s;p.height=s;p.setMargins(dp(4),dp(4),dp(4),dp(4));mini.addView(iv,p);}
         box.addView(mini,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));
-        content.addView(box,new LinearLayout.LayoutParams(dp(136),dp(136)));
+        content.addView(box,new LinearLayout.LayoutParams(folderBox,folderBox));
         TextView name=text(title,15,WHITE);name.setTypeface(face("sans-serif-medium"));name.setGravity(Gravity.CENTER);LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-2,-2);np.topMargin=dp(14);content.addView(name,np);
         TextView count=text(in.size()+" app",12,MUTED);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-2,-2);cp.topMargin=dp(3);content.addView(count,cp);
         card.addView(content,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER_HORIZONTAL|Gravity.TOP));
@@ -670,7 +675,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     private void showFolder(String key,String title){
         if(gridBody==null)return;openFolder=title;openFolderKey=key;gridBody.removeAllViews();
         List<AppsCatalog.App> in=appsIn(key);gridTitle.setText(title);gridCount.setText(in.size()+" aplikasi  ·  BACK kembali ke folder");
-        FrameLayout glass=new FrameLayout(this);glass.setBackground(new Glass(glass,dp(36),Math.max(1,dp(1))).tint(0x24FFFFFF));glass.setPadding(dp(14),dp(14),dp(14),dp(14));glass.setClipChildren(false);
+        FrameLayout glass=new FrameLayout(this);glass.setBackground(new Glass(glass,dp(36),Math.max(1,dp(1))).tint(0x4D0E1216));glass.setPadding(dp(14),dp(14),dp(14),dp(14));glass.setClipChildren(false);
         ScrollView scroll=new ScrollView(this);scroll.setClipChildren(false);scroll.setClipToPadding(false);scroll.setVerticalScrollBarEnabled(false);scroll.setVerticalFadingEdgeEnabled(true);scroll.setFadingEdgeLength(dp(24));glass.addView(scroll,new FrameLayout.LayoutParams(-1,-2));
         final int columns=6;GridLayout grid=new GridLayout(this);grid.setColumnCount(columns);grid.setClipChildren(false);grid.setClipToPadding(false);grid.setPadding(dp(4),dp(10),dp(4),dp(10));scroll.addView(grid,new ScrollView.LayoutParams(-1,-2));
         List<View> tiles=new ArrayList<>();int width=(root.getWidth()-home.getPaddingLeft()-home.getPaddingRight()-dp(8)-dp(36))/columns;

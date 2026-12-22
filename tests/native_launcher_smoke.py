@@ -915,6 +915,13 @@ class NativeSmoke:
         # Folders: OK opens the focused folder as a glass panel; BACK returns to the folders, then Home.
         self.key("KEYCODE_DPAD_DOWN", 0.5)  # from the search pill back to the first folder
         self.screenshot("all-apps-folders")
+        width = int(self.shell("wm", "size").split()[-1].split("x")[0])
+        for node in self.hierarchy("folder-row").iter("node"):
+            desc = node.get("content-desc", "")
+            if desc.endswith(" aplikasi") and node.get("focusable") == "true" and "," in desc:
+                left, right = [int(v) for v in re.findall(r"\d+", node.get("bounds", ""))[0::2][:2]]
+                if left < 0 or right > width:
+                    raise AssertionError(f"Folder tile runs off screen: {desc} {node.get('bounds')}")
         self.key("KEYCODE_DPAD_CENTER", 1.0)
         root = self.hierarchy("folder-open")
         if not any("BACK kembali ke folder" in n.get("text", "") for n in root.iter("node")):
@@ -1020,7 +1027,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.25.0", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.25.1", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:
