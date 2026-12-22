@@ -1575,11 +1575,11 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             float base=anchor!=null&&anchor.getParent() instanceof View?((View)anchor.getParent()).getTop()+anchor.getTop()-u(2):h*.66f;
             float r=u(24);Path clip=new Path();clip.addRoundRect(new RectF(0,0,w,h),r,r,Path.Direction.CW);c.save();c.clipPath(clip);
             int layer=c.saveLayer(0,0,w,h,null);
-            float cx=w*.80f,size=Math.min(base*.98f,w*.30f);
+            float cx=w*.82f,size=Math.min(base*1.02f,w*.30f);
             // Dusk glow behind the domes.
-            p.setShader(new android.graphics.RadialGradient(cx,base-size*.42f,size*1.25f,new int[]{0x667B62C9,0x2A5B4BA8,0x00000000},new float[]{0,.5f,1},android.graphics.Shader.TileMode.CLAMP));
+            p.setShader(new android.graphics.RadialGradient(cx,base-size*.42f,size*1.25f,new int[]{0xB08E70E0,0x58684FC0,0x00000000},new float[]{0,.45f,1},android.graphics.Shader.TileMode.CLAMP));
             c.drawRect(0,0,w,base,p);p.setShader(null);
-            p.setColor(0xF00A0C1A);p.setStyle(Paint.Style.FILL);
+            p.setColor(0xFF080A16);p.setStyle(Paint.Style.FILL);
             float dr=size*.26f,drum=size*.30f;
             // Prayer hall.
             c.drawRect(cx-size*.62f,base-drum*.82f,cx+size*.62f,base,p);
@@ -1596,10 +1596,10 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
                 c.drawRect(mx-mw,top,mx+mw,base,p);c.drawRect(mx-mw*1.7f,top+size*.18f,mx+mw*1.7f,top+size*.2f+u(2),p);c.drawRect(mx-mw*1.5f,top-u(2),mx+mw*1.5f,top+u(1),p);
                 Path cone=new Path();cone.moveTo(mx-mw*1.3f,top);cone.lineTo(mx,top-size*.14f);cone.lineTo(mx+mw*1.3f,top);cone.close();c.drawPath(cone,p);}
             // Warm arched windows.
-            p.setColor(0x40FFCB8A);float ww=size*.035f,wy=base-drum*.45f;
-            for(int i=-4;i<=4;i++){float wx=cx+i*size*.12f;c.drawRoundRect(wx-ww,wy-ww*2.2f,wx+ww,wy+ww*1.2f,ww,ww,p);}
+            p.setColor(0x2EFFCB8A);float ww=size*.03f,wy=base-drum*.35f;
+            for(int i=-2;i<=2;i++){float wx=cx+i*size*.12f;c.drawRoundRect(wx-ww,wy-ww*2.2f,wx+ww,wy+ww*1.2f,ww,ww,p);}
             // Fade toward the clock on the left.
-            p.setShader(new android.graphics.LinearGradient(w*.46f,0,w*.66f,0,0x00000000,0xFF000000,android.graphics.Shader.TileMode.CLAMP));
+            p.setShader(new android.graphics.LinearGradient(w*.60f,0,w*.78f,0,0x00000000,0xFF000000,android.graphics.Shader.TileMode.CLAMP));
             p.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));c.drawRect(0,0,w,h,p);p.setXfermode(null);p.setShader(null);
             c.restoreToCount(layer);c.restore();
         }
