@@ -292,7 +292,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         // Widgets on the desktop: frosted glass cards, all the same height.
         FrameLayout heroCard=new FrameLayout(this);heroCard.setClipChildren(false);heroCard.setBackground(new Glass(heroCard,u(24),Math.max(1,u(1))));heroRow.addView(heroCard,new LinearLayout.LayoutParams(0,-1,1));
         LinearLayout hero=vertical();hero.setClipChildren(false);hero.setPadding(u(26),u(18),u(26),u(16));
-        MosqueArt art=new MosqueArt(this);heroCard.addView(art,new FrameLayout.LayoutParams(-1,-1));heroCard.addView(hero,new FrameLayout.LayoutParams(-1,-1));
+        MosqueArt art=new MosqueArt(this);heroCard.addView(art,new FrameLayout.LayoutParams(-1,-1));heroCard.addView(hero,new FrameLayout.LayoutParams(-1,-2));
         LinearLayout eyebrowRow=horizontal();heroGlyph=new WeatherIcon(this);heroGlyph.set("sun",true);eyebrowRow.addView(heroGlyph,lp(u(22),u(22)));
         heroEyebrow=utext("",12,0xD9E6EBEE);heroEyebrow.setLetterSpacing(.12f);heroEyebrow.setTypeface(face("sans-serif-medium"));LinearLayout.LayoutParams ep=lp(-2,-2);ep.leftMargin=u(10);eyebrowRow.addView(heroEyebrow,ep);hero.addView(eyebrowRow);
         heroTitle=utext("",64,WHITE);heroTitle.setTypeface(face("sans-serif-thin"));heroTitle.setLetterSpacing(-.02f);heroTitle.setMaxLines(1);
