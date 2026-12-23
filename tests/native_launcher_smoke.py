@@ -194,7 +194,7 @@ class NativeSmoke:
                 if any("SOLAT SETERUSNYA" in text and zone in text for text in texts):
                     live = True
                     break
-                if self.nodes(root, "Waktu solat. Tekan OK untuk memilih zon.") and not self.nodes(root, "Simpan zon"):
+                if self.nodes(root, "Waktu solat. Tekan OK untuk lihat semua waktu.") and not self.nodes(root, "Simpan zon"):
                     break
                 time.sleep(1)
             self.report["prayer"]["liveTimetableVisible"] = live
@@ -216,7 +216,7 @@ class NativeSmoke:
         # Home has no league row by default: dock UP -> prayer widget -> RIGHT team card. Real data only.
         self.key("KEYCODE_DPAD_UP")
         root = self.hierarchy("chips-focus")
-        if self.focus(root, "prayer-chips") != "Waktu solat. Tekan OK untuk memilih zon.":
+        if self.focus(root, "prayer-chips") != "Waktu solat. Tekan OK untuk lihat semua waktu.":
             raise AssertionError("D-pad UP from the dock did not reach the prayer widget")
         if self.nodes(root, "BOLA SEPAK"):
             raise AssertionError("The league row should be hidden on Home by default")
@@ -760,7 +760,10 @@ class NativeSmoke:
         self.shell("am", "start", "-W", "-n", "dev.shelbyplus.dockfixture.dock02/dev.shelbyplus.dockfixture.MainActivity")
         time.sleep(2)
         self.shell("am", "start", "-W", "-n", COMPONENT)
-        root = self.wait_for("Baru dibuka", "recent-apps", timeout=25)
+        self.wait_for("Baru dibuka", "recent-hint", timeout=25)  # the hint under the apps
+        time.sleep(0.6)
+        self.key("KEYCODE_DPAD_DOWN", 1.0)  # DOWN from the apps unfolds the row
+        root = self.wait_for("aplikasi yang anda buka baru-baru ini", "recent-apps", timeout=10)
         recent = [n.get("content-desc", "") for n in root.iter("node") if n.get("content-desc", "").startswith("Ujian Dock 02,")]
         if not recent:
             raise AssertionError("Baru dibuka did not list the app that was just opened")
@@ -774,8 +777,9 @@ class NativeSmoke:
         self.shell("am", "start", "-W", "-n", COMPONENT)
         root = self.wait_for("Teruskan menonton", "watch-next", timeout=25)
         label = ""
-        for _ in range(4):
-            self.key("KEYCODE_DPAD_UP", 0.6)
+        time.sleep(0.6)
+        for _ in range(3):
+            self.key("KEYCODE_DPAD_DOWN", 0.9)
             label = self.focus(self.hierarchy("watch-next-focus"), "watch-next-focus")
             if label.startswith("Ujian Teruskan Menonton"):
                 break
@@ -939,7 +943,7 @@ class NativeSmoke:
         if any("BACK kembali ke folder" in n.get("text", "") for n in root.iter("node")):
             raise AssertionError("BACK did not return from the folder to the folder row")
         self.key("KEYCODE_BACK")
-        root = self.wait_for("Waktu solat. Tekan OK untuk memilih zon.", "home-return")
+        root = self.wait_for("Waktu solat. Tekan OK untuk lihat semua waktu.", "home-return")
         if self.nodes(root, "Kembali ke Home"):
             raise AssertionError("BACK did not close the all-apps grid")
         self.focus(root, "home-restored")
@@ -1034,7 +1038,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.26.1", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.27.0", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:

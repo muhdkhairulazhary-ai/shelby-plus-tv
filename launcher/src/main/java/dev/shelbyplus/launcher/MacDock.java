@@ -4,101 +4,147 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.animation.DecelerateInterpolator;
+import android.view.animation.OvershootInterpolator;
 import android.widget.LinearLayout;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A macOS-style dock: a frosted shelf of squircle icons that magnify around the focused one
- * (the focused icon most, its neighbours a little), with the name above while focused and a dot below apps that
- * are playing something.
+ * The Home app row, Apple TV style: wide rounded tiles showing each app's TV banner (or its icon on a tile tinted
+ * from the icon), no shelf behind them. The focused tile lifts, leans the way the remote moved (see {@link Parallax})
+ * with a moving glare, and shows its name underneath. Name kept from the earlier macOS-style dock.
  */
 final class MacDock extends LinearLayout {
-    record Item(Object tag,String label,Bitmap icon,Runnable click,Runnable longClick) {}
+    record Item(Object tag,String label,Bitmap icon,Bitmap banner,Runnable click,Runnable longClick) {}
     interface Keys { boolean up(); boolean down(); }
+    /** Tile size in units: 5:3, like Apple TV app tiles. Shrinks to fit when the row is wider than the screen. */
+    static final float TILE_W=128,TILE_H=77,GAP=18,LABEL=40;
     private final float unit;private final boolean reducedMotion;
     private final List<Icon> icons=new ArrayList<>();
-    private Keys keys;private Icon focused,last;
+    private Keys keys;private Icon last;private int separatorAt=-1;
 
     MacDock(Context c,float unit,boolean reducedMotion){
-        super(c);this.unit=unit;this.reducedMotion=reducedMotion;setOrientation(HORIZONTAL);setGravity(Gravity.BOTTOM);setClipChildren(false);setClipToPadding(false);setWillNotDraw(false);
-        setPadding(u(16),0,u(16),u(10));
+        super(c);this.unit=unit;this.reducedMotion=reducedMotion;setOrientation(HORIZONTAL);setGravity(Gravity.TOP);setClipChildren(false);setClipToPadding(false);
+        setPadding(u(18),u(14),u(18),0);
     }
     private int u(float v){return Math.round(v*unit);}
-    static float base(){return 64;}
+    /** Height the row needs (tiles, lift and the name underneath), in units. */
+    static float height(){return TILE_H+14+LABEL;}
     void keys(Keys k){keys=k;}
     List<? extends View> icons(){return icons;}
     View first(){return icons.isEmpty()?null:icons.get(0);}
     View focusedOrFirst(){return last!=null&&last.isAttachedToWindow()?last:first();}
-    /** Redraw the "playing" dots. */
     void refreshDots(){for(Icon i:icons)i.invalidate();}
-    /** Replace the icons; {@code separatorBefore} is the index of the first icon after the divider (-1 for none). */
+    /** Replace the tiles; {@code separatorBefore} is the index of the first tile after the divider (-1 for none). */
     void set(List<Item> items,int separatorBefore,Object focusTag){
-        removeAllViews();icons.clear();focused=null;last=null;
+        removeAllViews();icons.clear();last=null;separatorAt=separatorBefore;
         for(int i=0;i<items.size();i++){
-            if(i==separatorBefore&&i>0){View sep=new View(getContext());sep.setBackgroundColor(0x40FFFFFF);LayoutParams sp=new LayoutParams(Math.max(1,u(1.5f)),u(48));sp.leftMargin=u(10);sp.rightMargin=u(10);sp.bottomMargin=u(6);addView(sep,sp);}
-            Icon icon=new Icon(items.get(i),i);LayoutParams p=new LayoutParams(u(base()),u(base()));if(i>0&&i!=separatorBefore)p.leftMargin=u(18);addView(icon,p);icons.add(icon);
+            if(i==separatorBefore&&i>0){View sep=new View(getContext());sep.setBackgroundColor(0x40FFFFFF);LayoutParams sp=new LayoutParams(Math.max(1,u(1.5f)),u(TILE_H*.5f));sp.leftMargin=u(GAP*.75f);sp.topMargin=u(TILE_H*.25f);addView(sep,sp);}
+            Icon icon=new Icon(items.get(i));LayoutParams p=new LayoutParams(u(TILE_W),u(TILE_H));if(i>0)p.leftMargin=u(i==separatorBefore?GAP*.75f:GAP);addView(icon,p);icons.add(icon);
         }
         for(int i=0;i<icons.size();i++){Icon v=icons.get(i);v.setNextFocusLeftId(icons.get(Math.max(0,i-1)).getId());v.setNextFocusRightId(icons.get(Math.min(icons.size()-1,i+1)).getId());}
         if(focusTag!=null)for(Icon v:icons)if(focusTag.equals(v.item.tag())){last=v;break;}
     }
-    @Override protected void onDraw(Canvas canvas){
-        // The shelf keeps a fixed height; magnified icons rise above it.
-        float h=u(base()+20),top=getHeight()-h;
-        RectF r=new RectF(0,top,getWidth(),getHeight());
-        Glass.paint(canvas,this,r,u(26),0x4D141A1E,0x38FFFFFF,Math.max(1,u(1)));
-    }
-    private void magnify(){
-        int at=focused==null?-1:icons.indexOf(focused);
-        for(int i=0;i<icons.size();i++){int d=at<0?9:Math.abs(i-at);icons.get(i).to(d==0?88:d==1?75:d==2?68:base());}
+    /** Fit the row in the width we are given: tiles shrink (keeping 5:3) rather than run off the screen. */
+    @Override protected void onMeasure(int widthSpec,int heightSpec){
+        int avail=MeasureSpec.getSize(widthSpec);
+        if(MeasureSpec.getMode(widthSpec)!=MeasureSpec.UNSPECIFIED&&!icons.isEmpty()){
+            float gaps=0;for(int i=1;i<icons.size();i++)gaps+=i==separatorAt?GAP*1.5f+1.5f:GAP;
+            float room=avail-getPaddingLeft()-getPaddingRight()-u(gaps);
+            float w=Math.min(u(TILE_W),room/icons.size()),h=w*TILE_H/TILE_W;
+            for(Icon i:icons){LayoutParams p=(LayoutParams)i.getLayoutParams();if(p.width!=Math.round(w)){p.width=Math.round(w);p.height=Math.round(h);}}
+        }
+        super.onMeasure(widthSpec,heightSpec);
     }
 
     final class Icon extends View {
-        final Item item;final int index;private float size=base(),from=base(),target=base();private ValueAnimator anim;
+        final Item item;private float lift=0,glare=-1;private ValueAnimator anim,sweep;
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG),text=new Paint(Paint.ANTI_ALIAS_FLAG);
-        Icon(Item item,int index){
-            super(MacDock.this.getContext());this.item=item;this.index=index;setId(View.generateViewId());setFocusable(true);setFocusableInTouchMode(true);setContentDescription(item.label());setTag(item.tag());
+        private int tint=0;
+        Icon(Item item){
+            super(MacDock.this.getContext());this.item=item;setId(View.generateViewId());setFocusable(true);setFocusableInTouchMode(true);setContentDescription(item.label());setTag(item.tag());
             setOnClickListener(v->item.click().run());if(item.longClick()!=null)setOnLongClickListener(v->{item.longClick().run();return true;});
-            setOnFocusChangeListener((v,f)->{Parallax.focus(this,f,reducedMotion,unit);if(f){focused=this;last=this;magnify();}else post(()->{if(!MacDock.this.hasFocus()){focused=null;magnify();}});invalidate();});
+            setOnFocusChangeListener((v,f)->{if(f)last=this;Parallax.focus(this,f,reducedMotion,unit);liftTo(f?1:0);if(f)sweepGlare();invalidate();});
             setOnKeyListener((v,key,e)->{
                 if(e.getAction()!=KeyEvent.ACTION_DOWN||keys==null)return false;
                 if(key==KeyEvent.KEYCODE_DPAD_UP)return keys.up();
                 if(key==KeyEvent.KEYCODE_DPAD_DOWN)return keys.down();
                 return false;
             });
-            text.setColor(0xFFF2F4F3);text.setTextSize(u(13));text.setTypeface(Fonts.of("sans-serif-medium",Typeface.NORMAL));text.setTextAlign(Paint.Align.CENTER);
+            // Real, soft shadow from the system (elevation on a rounded outline), deeper when lifted.
+            setOutlineProvider(new android.view.ViewOutlineProvider(){@Override public void getOutline(View v,android.graphics.Outline o){o.setRoundRect(0,0,v.getWidth(),v.getHeight(),v.getHeight()*.14f);}});
+            setElevation(u(3));
+            text.setColor(0xFFF2F4F3);text.setTextSize(u(15));text.setTypeface(Fonts.of("sans-serif-medium",Typeface.NORMAL));text.setTextAlign(Paint.Align.CENTER);text.setShadowLayer(u(4),0,u(1),0x99000000);
+            if(item.banner()==null&&item.icon()!=null)tint=tileColor(item.icon());
         }
-        void to(float next){
-            if(next==target)return;target=next;if(anim!=null)anim.cancel();
-            if(reducedMotion){apply(next);return;}
-            from=size;anim=ValueAnimator.ofFloat(0,1);anim.setDuration(170);anim.setInterpolator(new DecelerateInterpolator());
-            anim.addUpdateListener(a->apply(from+(target-from)*(float)a.getAnimatedValue()));anim.start();
+        /** Lift: 1.12× and a deeper shadow while focused. */
+        private void liftTo(float target){
+            if(anim!=null)anim.cancel();
+            if(reducedMotion){applyLift(target);return;}
+            float from=lift;anim=ValueAnimator.ofFloat(0,1);anim.setDuration(target>from?260:180);anim.setInterpolator(target>from?new OvershootInterpolator(1.4f):new DecelerateInterpolator());
+            anim.addUpdateListener(a->applyLift(from+(target-from)*(float)a.getAnimatedValue()));anim.start();
         }
-        private void apply(float s){size=s;LayoutParams p=(LayoutParams)getLayoutParams();int px=u(s);if(p.width!=px){p.width=px;p.height=px;setLayoutParams(p);}invalidate();}
+        private void applyLift(float v){lift=v;float s=1+.12f*v;setScaleX(s);setScaleY(s);setTranslationZ(u(12)*v);invalidate();}
+        /** A light glare sweeps across the tile the way the remote moved, then rests near the leading edge. */
+        private void sweepGlare(){
+            if(sweep!=null)sweep.cancel();float end=Parallax.glareX();
+            if(reducedMotion){glare=end;return;}
+            float start=Parallax.dx>0?-.3f:Parallax.dx<0?1.3f:-.3f;
+            sweep=ValueAnimator.ofFloat(0,1);sweep.setDuration(520);sweep.setInterpolator(new DecelerateInterpolator(1.4f));
+            sweep.addUpdateListener(a->{glare=start+(end-start)*(float)a.getAnimatedValue();invalidate();});sweep.start();
+        }
         @Override protected void onDraw(Canvas canvas){
-            float w=getWidth(),h=getHeight();
-            // Soft shadow, then the squircle icon itself.
-            paint.setColor(0x40000000);canvas.save();canvas.translate(0,u(3));canvas.drawPath(Icons.squircle(w*.04f,h*.04f,w*.92f),paint);canvas.restore();
-            paint.setColor(0xFF000000);if(item.icon()!=null)canvas.drawBitmap(item.icon(),null,new RectF(0,0,w,h),paint);
-            if(isFocused()){
-                // Accent ring with a soft glow around the focused icon.
-                Paint ring=new Paint(Paint.ANTI_ALIAS_FLAG);ring.setStyle(Paint.Style.STROKE);float o=u(5);
-                ring.setStrokeWidth(u(7));ring.setColor((Accent.color&0x00FFFFFF)|0x33000000);canvas.drawPath(Icons.squircle(-o,-o,w+o*2),ring);
-                ring.setStrokeWidth(Math.max(2,u(2.5f)));ring.setColor(Accent.color);canvas.drawPath(Icons.squircle(-o,-o,w+o*2),ring);
-                // Name above (drawn outside our bounds; the dock does not clip) and a dot below.
-                String label=item.label();float tw=text.measureText(label),pad=u(10),y=-u(14);
-                Paint.FontMetrics fm=text.getFontMetrics();float th=fm.descent-fm.ascent;
-                paint.setColor(0xE6141A1E);canvas.drawRoundRect(w/2-tw/2-pad,y-th-u(6),w/2+tw/2+pad,y+u(4),u(8),u(8),paint);
-                canvas.drawText(label,w/2,y-fm.descent+u(1),text);
+            float w=getWidth(),h=getHeight(),r=h*.14f;
+            paint.setShader(null);
+            Path clip=new Path();clip.addRoundRect(new RectF(0,0,w,h),r,r,Path.Direction.CW);canvas.save();canvas.clipPath(clip);
+            if(item.banner()!=null){
+                // App's own TV banner, centre-cropped to the tile.
+                Bitmap b=item.banner();float s=Math.max(w/b.getWidth(),h/b.getHeight());Matrix m=new Matrix();m.setScale(s,s);m.postTranslate((w-b.getWidth()*s)/2,(h-b.getHeight()*s)/2);
+                paint.setColor(0xFF000000);canvas.drawBitmap(b,m,paint);
+            }else if(item.tag() instanceof String t&&t.startsWith("__")){
+                // "Semua aplikasi": frosted tile with the grid glyph.
+                Glass.paint(canvas,this,new RectF(0,0,w,h),r,0x40FFFFFF,0,0);
+                if(item.icon()!=null){float s=h*.5f;canvas.drawBitmap(item.icon(),null,new RectF((w-s)/2,(h-s)/2,(w+s)/2,(h+s)/2),paint);}
+            }else{
+                // No banner: the icon on a tile tinted from it, with a soft top light.
+                paint.setShader(new LinearGradient(0,0,0,h,lighten(tint,.10f),darken(tint,.22f),Shader.TileMode.CLAMP));canvas.drawRect(0,0,w,h,paint);paint.setShader(null);
+                if(item.icon()!=null){float s=h*.66f;canvas.drawBitmap(item.icon(),null,new RectF((w-s)/2,(h-s)/2,(w+s)/2,(h+s)/2),paint);}
             }
-            if(item.tag() instanceof String pkg&&MediaWatcher.ACTIVE.contains(pkg)){paint.setColor(0xD9F2F4F3);canvas.drawCircle(w/2,h+u(7),u(2.5f),paint);}
+            // Glare: a soft diagonal band of light while focused.
+            if(lift>0.01f&&glare>-1){
+                float gx=glare*w,band=w*.55f;
+                paint.setShader(new LinearGradient(gx-band,0,gx+band,h*.6f,new int[]{0x00FFFFFF,(int)(0x47*lift)<<24|0xFFFFFF,0x00FFFFFF},new float[]{0,.5f,1},Shader.TileMode.CLAMP));
+                canvas.drawRect(0,0,w,h,paint);paint.setShader(null);
+            }
+            canvas.restore();
+            // Hairline: light edge, brighter when focused.
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(Math.max(1,u(lift>0.5f?2f:1f)));paint.setColor(lift>0.5f?0xD9FFFFFF:0x26FFFFFF);
+            float i=paint.getStrokeWidth()/2;canvas.drawRoundRect(i,i,w-i,h-i,r-i,r-i,paint);paint.setStyle(Paint.Style.FILL);
+            // Playing something: a small accent dot in the corner.
+            if(item.tag() instanceof String pkg&&MediaWatcher.ACTIVE.contains(pkg)){float cx=w-u(10),cy=u(10);paint.setColor(0x99000000);canvas.drawCircle(cx,cy,u(5.5f),paint);paint.setColor(Accent.color);canvas.drawCircle(cx,cy,u(3.5f),paint);}
+            // Name under the focused tile (outside our bounds; the row does not clip).
+            if(isFocused()){String label=item.label();float ty=h+u(26);canvas.save();float k=1/Math.max(.01f,getScaleX());canvas.scale(k,k,w/2,h);canvas.drawText(label,w/2,ty,text);canvas.restore();}
         }
     }
+    /** A rich, dark-enough tile colour from an icon: the average of its saturated pixels. */
+    static int tileColor(Bitmap icon){
+        int w=icon.getWidth(),h=icon.getHeight(),step=Math.max(1,Math.min(w,h)/24);long r=0,g=0,b=0,n=0;float[] hsv=new float[3];
+        for(int y=step/2;y<h;y+=step)for(int x=step/2;x<w;x+=step){int c=icon.getPixel(x,y);if((c>>>24)<200)continue;android.graphics.Color.colorToHSV(c,hsv);if(hsv[1]<.25f||hsv[2]<.15f)continue;r+=(c>>16)&255;g+=(c>>8)&255;b+=c&255;n++;}
+        if(n<4)return 0xFF2A3240;
+        int c=0xFF000000|((int)(r/n)<<16)|((int)(g/n)<<8)|(int)(b/n);android.graphics.Color.colorToHSV(c,hsv);hsv[2]=Math.min(hsv[2],.62f);hsv[1]=Math.min(1,hsv[1]*1.05f);return android.graphics.Color.HSVToColor(hsv);
+    }
+    private static int lighten(int c,float k){return mix(c,0xFFFFFFFF,k);}
+    private static int darken(int c,float k){return mix(c,0xFF000000,k);}
+    private static int mix(int a,int b,float k){int r=(int)(((a>>16)&255)*(1-k)+((b>>16)&255)*k),g=(int)(((a>>8)&255)*(1-k)+((b>>8)&255)*k),bl=(int)((a&255)*(1-k)+(b&255)*k);return 0xFF000000|(r<<16)|(g<<8)|bl;}
 }
