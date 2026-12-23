@@ -1443,12 +1443,12 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     private void loadWallpaper(){
         final int generation=++reloadGeneration;final String key=wantedWallpaper();final int version=Wallpapers.version;
         wallpaperKey=key;wallpaperVersion=version;final int day=Moon.today(this);moonDay=day;
-        if(key.equals(Wallpapers.NONE)){backdrop.show(null,false);Glass.set(null);applyAccent(key,null);updateSky();return;}
+        if(key.equals(Wallpapers.NONE)){backdrop.show(null,false);Glass.sharp=null;Glass.set(null);applyAccent(key,null);updateSky();return;}
         final String uri=preferences.wallpaperUri();
         work.execute(()->{Bitmap decoded=null;boolean customFailed=false;
             try{decoded=Moon.onto(decodeWallpaper(key,uri),key,day);}catch(Exception e){customFailed=key.equals(Wallpapers.CUSTOM);try{decoded=decodeWallpaper(HomeScene.at(Prayers.days(this),System.currentTimeMillis()),"");}catch(Exception ignored){}}
             Bitmap ready=decoded;boolean failed=customFailed;Bitmap frosted=Glass.blur(decoded);
-            handler.post(()->{if(isFinishing()||isDestroyed()||generation!=reloadGeneration)return;backdrop.show(ready,key.equals(Wallpapers.CUSTOM)&&!failed);Glass.set(frosted);applyAccent(failed?HomeScene.at(Prayers.days(this),System.currentTimeMillis()):key,frosted);updateSky();if(failed)toast("Gambar pilihan tidak dapat dibaca. Wallpaper asal digunakan.");});});
+            handler.post(()->{if(isFinishing()||isDestroyed()||generation!=reloadGeneration)return;backdrop.show(ready,key.equals(Wallpapers.CUSTOM)&&!failed);Glass.sharp=ready;Glass.set(frosted);applyAccent(failed?HomeScene.at(Prayers.days(this),System.currentTimeMillis()):key,frosted);updateSky();if(failed)toast("Gambar pilihan tidak dapat dibaca. Wallpaper asal digunakan.");});});
     }
     private Bitmap decodeWallpaper(String key,String uri)throws Exception{
         BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;try(InputStream in=wallpaperStream(key,uri)){BitmapFactory.decodeStream(in,null,bounds);}if(bounds.outWidth<=0)throw new java.io.IOException("Fail gambar tidak sah");

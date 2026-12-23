@@ -53,31 +53,85 @@ final class SettingsPanel extends FrameLayout {
     SettingsPanel(Context c,float unit,String name,String detail,List<Category> categories,Runnable onClose){this(c,unit,name,detail,categories,onClose,"Tetapan",true);}
     /** {@code profile} false: a nested panel (e.g. Tetapan TV) with only a heading over its list. */
     SettingsPanel(Context c,float unit,String name,String detail,List<Category> categories,Runnable onClose,String headingText,boolean profile){
-        super(c);this.unit=unit;this.categories=categories;this.onClose=onClose;setBackgroundColor(0xFF000000);setClickable(true); // A nested panel fully covers the one below.
-        // Left: who/what this is, then the categories.
-        LinearLayout side=new LinearLayout(c);side.setOrientation(LinearLayout.VERTICAL);side.setPadding(u(28),u(34),u(20),u(24));
-        addView(side,new LayoutParams(u(400),-1));
-        TextView heading=text(headingText,30,WHITE,"sans-serif-medium");heading.setPadding(u(10),0,0,u(18));side.addView(heading);
-        if(profile){LinearLayout card=new LinearLayout(c);card.setGravity(Gravity.CENTER_VERTICAL);card.setPadding(u(8),0,0,u(24));
-        card.addView(new Avatar(c),new LinearLayout.LayoutParams(u(56),u(56)));
-        LinearLayout who=new LinearLayout(c);who.setOrientation(LinearLayout.VERTICAL);who.addView(text(name,19,WHITE,"sans-serif-medium"));
-        TextView d=text(detail,14,0xFF9AA5A7,"sans-serif");LinearLayout.LayoutParams dp=new LinearLayout.LayoutParams(-2,-2);dp.topMargin=u(4);who.addView(d,dp);
-        LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-2,-2);wp.leftMargin=u(14);card.addView(who,wp);side.addView(card);}
-        LinearLayout group=group(c);side.addView(group,new LinearLayout.LayoutParams(-1,-2));
-        for(int i=0;i<categories.size();i++){if(i>0)group.addView(separator(c,u(56)));View item=new CategoryItem(c,categories.get(i),i);group.addView(item,new LinearLayout.LayoutParams(-1,u(52)));items.add(item);}
+        super(c);this.unit=unit;this.categories=categories;this.onClose=onClose;setClickable(true); // A nested panel fully covers the one below.
+        // The wallpaper, blurred and dimmed, behind everything (tvOS settings over the Home backdrop).
+        setBackground(new Glass(this,0,0).bar().tint(0x8C060A12));
+        android.util.DisplayMetrics dm=c.getResources().getDisplayMetrics();int W=dm.widthPixels,H=dm.heightPixels;
+        int padX=Math.round(W*.05f),gap=Math.round(W*.0125f),sideW=Math.round(W*.225f),rightW=profile?Math.round(W*.245f):0,top=Math.round(H*(profile?.215f:.17f)),bottom=Math.round(H*.06f);
+        // Header: eyebrow, big title, one line of description.
+        LinearLayout head=new LinearLayout(c);head.setOrientation(LinearLayout.VERTICAL);LayoutParams hp=new LayoutParams(-1,-2);hp.leftMargin=padX;hp.topMargin=Math.round(H*.055f);addView(head,hp);
+        if(profile){
+            TextView eyebrow=text("TETAPAN  ·  SHELBY+",12,0xD9E6EBEE,"sans-serif-medium");eyebrow.setLetterSpacing(.16f);head.addView(eyebrow);
+            TextView heading=text(headingText,46,WHITE,"sans-serif-medium");heading.setLetterSpacing(-.01f);LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-2,-2);tp.topMargin=u(6);head.addView(heading,tp);
+            TextView sub=text("Sesuaikan rupa, solat, bola, remote dan TV ini.",15,0xB3E6EBEE,"sans-serif");LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-2,-2);sp.topMargin=u(8);head.addView(sub,sp);
+        }else{
+            TextView heading=text(headingText,28,WHITE,"sans-serif-medium");head.addView(heading);
+            TextView sub=text("Wi-Fi, bunyi, paparan dan lain-lain untuk TV ini.",15,0xB3E6EBEE,"sans-serif");LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-2,-2);sp.topMargin=u(8);head.addView(sub,sp);
+        }
+        // Left: the categories in a glass panel.
+        LinearLayout side=new LinearLayout(c);side.setOrientation(LinearLayout.VERTICAL);side.setPadding(u(10),u(12),u(10),u(12));side.setBackground(new Glass(side,u(24),Math.max(1,u(1))));side.setClipChildren(false);side.setClipToPadding(false);
+        LayoutParams lp=new LayoutParams(sideW,-1);lp.leftMargin=padX;lp.topMargin=top;lp.bottomMargin=bottom;addView(side,lp);
+        for(int i=0;i<categories.size();i++){View item=new CategoryItem(c,categories.get(i),i);LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(-1,u(48));if(i>0)ip.topMargin=u(4);side.addView(item,ip);items.add(item);}
         for(int i=0;i<items.size();i++){items.get(i).setNextFocusUpId(items.get(Math.max(0,i-1)).getId());items.get(i).setNextFocusDownId(items.get(Math.min(items.size()-1,i+1)).getId());}
-        // Right: the category's title and rows.
-        LinearLayout main=new LinearLayout(c);main.setOrientation(LinearLayout.VERTICAL);main.setPadding(u(56),u(40),u(56),u(20));main.setClipChildren(false);main.setClipToPadding(false);
-        LayoutParams mp=new LayoutParams(-1,-1);mp.leftMargin=u(400);addView(main,mp);
-        title=text("",30,WHITE,"sans-serif-medium");title.setPadding(u(14),0,0,u(4));main.addView(title);
+        // Middle: the category's title, description and rows.
+        LinearLayout main=new LinearLayout(c);main.setOrientation(LinearLayout.VERTICAL);main.setPadding(u(24),u(22),u(24),u(16));main.setClipChildren(false);main.setClipToPadding(false);main.setBackground(new Glass(main,u(24),Math.max(1,u(1))));
+        LayoutParams mp=new LayoutParams(-1,-1);mp.leftMargin=padX+sideW+gap;mp.rightMargin=padX+(rightW>0?rightW+gap:0);mp.topMargin=top;mp.bottomMargin=bottom;addView(main,mp);
+        title=text("",26,WHITE,"sans-serif-medium");title.setPadding(u(6),0,0,0);main.addView(title);
+        about=text("",14,0xB3E6EBEE,"sans-serif");about.setPadding(u(6),u(6),0,0);main.addView(about);
         // The scroll view has no padding of its own (a padded, clipping ScrollView hid half of the focused
         // row on real TVs); the rows carry the breathing room, and the fading-edge length keeps a margin
         // above/below the focused row while scrolling.
         scroll=new ScrollView(c);scroll.setVerticalScrollBarEnabled(false);scroll.setClipChildren(true);scroll.setClipToPadding(true);scroll.setPadding(0,0,0,0);
-        scroll.setVerticalFadingEdgeEnabled(true);scroll.setFadingEdgeLength(u(48));
-        rows=new LinearLayout(c);rows.setOrientation(LinearLayout.VERTICAL);rows.setClipChildren(false);rows.setClipToPadding(false);rows.setPadding(u(14),u(18),u(14),u(18));scroll.addView(rows);main.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        TextView hint=text(profile?"▲ ▼ pilih   ·   ◀ ▶ kategori / tetapan   ·   OK buka   ·   BACK tutup":"▲ ▼ pilih   ·   ◀ ▶ laras / kategori   ·   OK ubah   ·   BACK kembali",13,MUTED,"sans-serif");LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-2,-2);hp.topMargin=u(16);hp.leftMargin=u(14);main.addView(hint,hp);
+        scroll.setVerticalFadingEdgeEnabled(true);scroll.setFadingEdgeLength(u(40));
+        scroll.setOutlineProvider(android.view.ViewOutlineProvider.BOUNDS);scroll.setClipToOutline(true); // rows never show outside the list (under the hint)
+        rows=new LinearLayout(c);rows.setOrientation(LinearLayout.VERTICAL);rows.setClipChildren(false);rows.setClipToPadding(false);rows.setPadding(u(4),u(14),u(4),u(14));scroll.addView(rows);main.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        TextView hint=text(profile?"▲ ▼ pilih   ·   ◀ ▶ kategori / tetapan   ·   OK buka   ·   BACK tutup":"▲ ▼ pilih   ·   ◀ ▶ laras / kategori   ·   OK ubah   ·   BACK kembali",12,0x99E6EBEE,"sans-serif");LinearLayout.LayoutParams hlp=new LinearLayout.LayoutParams(-2,-2);hlp.topMargin=u(10);hlp.leftMargin=u(6);main.addView(hint,hlp);
+        // Right (main settings only): a live preview of Home, and who/what this is.
+        if(profile){
+            LinearLayout right=new LinearLayout(c);right.setOrientation(LinearLayout.VERTICAL);LayoutParams rp=new LayoutParams(rightW,-1,Gravity.END);rp.rightMargin=padX;rp.topMargin=top;rp.bottomMargin=bottom;addView(right,rp);
+            LinearLayout card=new LinearLayout(c);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(u(18),u(18),u(18),u(18));card.setBackground(new Glass(card,u(24),Math.max(1,u(1))));right.addView(card,new LinearLayout.LayoutParams(-1,-2));
+            card.addView(text("Pratonton",19,WHITE,"sans-serif-medium"));TextView ps=text("Home dengan tetapan sekarang",13,0xB3E6EBEE,"sans-serif");LinearLayout.LayoutParams psp=new LinearLayout.LayoutParams(-2,-2);psp.topMargin=u(4);card.addView(ps,psp);
+            preview=new Preview(c);LinearLayout.LayoutParams pvp=new LinearLayout.LayoutParams(-1,Math.round((rightW-u(36))*9f/16f));pvp.topMargin=u(14);card.addView(preview,pvp);
+            LinearLayout who=new LinearLayout(c);who.setGravity(Gravity.CENTER_VERTICAL);who.setPadding(u(18),u(16),u(18),u(16));who.setBackground(new Glass(who,u(24),Math.max(1,u(1))));
+            LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-1,-2);wp.topMargin=gap;right.addView(who,wp);
+            who.addView(new Avatar(c),new LinearLayout.LayoutParams(u(48),u(48)));
+            LinearLayout names=new LinearLayout(c);names.setOrientation(LinearLayout.VERTICAL);names.addView(text(name,18,WHITE,"sans-serif-medium"));
+            TextView d=text(detail,13,0xB3E6EBEE,"sans-serif");d.setMaxLines(2);LinearLayout.LayoutParams dp=new LinearLayout.LayoutParams(-2,-2);dp.topMargin=u(4);names.addView(d,dp);
+            LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(0,-2,1);np.leftMargin=u(14);who.addView(names,np);
+        }
         render(0);
+    }
+    private TextView about;private Preview preview;
+    /** One line under each category title. */
+    private static String describe(String category){
+        switch(category){
+            case "Waktu solat & Azan":return "Zon JAKIM, azan, peringatan dan Ramadan.";
+            case "Bola sepak":return "Pasukan kegemaran, liga dan Pusat Bola.";
+            case "Paparan & Wallpaper":return "Wallpaper, warna aksen, susunan Home dan animasi.";
+            case "Remote telefon":return "Kawal TV dari telefon dengan kod QR.";
+            case "Tetapan TV":return "Wi-Fi, bunyi, paparan dan lain-lain TV ini.";
+            case "ADB Tools":return "Alat lanjutan: lumpuhkan aplikasi, kebenaran.";
+            case "Kemas kini":return "Versi baharu Shelby+ terus dari GitHub.";
+            case "Tentang":return "Versi, TV ini dan sumber data.";
+            default:return "";
+        }
+    }
+    /** A small Home: blurred wallpaper, three glass cards and the app row, focus ring in the accent colour. */
+    private final class Preview extends View {
+        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+        Preview(Context c){super(c);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
+        @Override protected void onDraw(Canvas canvas){
+            float w=getWidth(),h=getHeight(),r=u(12);android.graphics.Path clip=new android.graphics.Path();clip.addRoundRect(new android.graphics.RectF(0,0,w,h),r,r,android.graphics.Path.Direction.CW);canvas.save();canvas.clipPath(clip);
+            android.graphics.Bitmap b=Glass.sharp!=null?Glass.sharp:Glass.current();
+            if(b!=null){float s=Math.max(w/b.getWidth(),h/b.getHeight());android.graphics.Matrix m=new android.graphics.Matrix();m.setScale(s,s);m.postTranslate((w-b.getWidth()*s)/2,(h-b.getHeight()*s)/2);canvas.drawBitmap(b,m,p);}
+            else{p.setColor(0xFF101826);canvas.drawRect(0,0,w,h,p);}
+            float pad=w*.05f,cw=(w-pad*2-pad*.8f)/3,ch=h*.24f,ty=h*.12f;
+            for(int i=0;i<3;i++){float x=pad+i*(cw+pad*.4f);p.setColor(0x4D141A28);canvas.drawRoundRect(x,ty,x+cw,ty+ch,u(5),u(5),p);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1);p.setColor(0x33FFFFFF);canvas.drawRoundRect(x,ty,x+cw,ty+ch,u(5),u(5),p);p.setStyle(Paint.Style.FILL);}
+            int n=7;float tg=w*.018f,tw=(w-pad*2-tg*(n-1))/n,th=tw*.6f,y=h*.62f;
+            for(int i=0;i<n;i++){float x=pad+i*(tw+tg);p.setColor(i==n-1?0x40FFFFFF:0xCC2A3445);canvas.drawRoundRect(x,y,x+tw,y+th,u(3),u(3),p);}
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.5f,u(1.5f)));p.setColor(Accent.color);canvas.drawRoundRect(pad-u(2),y-u(2),pad+tw+u(2),y+th+u(2),u(4),u(4),p);p.setStyle(Paint.Style.FILL);
+            canvas.restore();p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1);p.setColor(0x33FFFFFF);canvas.drawRoundRect(.5f,.5f,w-.5f,h-.5f,r,r,p);p.setStyle(Paint.Style.FILL);
+        }
     }
     private int u(float v){return Math.round(v*unit);}
     /** A dark rounded group holding rows (iOS grouped list). */
@@ -90,6 +144,7 @@ final class SettingsPanel extends FrameLayout {
     void open(int index){render(Math.max(0,Math.min(categories.size()-1,index)));focusStart();}
     /** Re-read the current category's rows (after a change), keeping the focused row. */
     void refresh(){
+        if(preview!=null)preview.invalidate();
         int focusedRow=-1;for(int i=0;i<rowViews.size();i++)if(rowViews.get(i).isFocused())focusedRow=i;
         int y=scroll.getScrollY();render(selected);scroll.scrollTo(0,y);
         if(focusedRow>=0&&!rowViews.isEmpty())rowViews.get(Math.min(focusedRow,rowViews.size()-1)).requestFocus();
@@ -102,16 +157,15 @@ final class SettingsPanel extends FrameLayout {
     }
     private void render(int index){
         selected=index;Category cat=categories.get(index);if(!TextUtils.equals(title.getText(),cat.name()))title.setText(cat.name());
+        String why=describe(cat.name());about.setText(why);about.setVisibility(why.isEmpty()?GONE:VISIBLE);if(preview!=null)preview.invalidate();
         rows.removeAllViews();rowViews.clear();List<Row> list;
         try{list=cat.rows().get();}catch(RuntimeException e){list=new ArrayList<>();list.add(Row.of("Tidak dapat dibaca",String.valueOf(e.getMessage()),null));}
         List<View> focusable=new ArrayList<>();
         // Captions start a new group (shown as a small grey heading above it), like iOS sections.
-        LinearLayout group=null;
         for(Row r:list){
-            if(r.control() instanceof Caption){group=null;TextView cap=text(r.title().toUpperCase(new java.util.Locale("ms","MY")),12,MUTED,"sans-serif-medium");cap.setLetterSpacing(.06f);cap.setPadding(u(18),u(16),u(18),u(8));rows.addView(cap);continue;}
-            if(group==null){group=group(getContext());LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-1,-2);gp.bottomMargin=u(6);rows.addView(group,gp);}
-            else group.addView(separator(getContext(),r.glyph()!=null?u(62):u(18)));
-            RowView v=new RowView(getContext(),r);group.addView(v,new LinearLayout.LayoutParams(-1,u(54)));v.setNextFocusLeftId(items.get(index).getId());focusable.add(v);rowViews.add(v);}
+            if(r.control() instanceof Caption){TextView cap=text(r.title().toUpperCase(new java.util.Locale("ms","MY")),12,0x99E6EBEE,"sans-serif-medium");cap.setLetterSpacing(.1f);cap.setPadding(u(10),u(14),u(10),u(8));rows.addView(cap);continue;}
+            // Each row is its own rounded card, like tvOS.
+            RowView v=new RowView(getContext(),r);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,u(54));rp.bottomMargin=u(8);rows.addView(v,rp);v.setNextFocusLeftId(items.get(index).getId());focusable.add(v);rowViews.add(v);}
         for(int i=0;i<focusable.size();i++){View v=focusable.get(i);v.setNextFocusUpId(focusable.get(Math.max(0,i-1)).getId());v.setNextFocusDownId(focusable.get(Math.min(focusable.size()-1,i+1)).getId());}
         for(View item:items){item.setNextFocusRightId(focusable.isEmpty()?item.getId():focusable.get(0).getId());item.invalidate();}
         scroll.scrollTo(0,0);
@@ -129,19 +183,20 @@ final class SettingsPanel extends FrameLayout {
         }
     }
     private final class CategoryItem extends LinearLayout {
-        final int index;
+        final int index;private TextView name;
         CategoryItem(Context c,Category cat,int index){
             super(c);this.index=index;setGravity(Gravity.CENTER_VERTICAL);setPadding(u(14),0,u(14),0);setFocusable(true);setFocusableInTouchMode(true);setId(View.generateViewId());setContentDescription(cat.name());setWillNotDraw(false);
             ImageView icon=new ImageView(c);icon.setImageBitmap(Icons.darkGlyph(cat.glyph(),u(68)));addView(icon,new LayoutParams(u(32),u(32)));
-            TextView name=text(cat.name(),17,WHITE,"sans-serif");name.setMaxLines(1);name.setEllipsize(TextUtils.TruncateAt.END);LayoutParams np=new LayoutParams(0,-2,1);np.leftMargin=u(16);addView(name,np);
-            setOnFocusChangeListener((v,f)->{if(f&&selected!=index)render(index);for(View item:items)item.invalidate();});
+            name=text(cat.name(),17,WHITE,"sans-serif");name.setMaxLines(1);name.setEllipsize(TextUtils.TruncateAt.END);LayoutParams np=new LayoutParams(0,-2,1);np.leftMargin=u(16);addView(name,np);
+            setOnFocusChangeListener((v,f)->{if(f&&selected!=index)render(index);for(View item:items)item.invalidate();animate().scaleX(f?1.03f:1f).scaleY(f?1.03f:1f).setDuration(140).start();});
             setOnClickListener(v->{View first=firstRow();if(first!=null)first.requestFocus();});
             setOnKeyListener((v,key,e)->{if(e.getAction()==KeyEvent.ACTION_DOWN&&key==KeyEvent.KEYCODE_DPAD_LEFT)return true;return false;});
         }
         @Override protected void onDraw(Canvas canvas){
             Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);float r=u(19);
-            if(isFocused()){p.setColor(FILL);canvas.drawRoundRect(0,0,getWidth(),getHeight(),r,r,p);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(u(2.5f));p.setColor(WHITE);float i=p.getStrokeWidth()/2;canvas.drawRoundRect(i,i,getWidth()-i,getHeight()-i,r,r,p);}
-            else if(selected==index){p.setColor(0xFF262628);canvas.drawRoundRect(0,0,getWidth(),getHeight(),r,r,p);}
+            if(isFocused()){p.setColor(0xF2FFFFFF);p.setShadowLayer(u(10),0,u(4),0x66000000);canvas.drawRoundRect(0,0,getWidth(),getHeight(),r,r,p);p.clearShadowLayer();}
+            else if(selected==index){p.setColor(0x1FFFFFFF);canvas.drawRoundRect(0,0,getWidth(),getHeight(),r,r,p);}
+            name.setTextColor(isFocused()?INK:WHITE);
         }
     }
     private final class RowView extends LinearLayout {
@@ -169,8 +224,9 @@ final class SettingsPanel extends FrameLayout {
         }
         private void style(boolean focused){
             // iOS 26 on a TV: the focused row lifts to a lighter fill with a white ring; text stays white.
-            GradientDrawable bg=new GradientDrawable();bg.setCornerRadius(u(19));bg.setColor(focused?FILL:0x00000000);if(focused)bg.setStroke(u(2.5f),WHITE);setBackground(bg);
-            title.setTextColor(WHITE);value.setTextColor(focused?0xFFC7C7CC:MUTED);if(chevron!=null)chevron.setTextColor(focused?0xFFC7C7CC:0xFF5A5A5E);
+            GradientDrawable bg=new GradientDrawable();bg.setCornerRadius(u(16));bg.setColor(focused?0xF2FFFFFF:0x12FFFFFF);if(!focused)bg.setStroke(Math.max(1,u(1)),0x14FFFFFF);setBackground(bg);
+            setElevation(focused?u(8):0);setScaleX(focused?1.015f:1f);setScaleY(focused?1.015f:1f);
+            title.setTextColor(focused?INK:WHITE);value.setTextColor(focused?0xFF3A4048:0xB3E6EBEE);if(chevron!=null)chevron.setTextColor(focused?0xFF3A4048:0x80E6EBEE);
             if(control!=null){control.focused=focused;control.invalidate();}
         }
     }
