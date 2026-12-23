@@ -55,9 +55,9 @@ final class SettingsPanel extends FrameLayout {
     SettingsPanel(Context c,float unit,String name,String detail,List<Category> categories,Runnable onClose,String headingText,boolean profile){
         super(c);this.unit=unit;this.categories=categories;this.onClose=onClose;setClickable(true); // A nested panel fully covers the one below.
         // The wallpaper, blurred and dimmed, behind everything (tvOS settings over the Home backdrop).
-        setBackground(new Glass(this,0,0).bar().tint(0xB8060A12));
+        setBackground(new Glass(this,0,0).bar().tint(0x8C060A12));
         android.util.DisplayMetrics dm=c.getResources().getDisplayMetrics();int W=dm.widthPixels,H=dm.heightPixels;
-        int padX=Math.round(W*.05f),gap=Math.round(W*.0125f),sideW=Math.round(W*.205f),rightW=profile?Math.round(W*.245f):0,top=Math.round(H*(profile?.215f:.17f)),bottom=Math.round(H*.06f);
+        int padX=Math.round(W*.05f),gap=Math.round(W*.0125f),sideW=Math.round(W*.225f),rightW=profile?Math.round(W*.245f):0,top=Math.round(H*(profile?.215f:.17f)),bottom=Math.round(H*.06f);
         // Header: eyebrow, big title, one line of description.
         LinearLayout head=new LinearLayout(c);head.setOrientation(LinearLayout.VERTICAL);LayoutParams hp=new LayoutParams(-1,-2);hp.leftMargin=padX;hp.topMargin=Math.round(H*.055f);addView(head,hp);
         if(profile){
@@ -83,6 +83,7 @@ final class SettingsPanel extends FrameLayout {
         // above/below the focused row while scrolling.
         scroll=new ScrollView(c);scroll.setVerticalScrollBarEnabled(false);scroll.setClipChildren(true);scroll.setClipToPadding(true);scroll.setPadding(0,0,0,0);
         scroll.setVerticalFadingEdgeEnabled(true);scroll.setFadingEdgeLength(u(40));
+        scroll.setOutlineProvider(android.view.ViewOutlineProvider.BOUNDS);scroll.setClipToOutline(true); // rows never show outside the list (under the hint)
         rows=new LinearLayout(c);rows.setOrientation(LinearLayout.VERTICAL);rows.setClipChildren(false);rows.setClipToPadding(false);rows.setPadding(u(4),u(14),u(4),u(14));scroll.addView(rows);main.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         TextView hint=text(profile?"▲ ▼ pilih   ·   ◀ ▶ kategori / tetapan   ·   OK buka   ·   BACK tutup":"▲ ▼ pilih   ·   ◀ ▶ laras / kategori   ·   OK ubah   ·   BACK kembali",12,0x99E6EBEE,"sans-serif");LinearLayout.LayoutParams hlp=new LinearLayout.LayoutParams(-2,-2);hlp.topMargin=u(10);hlp.leftMargin=u(6);main.addView(hint,hlp);
         // Right (main settings only): a live preview of Home, and who/what this is.
@@ -121,7 +122,7 @@ final class SettingsPanel extends FrameLayout {
         Preview(Context c){super(c);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
         @Override protected void onDraw(Canvas canvas){
             float w=getWidth(),h=getHeight(),r=u(12);android.graphics.Path clip=new android.graphics.Path();clip.addRoundRect(new android.graphics.RectF(0,0,w,h),r,r,android.graphics.Path.Direction.CW);canvas.save();canvas.clipPath(clip);
-            android.graphics.Bitmap b=Glass.current();
+            android.graphics.Bitmap b=Glass.sharp!=null?Glass.sharp:Glass.current();
             if(b!=null){float s=Math.max(w/b.getWidth(),h/b.getHeight());android.graphics.Matrix m=new android.graphics.Matrix();m.setScale(s,s);m.postTranslate((w-b.getWidth()*s)/2,(h-b.getHeight()*s)/2);canvas.drawBitmap(b,m,p);}
             else{p.setColor(0xFF101826);canvas.drawRect(0,0,w,h,p);}
             float pad=w*.05f,cw=(w-pad*2-pad*.8f)/3,ch=h*.24f,ty=h*.12f;

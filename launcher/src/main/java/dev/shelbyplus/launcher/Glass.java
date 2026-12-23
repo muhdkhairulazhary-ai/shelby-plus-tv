@@ -48,6 +48,8 @@ final class Glass extends Drawable {
     static void set(Bitmap next){blurred=next;for(View v:new ArrayList<>(HOSTS))if(v!=null)v.invalidate();}
     static void track(View host){HOSTS.add(host);}
     static Bitmap current(){return blurred;}
+    /** The wallpaper itself (not blurred), for small previews such as the one in Tetapan. */
+    static Bitmap sharp;
 
     /** Paint glass into {@code rect} (host-local coordinates). */
     static void paint(Canvas canvas,View host,RectF rect,float radius,int tint,int stroke,float strokeWidth){
