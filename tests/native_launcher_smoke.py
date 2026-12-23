@@ -74,10 +74,17 @@ class NativeSmoke:
     def hierarchy(self, name: str = "state") -> ET.Element:
         self.counter += 1
         remote = f"/sdcard/shelby-native-{self.counter}.xml"
-        output = self.shell("uiautomator", "dump", "--compressed", remote, timeout=30)
-        (self.out / f"{self.counter:02d}-dump-log.txt").write_text(output)
         local = self.out / f"{self.counter:02d}-{name}.xml"
-        self.run("pull", remote, str(local))
+        for attempt in range(3):  # uiautomator sometimes writes nothing on the first try after a fresh install
+            output = self.shell("uiautomator", "dump", "--compressed", remote, timeout=30)
+            (self.out / f"{self.counter:02d}-dump-log.txt").write_text(output)
+            try:
+                self.run("pull", remote, str(local))
+                break
+            except Exception:
+                if attempt == 2:
+                    raise
+                time.sleep(2)
         raw = local.read_text(encoding="utf-8")
         start = raw.find("<?xml")
         if start < 0:
@@ -1027,7 +1034,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.26.0", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.26.1", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:
