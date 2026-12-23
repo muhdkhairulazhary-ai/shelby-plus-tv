@@ -82,6 +82,9 @@ final class MacDock extends LinearLayout {
                 if(key==KeyEvent.KEYCODE_DPAD_DOWN)return keys.down();
                 return false;
             });
+            // Real, soft shadow from the system (elevation on a rounded outline), deeper when lifted.
+            setOutlineProvider(new android.view.ViewOutlineProvider(){@Override public void getOutline(View v,android.graphics.Outline o){o.setRoundRect(0,0,v.getWidth(),v.getHeight(),v.getHeight()*.14f);}});
+            setElevation(u(3));
             text.setColor(0xFFF2F4F3);text.setTextSize(u(15));text.setTypeface(Fonts.of("sans-serif-medium",Typeface.NORMAL));text.setTextAlign(Paint.Align.CENTER);text.setShadowLayer(u(4),0,u(1),0x99000000);
             if(item.banner()==null&&item.icon()!=null)tint=tileColor(item.icon());
         }
@@ -103,8 +106,7 @@ final class MacDock extends LinearLayout {
         }
         @Override protected void onDraw(Canvas canvas){
             float w=getWidth(),h=getHeight(),r=h*.14f;
-            // Soft shadow under the tile, deeper when lifted.
-            paint.setShader(null);paint.setColor((int)(0x40+0x50*lift)<<24);canvas.drawRoundRect(u(2),u(4)+u(6)*lift,w-u(2),h+u(4)+u(8)*lift,r,r,paint);
+            paint.setShader(null);
             Path clip=new Path();clip.addRoundRect(new RectF(0,0,w,h),r,r,Path.Direction.CW);canvas.save();canvas.clipPath(clip);
             if(item.banner()!=null){
                 // App's own TV banner, centre-cropped to the tile.

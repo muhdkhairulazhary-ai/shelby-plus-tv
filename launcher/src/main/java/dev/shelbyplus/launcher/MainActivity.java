@@ -337,9 +337,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
 
         // Bottom: the mini player on the left, the "more below" hint in the middle.
         FrameLayout bottom=new FrameLayout(this);bottom.setClipChildren(false);LinearLayout.LayoutParams bp=lp(-1,u(58));bp.topMargin=u(4);home.addView(bottom,bp);
-        LinearLayout hint=vertical();hint.setGravity(Gravity.CENTER_HORIZONTAL);hint.setVisibility(View.GONE);
-        TextView chev=new TextView(this){final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);@Override protected void onDraw(Canvas c){float w=getWidth(),h=getHeight(),a=u(6);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.5f,u(1.8f)));p.setStrokeCap(Paint.Cap.ROUND);p.setColor(0xB3FFFFFF);c.drawLine(w/2-a,h/2-a/2,w/2,h/2+a/2,p);c.drawLine(w/2,h/2+a/2,w/2+a,h/2-a/2,p);}};
-        hint.addView(chev,lp(u(24),u(14)));hintText=utext("",15,0xB3FFFFFF);hintText.setShadowLayer(u(5),0,u(1),0x99000000);hint.addView(hintText);hintView=hint;
+        Hint hint=new Hint(this);hint.setVisibility(View.GONE);hintView=hint;
         bottom.addView(hint,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER_HORIZONTAL|Gravity.TOP));
         miniPlayer=new MiniPlayer(this,unit);miniPlayer.toDock(()->{if(macDock!=null&&macDock.first()!=null)macDock.first().requestFocus();});
         FrameLayout.LayoutParams mpp=new FrameLayout.LayoutParams(u(250),-2,Gravity.START|Gravity.TOP);bottom.addView(miniPlayer,mpp);
@@ -440,6 +438,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             setTextChanged(heroEyebrow,zone.isEmpty()?"WAKTU SOLAT":"SOLAT SETERUSNYA  ·  "+zone);
             setTextChanged(heroTitle,zone.isEmpty()?"Assalamualaikum":hasToday?"Esok":"Jadual belum tersedia");
             setTextChanged(heroTime,zone.isEmpty()?"Pilih zon untuk waktu solat & azan":heroLong);setTextChanged(heroLeft,"");
+            if(summaryLine!=null)setTextChanged(summaryLine,heroLong.toUpperCase(MALAY));
         }
         if(ready&&!(ramadan.active()&&ramadan.berbuka()>nowMs))setTextChanged(barPrayer,"● "+snapshot.nextLabel()+" "+Instant.ofEpochMilli(snapshot.nextEpochMillis()).atZone(PrayerTimes.ZONE).format(DateTimeFormatter.ofPattern(preferences.clock24()?"HH:mm":"h:mm",Locale.ENGLISH)));
         else if(ramadan.active()&&ramadan.berbuka()>nowMs)setTextChanged(barPrayer,"● Berbuka "+Instant.ofEpochMilli(ramadan.berbuka()).atZone(PrayerTimes.ZONE).format(DateTimeFormatter.ofPattern(preferences.clock24()?"HH:mm":"h:mm",Locale.ENGLISH)));
@@ -456,7 +455,17 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         if(summaryLine!=null)setTextChanged(summaryLine,(title+"  "+heroTime.getText().toString().replace("  ·","")+"  ·  "+heroLeft.getText()+(weatherSummary.isEmpty()?"":"     ·     "+weatherSummary)).toUpperCase(MALAY));
     }
     private String heroLong="",weatherSummary="";
-    private TextView summaryLine,hintText;private View spacerTop,spacerBottom,hintView;private boolean homeExpanded;
+    private TextView summaryLine;
+    /** "⌄ Teruskan menonton" under the apps: a chevron over the row's name, sized to its text. */
+    private final class Hint extends View {
+        private String label="";private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        Hint(Context c){super(c);p.setTextSize(u(15));p.setTypeface(face("sans-serif"));p.setTextAlign(Paint.Align.CENTER);p.setShadowLayer(u(5),0,u(1),0x99000000);}
+        void set(String text){if(text.equals(label))return;label=text;setContentDescription(text);requestLayout();invalidate();}
+        @Override protected void onMeasure(int ws,int hs){setMeasuredDimension(resolveSize(Math.round(p.measureText(label)+u(24)),ws),resolveSize(u(42),hs));}
+        @Override protected void onDraw(Canvas c){float w=getWidth(),a=u(6),cy=u(8);
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.5f,u(1.8f)));p.setStrokeCap(Paint.Cap.ROUND);p.setColor(0xB3FFFFFF);c.drawLine(w/2-a,cy-a/2,w/2,cy+a/2,p);c.drawLine(w/2,cy+a/2,w/2+a,cy-a/2,p);
+            p.setStyle(Paint.Style.FILL);c.drawText(label,w/2,u(34),p);}
+    }private View spacerTop,spacerBottom,hintView;private boolean homeExpanded;
     /**
      * Expanded Home: the three cards fold into one line, the apps move up and Teruskan menonton / Baru dibuka shows
      * underneath. UP from the apps (or BACK) folds it back.
@@ -543,7 +552,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         for(WatchNext.Item item:items)watchCard(item);
         boolean show=!items.isEmpty(),recent=show&&items.get(0).id()==-1;
         watchTitle.setText(recent?"Baru dibuka":"Teruskan menonton");watchSubtitle.setText(recent?"aplikasi yang anda buka baru-baru ini":"dari YouTube, Netflix & aplikasi lain");
-        hintText.setText(recent?"Baru dibuka":"Teruskan menonton");
+        ((Hint)hintView).set(recent?"Baru dibuka":"Teruskan menonton");
         if(!show&&homeExpanded)expandHome(false);
         watchSection.setVisibility(show&&homeExpanded?View.VISIBLE:View.GONE);hintView.setVisibility(show&&!homeExpanded?View.VISIBLE:View.GONE);
         if(focusTag!=null){for(View c:watchCards)if(focusTag.equals(c.getTag())){c.requestFocus();break;}}
@@ -1609,7 +1618,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             float w=getWidth(),h=getHeight();if(w<=0||h<=0)return;
             float base=anchor!=null&&anchor.getParent() instanceof View?((View)anchor.getParent()).getTop()+anchor.getTop()-u(2):h;
             float r=u(24);Path clip=new Path();clip.addRoundRect(new RectF(0,0,w,h),r,r,Path.Direction.CW);c.save();c.clipPath(clip);
-            float cx=w*.78f,size=Math.min(base*.86f,w*.25f);
+            float cx=w*.74f,size=Math.min(base*.86f,w*.25f);
             // Dusk glow behind the domes. (Opaque paint: the windows below leave a low alpha behind.)
             p.setColor(0xFF000000);p.setStyle(Paint.Style.FILL);p.setShader(new android.graphics.RadialGradient(cx,base-size*.42f,size*1.25f,new int[]{0xB08E70E0,0x58684FC0,0x00000000},new float[]{0,.45f,1},android.graphics.Shader.TileMode.CLAMP));
             c.drawRect(0,0,w,base,p);
