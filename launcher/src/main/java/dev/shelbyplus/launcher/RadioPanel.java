@@ -74,7 +74,7 @@ final class RadioPanel {
             if((key==KeyEvent.KEYCODE_DPAD_CENTER||key==KeyEvent.KEYCODE_ENTER||key==KeyEvent.KEYCODE_NUMPAD_ENTER)&&dialog.getCurrentFocus() instanceof Tile){Tile t=(Tile)dialog.getCurrentFocus();
                 if(e.getAction()==KeyEvent.ACTION_DOWN){if(e.getRepeatCount()==1&&!t.longDone){t.longDone=true;t.performLongClick();}return true;} // held = favourite
                 if(e.getAction()==KeyEvent.ACTION_UP){if((e.getFlags()&KeyEvent.FLAG_CANCELED_LONG_PRESS)==0&&!t.longDone)play(t.s);t.longDone=false;return true;}}
-            if(if(e.getAction()==KeyEvent.ACTION_DOWN&&key==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE){RadioService.toggle(activity);return true;}return false;});
+            if(e.getAction()==KeyEvent.ACTION_DOWN&&key==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE){RadioService.toggle(activity);return true;}return false;});
         dialog.setOnDismissListener(d->RadioService.unlisten(listener));
         RadioService.listen(listener);
         dialog.show();
