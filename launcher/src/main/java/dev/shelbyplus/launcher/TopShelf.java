@@ -46,7 +46,7 @@ final class TopShelf extends View {
     @Override protected void onDraw(Canvas c){
         float w=getWidth(),h=getHeight(),r=u(24);if(w<=0||h<=0)return;
         RectF card=new RectF(0,0,w,h);
-        Glass.paint(c,this,card,r,0x59141A1E,0x33FFFFFF,Math.max(1,u(1)));
+        Glass.paint(c,this,card,r,0x59141A1E,0,0);Glass.liquid(c,card,r,Math.max(1,u(1)),false);
         // Artwork: 16:9 on the left, as tall as the card allows.
         float pad=u(16),ah=h-pad*2,aw=Math.min(ah*16/9f,w*.55f);ah=Math.min(ah,aw*9/16f);
         RectF art=new RectF(pad,(h-ah)/2,pad+aw,(h+ah)/2);

@@ -123,7 +123,7 @@ final class MiniPlayer extends LinearLayout {
 
     @Override protected void onDraw(Canvas c){
         float w=getWidth(),h=getHeight(),r=u(17);RectF box=new RectF(0,0,w,h);
-        Glass.paint(c,this,box,r,hasFocus()?0x59263038:0x47141A22,hasFocus()?0xFFFFFFFF:0x29FFFFFF,hasFocus()?Math.max(2,u(2)):Math.max(1,u(1)));
+        Glass.paint(c,this,box,r,hasFocus()?0x59263038:0x47141A22,0,0);Glass.liquid(c,box,r,Math.max(1,u(1)),hasFocus());
         if(progress>0){Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setColor(Accent.color);c.save();Path clip=new Path();clip.addRoundRect(box,r,r,Path.Direction.CW);c.clipPath(clip);c.drawRect(0,h-u(2.5f),w*progress,h,p);c.restore();}
     }
     private final class Art extends View {
