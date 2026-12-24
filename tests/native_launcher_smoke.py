@@ -343,6 +343,8 @@ class NativeSmoke:
         self.key("KEYCODE_MENU")
         self.settings_row("Uji azan", "azan-settings", "Waktu solat & Azan")
         self.screenshot("settings-azan")
+        voice = any("Beautiful adhan" in (n.get("text", "") + n.get("content-desc", "")) for n in self.hierarchy("azan-voice").iter("node"))
+        self.report["azanVoiceDownloaded"] = voice  # Wikimedia Commons, fetched on first run (network-dependent)
         self.key("KEYCODE_DPAD_CENTER")
         root = self.wait_for("UJIAN AZAN", "azan-overlay", timeout=12)
         self.screenshot("azan-overlay")
@@ -359,7 +361,7 @@ class NativeSmoke:
         self.settings_row("Mod jam", "clock-screen-row", "Paparan & Wallpaper")
         self.close_settings()
         self.report["azan"] = {"testServiceStarted": True, "overlayShown": True, "backStops": True, "volumeAndClockRows": True,
-                               "audio": "built-in generated chime; no recording bundled"}
+                               "audio": "Wikimedia Commons voice downloaded on first run, else the generated chime"}
 
     def http(self, method: str, path: str, body: bytes | None = None, headers: dict | None = None):
         import urllib.error, urllib.request
@@ -1038,7 +1040,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.28.1", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.29.0", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:

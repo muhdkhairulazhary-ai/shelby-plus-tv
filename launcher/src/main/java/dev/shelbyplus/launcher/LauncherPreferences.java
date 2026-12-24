@@ -16,6 +16,9 @@ final class LauncherPreferences {
     void screenMargin(int percent){if(percent!=3&&percent!=5&&percent!=7)throw new IllegalArgumentException("Unsupported screen margin");preferences.edit().putInt("screenMargin",percent).apply();}
     boolean wallpaper(){return preferences.getBoolean("wallpaper",true);}
     boolean clock24(){return preferences.getBoolean("clock24",false);}
+    /** The user chose the plain chime: never download a recording on their behalf. */
+    boolean azanChimeOnly(){return preferences.getBoolean("azan_chime_only",false);}
+    void azanChimeOnly(boolean on){preferences.edit().putBoolean("azan_chime_only",on).apply();}
     boolean weatherFx(){return preferences.getBoolean("weatherFx",true);}
     void weatherFx(boolean on){preferences.edit().putBoolean("weatherFx",on).apply();}
     boolean skyTint(){return preferences.getBoolean("skyTint",true);}
