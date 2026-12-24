@@ -82,6 +82,8 @@ final class AzanSound {
         new Voice("azeez","Aaqib Azeez","Atcovi · Wikimedia Commons · CC BY-SA 4.0","https://upload.wikimedia.org/wikipedia/commons/7/7d/The_Adhan_-_Muslim_Call_to_Prayer_-_Aaqib_Azeez.mp3"),
         new Voice("calling","Muslim calling to prayer","Wikimedia Commons · CC0","https://upload.wikimedia.org/wikipedia/commons/a/a9/Muslim_calling_to_prayer.ogg"),
     };
+    /** Subuh, with "as-solatu khairum minan naum": a public-domain recording from Doha (Internet Archive). */
+    static final Voice FAJR_VOICE=new Voice("doha-fajr","Subuh · Doha, Qatar","Internet Archive · domain awam","https://archive.org/download/adhan.recordings.from.doha.qatar/Adhan_Doha_Qatar_01_Fajr_Adhan.ogg");
     static Voice voice(String id){for(Voice v:VOICES)if(v.id().equals(id))return v;return null;}
     /** Downloads a voice into private storage (same checks as a picked file). Run off the main thread. */
     static void download(Context c,Voice v,String kind)throws IOException{
