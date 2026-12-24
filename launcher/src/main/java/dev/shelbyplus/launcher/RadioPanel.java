@@ -77,8 +77,10 @@ final class RadioPanel {
         status.setText(all.isEmpty()?"Memuatkan stesen…":"");
         RadioDirectory.load(activity,list->{all=new ArrayList<>(list);if(tab==0&&RadioFavourites.load(activity).isEmpty())tab=1;paintTabs();render();status.setText("");},
             ()->status.setText("Senarai stesen tidak dapat dimuatkan. Semak internet."));
-        tabs.get(tab).requestFocus();
+        focusFirst=true;View tabView=tabs.get(tab);tabView.post(()->{if(dialog!=null&&dialog.getCurrentFocus()==null)tabView.requestFocus();});
+        if(grid.getChildCount()>0)render();
     }
+    private boolean focusFirst;
     void dismiss(){if(dialog!=null)dialog.dismiss();dialog=null;}
     private void select(int at){tab=at;paintTabs();render();}
     private void paintTabs(){for(int i=0;i<tabs.size();i++){TextView t=tabs.get(i);boolean f=t.isFocused(),on=i==tab;
@@ -102,6 +104,8 @@ final class RadioPanel {
         // UP from the first row goes back to the tabs.
         if(grid.getChildCount()>0){ViewGroup first=(ViewGroup)grid.getChildAt(0);for(int i=0;i<first.getChildCount();i++)first.getChildAt(i).setNextFocusUpId(tabs.get(tab).getId());}
         scroll.scrollTo(0,0);
+        // Like Apple TV, the first station is in focus as soon as the list is there.
+        if(focusFirst&&grid.getChildCount()>0){focusFirst=false;View first=((ViewGroup)grid.getChildAt(0)).getChildAt(0);first.post(first::requestFocus);}
     }
     private void play(RadioStations.Station s){
         if(s.astro()){openSyok(s);return;}

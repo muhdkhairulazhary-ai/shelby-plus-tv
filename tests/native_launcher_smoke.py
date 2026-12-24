@@ -740,8 +740,7 @@ class NativeSmoke:
                 break
             time.sleep(1)
         self.screenshot("radio-panel")
-        self.key("KEYCODE_DPAD_DOWN", 0.8)
-        self.key("KEYCODE_DPAD_CENTER", 6.0)
+        self.key("KEYCODE_DPAD_CENTER", 6.0)  # the first station has focus
         root = self.hierarchy("radio-now")
         played = any((n.get("content-desc") or "").startswith("Radio sedang dimainkan") for n in root.iter("node"))
         self.screenshot("radio-now")
