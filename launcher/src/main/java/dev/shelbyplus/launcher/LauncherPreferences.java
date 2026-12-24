@@ -19,6 +19,9 @@ final class LauncherPreferences {
     /** The user chose the plain chime: never download a recording on their behalf. */
     boolean azanChimeOnly(){return preferences.getBoolean("azan_chime_only",false);}
     void azanChimeOnly(boolean on){preferences.edit().putBoolean("azan_chime_only",on).apply();}
+    /** The user removed the Subuh recording on purpose: Subuh uses the general azan, no download. */
+    boolean azanFajrSame(){return preferences.getBoolean("azan_fajr_same",false);}
+    void azanFajrSame(boolean on){preferences.edit().putBoolean("azan_fajr_same",on).apply();}
     boolean weatherFx(){return preferences.getBoolean("weatherFx",true);}
     void weatherFx(boolean on){preferences.edit().putBoolean("weatherFx",on).apply();}
     boolean skyTint(){return preferences.getBoolean("skyTint",true);}

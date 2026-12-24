@@ -1391,10 +1391,24 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     /** First run (or after a reinstall): fetch a freely licensed azan once, so azan works without adding a file. */
     private boolean azanFetching;
     private void ensureAzanVoice(){
-        if(azanFetching||preferences.azanChimeOnly()||AzanSound.has(this,AzanSound.DEFAULT)||AzanSound.hasAsset(this,AzanSound.ASSET_DEFAULT))return;
-        azanFetching=true;AzanSound.Voice v=AzanSound.VOICES[0];
-        work.execute(()->{boolean ok=false;try{AzanSound.download(this,v,AzanSound.DEFAULT);ok=true;}catch(Exception ignored){}
-            boolean done=ok;handler.post(()->{azanFetching=false;if(!done||isFinishing()||isDestroyed())return;preferences.azanSoundName(AzanSound.DEFAULT,v.name());AzanEnvelope.prepare(this,AzanSound.DEFAULT);refreshSettings();});});
+        if(azanFetching||preferences.azanChimeOnly())return;
+        boolean needMain=!AzanSound.has(this,AzanSound.DEFAULT)&&!AzanSound.hasAsset(this,AzanSound.ASSET_DEFAULT);
+        boolean needFajr=!AzanSound.has(this,AzanSound.FAJR)&&!AzanSound.hasAsset(this,AzanSound.ASSET_FAJR)&&!preferences.azanFajrSame();
+        if(!needMain&&!needFajr)return;
+        azanFetching=true;AzanSound.Voice v=AzanSound.VOICES[0],f=AzanSound.FAJR_VOICE;
+        work.execute(()->{boolean main=false,fajr=false;
+            if(needMain)try{AzanSound.download(this,v,AzanSound.DEFAULT);main=true;}catch(Exception ignored){}
+            if(needFajr)try{AzanSound.download(this,f,AzanSound.FAJR);fajr=true;}catch(Exception ignored){}
+            boolean gotMain=main,gotFajr=fajr;handler.post(()->{azanFetching=false;if(isFinishing()||isDestroyed())return;
+                if(gotMain){preferences.azanSoundName(AzanSound.DEFAULT,v.name());AzanEnvelope.prepare(this,AzanSound.DEFAULT);}
+                if(gotFajr){preferences.azanSoundName(AzanSound.FAJR,f.name());AzanEnvelope.prepare(this,AzanSound.FAJR);}
+                if(gotMain||gotFajr)refreshSettings();});});
+    }
+    private void useFajrVoice(){
+        AzanSound.Voice f=AzanSound.FAJR_VOICE;toast("Memuat turun azan Subuh…");
+        work.execute(()->{String error=null;try{AzanSound.download(this,f,AzanSound.FAJR);}catch(Exception e){error=e.getMessage()==null?"Muat turun gagal":e.getMessage();}
+            String failure=error;handler.post(()->{if(isFinishing()||isDestroyed())return;if(failure!=null){toast(failure+". Semak internet dan cuba lagi.");return;}
+                preferences.azanFajrSame(false);preferences.azanSoundName(AzanSound.FAJR,f.name());AzanEnvelope.prepare(this,AzanSound.FAJR);refreshSettings();toast("Azan Subuh: "+f.name()+".");});});
     }
     private void useVoice(AzanSound.Voice v){
         toast("Memuat turun suara azan "+v.name()+"…");
@@ -1406,9 +1420,11 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         List<String> options=new ArrayList<>();List<Runnable> actions=new ArrayList<>();
         String current=preferences.azanSoundName(AzanSound.DEFAULT);
         for(AzanSound.Voice v:AzanSound.VOICES){options.add((v.name().equals(current)&&AzanSound.has(this,AzanSound.DEFAULT)?"✓  ":"")+v.name()+"   ·   "+v.credit());actions.add(()->useVoice(v));}
+        boolean fajrVoice=AzanSound.FAJR_VOICE.name().equals(preferences.azanSoundName(AzanSound.FAJR))&&AzanSound.has(this,AzanSound.FAJR);
+        options.add((fajrVoice?"✓  ":"")+AzanSound.FAJR_VOICE.name()+" (dengan \"Assolatu khairum minan naum\")   ·   "+AzanSound.FAJR_VOICE.credit());actions.add(this::useFajrVoice);
         options.add(AzanSound.has(this,AzanSound.DEFAULT)?"Tukar fail azan…":"Pilih fail azan…");actions.add(()->pickAudio(REQUEST_AZAN));
         options.add(AzanSound.has(this,AzanSound.FAJR)?"Tukar fail azan Subuh…":"Pilih fail azan Subuh (pilihan)…");actions.add(()->pickAudio(REQUEST_AZAN_FAJR));
-        if(AzanSound.has(this,AzanSound.FAJR)){options.add("Buang fail azan Subuh");actions.add(()->{AzanSound.clear(this,AzanSound.FAJR);preferences.azanSoundName(AzanSound.FAJR,"");toast("Subuh menggunakan fail azan biasa.");});}
+        if(AzanSound.has(this,AzanSound.FAJR)){options.add("Buang fail azan Subuh");actions.add(()->{AzanSound.clear(this,AzanSound.FAJR);preferences.azanSoundName(AzanSound.FAJR,"");preferences.azanFajrSame(true);toast("Subuh menggunakan fail azan biasa.");});}
         if(AzanSound.has(this,AzanSound.DEFAULT)){boolean bundled=AzanSound.hasAsset(this,AzanSound.ASSET_DEFAULT);options.add(bundled?"Guna azan terbina dalam APK":"Guna bunyi loceng asas");actions.add(()->{AzanSound.clear(this,AzanSound.DEFAULT);preferences.azanSoundName(AzanSound.DEFAULT,"");if(!bundled)preferences.azanChimeOnly(true);toast(bundled?"Azan terbina digunakan.":"Bunyi loceng asas digunakan.");});}
         new AlertDialog.Builder(this).setTitle("Suara azan").setItems(options.toArray(new String[0]),(d,which)->actions.get(which).run()).setNegativeButton("Tutup",null).show();
     }
@@ -1421,7 +1437,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     private void importAudio(Uri uri,String kind){
         toast("Menyimpan fail azan…");String name=displayName(uri);
         work.execute(()->{String error=null;try{AzanSound.copy(this,uri,kind);}catch(Exception e){error=e.getMessage()==null?"Fail tidak dapat dibaca":e.getMessage();}
-            String failure=error;handler.post(()->{if(isFinishing()||isDestroyed())return;if(failure!=null){toast(failure);return;}preferences.azanChimeOnly(false);preferences.azanSoundName(kind,name);AzanEnvelope.prepare(this,kind);toast(AzanSound.FAJR.equals(kind)?"Azan Subuh disimpan.":"Fail azan disimpan. Pilih Uji azan untuk dengar.");});});
+            String failure=error;handler.post(()->{if(isFinishing()||isDestroyed())return;if(failure!=null){toast(failure);return;}preferences.azanChimeOnly(false);if(AzanSound.FAJR.equals(kind))preferences.azanFajrSame(false);preferences.azanSoundName(kind,name);AzanEnvelope.prepare(this,kind);toast(AzanSound.FAJR.equals(kind)?"Azan Subuh disimpan.":"Fail azan disimpan. Pilih Uji azan untuk dengar.");});});
     }
     private String displayName(Uri uri){
         try(Cursor cursor=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){if(cursor!=null&&cursor.moveToFirst()){String name=cursor.getString(0);if(name!=null)return name.replaceAll("\\.[A-Za-z0-9]{2,4}$","");}}catch(RuntimeException ignored){}
