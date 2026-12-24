@@ -729,6 +729,37 @@ class NativeSmoke:
         self.shell("am", "start", "-W", "-n", COMPONENT)
         time.sleep(1.5)
 
+    def radio_checks(self):
+        # Radio panel opens from the launcher; playing depends on the emulator's network, so that part is soft.
+        self.shell("am", "start", "-n", COMPONENT, "--ez", "radio", "true")
+        self.wait_for("RADIO  ·  MALAYSIA", "radio-panel", timeout=15)
+        played = False
+        for _ in range(20):  # the station list comes from radio-browser.info
+            root = self.hierarchy("radio-list")
+            if any(", " in (n.get("content-desc") or "") and n.get("focusable") == "true" and n.get("class", "").endswith("View") for n in root.iter("node")):
+                break
+            time.sleep(1)
+        self.screenshot("radio-panel")
+        self.key("KEYCODE_DPAD_DOWN", 0.8)
+        self.key("KEYCODE_DPAD_CENTER", 6.0)
+        root = self.hierarchy("radio-now")
+        played = any((n.get("content-desc") or "").startswith("Radio sedang dimainkan") for n in root.iter("node"))
+        self.screenshot("radio-now")
+        if played:
+            self.key("KEYCODE_DPAD_UP", 0.8)  # controls show for a few seconds
+            self.screenshot("radio-controls")
+            self.key("KEYCODE_BACK", 1.5)
+            self.screenshot("home-radio")
+            self.shell("am", "start", "-n", COMPONENT, "--ez", "radio_now", "true")
+            time.sleep(1.5)
+            self.key("KEYCODE_MEDIA_STOP", 1.0)
+        else:
+            self.key("KEYCODE_BACK", 1.0)
+            self.key("KEYCODE_BACK", 1.0)
+        self.shell("am", "start", "-n", COMPONENT)
+        time.sleep(1.0)
+        self.report["radio"] = {"panelOpened": True, "played": played}
+
     def rest_screen_checks(self):
         # Preview from Settings (same view as the screensaver); any key closes it.
         self.key("KEYCODE_MENU")
@@ -1017,6 +1048,7 @@ class NativeSmoke:
             self.watch_next_checks()
         if self.args.zone:
             self.configure_prayer()
+        self.radio_checks()
         self.rest_screen_checks()
         self.resumed()
         if self.shell("pidof", PACKAGE) != initial_pid:
@@ -1045,7 +1077,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.30.0", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.31.0", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:

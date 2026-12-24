@@ -14,3 +14,9 @@ Suara azan the user can pick another voice, their own file, or the plain chime.
 The files are played unchanged. Only the Doha recording is a Subuh azan (with
 "aṣ-ṣalātu khayrun mina n-nawm"); it is downloaded for Subuh by default. The user can pick their
 own Subuh file, or remove it so Subuh uses the general azan.
+
+## Radio
+
+The Radio panel lists Malaysian stations from the open [Radio Browser](https://www.radio-browser.info/)
+directory and plays each station's own public stream. Nothing is recorded or stored. Astro stations are
+listed but open Astro's SYOK app instead of being streamed by Shelby+.

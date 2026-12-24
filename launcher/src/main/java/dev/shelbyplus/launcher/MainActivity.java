@@ -81,7 +81,7 @@ public final class MainActivity extends Activity {
     private TextView clock,date,heroEyebrow,heroTitle,heroTime,heroLeft,footballSub,weatherLabel,weatherTemp,weatherCond,weatherSub,ramadanLabel,ramadanValue,ramadanNote;
     private LinearLayout heroMeta,today,footballRow,menuBar;private TextView barPrayer,barTemp;private WeatherIcon barWeather;private View barSep1;private WeatherIcon heroGlyph;private View heroRule,forecastRule;
     private WeatherFx weatherFx;private long fxPreviewUntil;private WeatherIcon weatherIcon;private ProgressLine ramadanBar;private LinearLayout forecast;private boolean ramadanSoon;
-    private View lastPill,remoteButton,gridReturn,lastWatch;
+    private View lastPill,remoteButton,radioButton,gridReturn,lastWatch;private RadioPanel radioPanel;private RadioNowPlaying radioNow;
     private LinearLayout heroRow;private View footballTitle,footballScroll,controlButton,searchButton;private ControlCenter controlCenter;private Spotlight spotlight;private ZoomCard zoom;
     private TextView watchTitle,watchSubtitle;
     private WatchNext watchNext;private LinearLayout watchSection,watchRow;private final List<View> watchCards=new ArrayList<>();private final List<ImageView> watchImages=new ArrayList<>();
@@ -118,6 +118,7 @@ public final class MainActivity extends Activity {
         try{buildHome();}catch(RuntimeException e){CrashLog.save(this,e);failed=true;showStartupError(e);return;}
         loadWallpaper();loadApps();
         maybeSplash(getIntent(),false);
+        if(getIntent()!=null&&getIntent().getBooleanExtra("radio_now",false))handler.postDelayed(this::showRadioNow,600);
         IntentFilter filter=new IntentFilter();filter.addAction(Intent.ACTION_PACKAGE_ADDED);filter.addAction(Intent.ACTION_PACKAGE_REMOVED);filter.addAction(Intent.ACTION_PACKAGE_CHANGED);filter.addDataScheme("package");
         if(Build.VERSION.SDK_INT>=33)registerReceiver(packageChanges,filter,Context.RECEIVER_EXPORTED);else registerReceiver(packageChanges,filter);
         AzanScheduler.schedule(this);receiverRegistered=true;
@@ -164,6 +165,8 @@ public final class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent intent){
         // Preview of the weather effect (used by the emulator check): rain / storm / stars, until the next weather update.
         if(intent!=null&&intent.getBooleanExtra("mediademo",false))mediaDemo();
+        if(intent!=null&&intent.getBooleanExtra("radio_now",false))handler.post(this::showRadioNow);
+        if(intent!=null&&intent.getBooleanExtra("radio",false))handler.post(this::showRadio);
         String wall=intent==null?null:intent.getStringExtra("wallpaper");
         if(wall!=null&&HomeScene.builtIn(wall)){previewWall=wall;previewWallUntil=android.os.SystemClock.elapsedRealtime()+60_000;loadWallpaper();}
         String fx=intent==null?null:intent.getStringExtra("weatherfx");
@@ -269,6 +272,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         allAppsButton=menuItem("Aplikasi","Semua aplikasi",this::showGrid);menuBar.addView(allAppsButton);
         inputsButton=menuItem("Input","Input TV",this::openInputs);menuBar.addView(inputsButton);
         remoteButton=menuItem("Remote","Remote telefon",this::showRemote);menuBar.addView(remoteButton);
+        radioButton=menuItem("Radio","Radio Malaysia",this::showRadio);menuBar.addView(radioButton);
         settingsButton=menuItem("Tetapan","Tetapan Shelby",this::showSettings);menuBar.addView(settingsButton);
         menuBar.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
         barPrayer=Accent.tint(barText(Accent.color));barPrayer.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(14));menuBar.addView(barPrayer);
@@ -492,6 +496,9 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
                 else toast("Tak jumpa "+town+". Semak internet dan cuba lagi.");});
         }).setNegativeButton("Batal",null).show();
     }
+    /** Radio Malaysia: the station panel, then the Apple TV-style Now Playing. */
+    private void showRadio(){if(radioPanel==null)radioPanel=new RadioPanel(this,unit,this::showRadioNow);if(!radioPanel.showing())radioPanel.open();}
+    private void showRadioNow(){if(RadioService.current()==null){showRadio();return;}if(radioNow==null)radioNow=new RadioNowPlaying(this,unit);radioNow.open();}
     /** All of today's times, the Hijri date, and a way to change the zone. */
     private void showPrayerTimes(){
         Prayers.Snapshot snap=Prayers.snapshot(this);
@@ -668,8 +675,8 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     private void linkRows(){
         if(chips==null||football==null)return;
         View team=football.teamWidget(),firstPill=football.first();
-        View[] headers={searchButton,allAppsButton,inputsButton,remoteButton,settingsButton,controlButton};
-        for(int i=0;i<headers.length;i++){View h=headers[i];h.setNextFocusDownId(i>=4?team.getId():chips.getId());h.setNextFocusUpId(h.getId());h.setNextFocusLeftId(headers[Math.max(0,i-1)].getId());h.setNextFocusRightId(headers[Math.min(headers.length-1,i+1)].getId());}
+        View[] headers={searchButton,allAppsButton,inputsButton,remoteButton,radioButton,settingsButton,controlButton};
+        for(int i=0;i<headers.length;i++){View h=headers[i];h.setNextFocusDownId(i>=5?team.getId():chips.getId());h.setNextFocusUpId(h.getId());h.setNextFocusLeftId(headers[Math.max(0,i-1)].getId());h.setNextFocusRightId(headers[Math.min(headers.length-1,i+1)].getId());}
         View firstWatch=null; // the watch row sits under the apps now; DOWN from the cards goes to the apps
         View watchTarget=firstWatch==null?null:lastWatch!=null&&lastWatch.isAttachedToWindow()?lastWatch:firstWatch;
         int below=firstWatch!=null?firstWatch.getId():firstPill!=null&&pillsShown()?firstPill.getId():View.NO_ID;
