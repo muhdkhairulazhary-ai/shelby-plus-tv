@@ -36,6 +36,7 @@ final class RadioPanel {
 
     void open(){
         if(activity.isFinishing())return;
+        moved=false;focusFirst=false;
         dialog=new Dialog(activity,android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen);
         FrameLayout root=new FrameLayout(activity);root.setBackgroundColor(0xB805080C);
         LinearLayout panel=new LinearLayout(activity);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(u(34),u(28),u(34),u(20));
@@ -51,7 +52,7 @@ final class RadioPanel {
         panel.addView(head);
         LinearLayout tabRow=new LinearLayout(activity);tabRow.setClipChildren(false);tabRow.setPadding(u(4),u(6),u(4),u(6));
         for(int i=0;i<RadioStations.TABS.length;i++){final int at=i;TextView t=text(RadioStations.TABS[i],15,WHITE,"sans-serif-medium");t.setPadding(u(16),u(8),u(16),u(8));t.setFocusable(true);t.setId(View.generateViewId());
-            t.setOnClickListener(v->select(at));t.setOnFocusChangeListener((v,f)->{if(f&&tab!=at)select(at);paintTabs();});
+            t.setOnClickListener(v->select(at));t.setOnFocusChangeListener((v,f)->{if(f&&moved&&tab!=at)select(at);paintTabs();});
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);if(i>0)lp.leftMargin=u(8);tabRow.addView(t,lp);tabs.add(t);}
         HorizontalScrollView tabScroll=new HorizontalScrollView(activity);tabScroll.setHorizontalScrollBarEnabled(false);tabScroll.setClipChildren(false);tabScroll.addView(tabRow);
         LinearLayout.LayoutParams tsp=new LinearLayout.LayoutParams(-1,-2);tsp.topMargin=u(14);panel.addView(tabScroll,tsp);
@@ -68,7 +69,7 @@ final class RadioPanel {
         strip.setOnFocusChangeListener((v,f)->((Glass)v.getBackground()).focused(f));
         LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=u(8);panel.addView(strip,sp);nowStrip=strip;
         dialog.setContentView(root);
-        dialog.setOnKeyListener((d,key,e)->{if(e.getAction()==KeyEvent.ACTION_DOWN&&key==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE){RadioService.toggle(activity);return true;}return false;});
+        dialog.setOnKeyListener((d,key,e)->{if(e.getAction()==KeyEvent.ACTION_DOWN)moved=true;if(e.getAction()==KeyEvent.ACTION_DOWN&&key==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE){RadioService.toggle(activity);return true;}return false;});
         dialog.setOnDismissListener(d->RadioService.unlisten(listener));
         RadioService.listen(listener);
         dialog.show();
@@ -77,10 +78,10 @@ final class RadioPanel {
         status.setText(all.isEmpty()?"Memuatkan stesen…":"");
         RadioDirectory.load(activity,list->{all=new ArrayList<>(list);if(tab==0&&RadioFavourites.load(activity).isEmpty())tab=1;paintTabs();render();status.setText("");},
             ()->status.setText("Senarai stesen tidak dapat dimuatkan. Semak internet."));
-        focusFirst=true;View tabView=tabs.get(tab);tabView.post(()->{if(dialog!=null&&dialog.getCurrentFocus()==null)tabView.requestFocus();});
+        focusFirst=true;View tabView=tabs.get(tab);tabView.postDelayed(()->{if(dialog!=null&&dialog.getCurrentFocus()==null)tabView.requestFocus();},600);
         if(grid.getChildCount()>0)render();
     }
-    private boolean focusFirst;
+    private boolean focusFirst,moved;
     void dismiss(){if(dialog!=null)dialog.dismiss();dialog=null;}
     private void select(int at){tab=at;paintTabs();render();}
     private void paintTabs(){for(int i=0;i<tabs.size();i++){TextView t=tabs.get(i);boolean f=t.isFocused(),on=i==tab;
@@ -105,7 +106,7 @@ final class RadioPanel {
         if(grid.getChildCount()>0){ViewGroup first=(ViewGroup)grid.getChildAt(0);for(int i=0;i<first.getChildCount();i++)first.getChildAt(i).setNextFocusUpId(tabs.get(tab).getId());}
         scroll.scrollTo(0,0);
         // Like Apple TV, the first station is in focus as soon as the list is there.
-        if(focusFirst&&grid.getChildCount()>0){focusFirst=false;View first=((ViewGroup)grid.getChildAt(0)).getChildAt(0);first.post(first::requestFocus);}
+        if(focusFirst&&grid.getChildCount()>0){focusFirst=false;View first=((ViewGroup)grid.getChildAt(0)).getChildAt(0);first.setFocusedByDefault(true);first.post(first::requestFocus);first.postDelayed(()->{if(!moved)first.requestFocus();},400);}
     }
     private void play(RadioStations.Station s){
         if(s.astro()){openSyok(s);return;}
