@@ -26,7 +26,7 @@ public class HijriSceneWeatherTest {
  }
  @Test public void everyZoneHasAWeatherPlace(){
   for(MalaysiaZones.State s:MalaysiaZones.STATES)for(MalaysiaZones.Zone z:s.zones()){WeatherInfo.Place p=WeatherInfo.place(z.code());assertNotNull(z.code(),p);assertTrue(p.lat()>0.8&&p.lat()<7.5&&p.lon()>99&&p.lon()<119.5);}
-  assertNull(WeatherInfo.place("XXX01"));assertEquals("Hujan",WeatherInfo.describe(63));assertEquals("rain",WeatherInfo.icon(81));assertEquals("Cerah",WeatherInfo.describe(0));
+  assertNull(WeatherInfo.place("XXX01"));assertTrue(WeatherInfo.towns("JHR02").contains("Kota Tinggi"));assertTrue(WeatherInfo.towns("XXX01").isEmpty());assertEquals("Hujan",WeatherInfo.describe(63));assertEquals("rain",WeatherInfo.icon(81));assertEquals("Cerah",WeatherInfo.describe(0));
  }
  @Test public void remindersBeforeEnabledPrayersAndImsakInRamadan(){
   List<PrayerTimes.Day> days=List.of(day("04-Dec-2026","1448-06-24"),day("05-Dec-2026","1448-06-25"));

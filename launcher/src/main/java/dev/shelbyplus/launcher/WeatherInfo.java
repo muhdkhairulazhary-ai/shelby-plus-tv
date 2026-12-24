@@ -25,6 +25,18 @@ final class WeatherInfo {
     }
     private WeatherInfo(){}
     static Place place(String zone){return zone==null?null:PLACES.get(zone);}
+    /** The town picked in Tetapan (same JAKIM zone), else the zone's own town. */
+    static Place place(android.content.Context c,String zone){
+        if(zone==null)return null;android.content.SharedPreferences p=c.getApplicationContext().getSharedPreferences("weather_town",android.content.Context.MODE_PRIVATE);
+        if(zone.equals(p.getString("zone",""))&&!p.getString("name","").isEmpty())return new Place(p.getString("name",""),Double.longBitsToDouble(p.getLong("lat",0)),Double.longBitsToDouble(p.getLong("lon",0)));
+        return PLACES.get(zone);
+    }
+    /** Towns named in a JAKIM zone (e.g. JHR02: Johor Bahru, Kota Tinggi, Mersing, Kulai). */
+    static java.util.List<String> towns(String zone){
+        java.util.List<String> out=new java.util.ArrayList<>();
+        for(MalaysiaZones.State st:MalaysiaZones.STATES)for(MalaysiaZones.Zone z:st.zones())if(z.code().equals(zone))for(String t:z.areas().split(",")){String n=t.trim();if(!n.isEmpty()&&n.length()<40)out.add(n);}
+        return out;
+    }
     static int places(){return PLACES.size();}
     /** WMO weather interpretation code in plain Malay. */
     static String describe(int code){

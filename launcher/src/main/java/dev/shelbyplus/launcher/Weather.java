@@ -42,7 +42,7 @@ final class Weather {
         return out;
     }
     static void refresh(Context c,String zone,Runnable changed){
-        WeatherInfo.Place place=WeatherInfo.place(zone);if(place==null||fetching)return;
+        WeatherInfo.Place place=WeatherInfo.place(c,zone);if(place==null||fetching)return;
         long now=System.currentTimeMillis();Now old=cached(c,zone);
         if(old!=null&&now-old.fetchedAt()<30*60_000L)return;
         if(now-lastAttempt<10*60_000L)return;
@@ -66,6 +66,25 @@ final class Weather {
             finally{fetching=false;}
         });
     }
+    /** Forget the last reading so the next refresh fetches at once (a new town was picked). */
+    static void invalidate(Context c){prefs(c).edit().putLong("at",0).apply();lastAttempt=0;}
+    /** Look a Malaysian town up (Open-Meteo geocoding, no key) and keep it for this zone; null on failure. */
+    static void pickTown(Context c,String zone,String town,java.util.function.Consumer<Boolean> done){
+        Context app=c.getApplicationContext();
+        IO.execute(()->{
+            boolean ok=false;
+            try{
+                String url="https://geocoding-api.open-meteo.com/v1/search?count=1&language=ms&format=json&countryCode=MY&name="+java.net.URLEncoder.encode(town,"UTF-8");
+                org.json.JSONArray res=fetch(url).optJSONArray("results");
+                if(res!=null&&res.length()>0){JSONObject r=res.getJSONObject(0);double lat=r.getDouble("latitude"),lon=r.getDouble("longitude");
+                    if(lat>0&&lat<8&&lon>99&&lon<120){app.getSharedPreferences("weather_town",Context.MODE_PRIVATE).edit().putString("zone",zone).putString("name",town).putLong("lat",Double.doubleToLongBits(lat)).putLong("lon",Double.doubleToLongBits(lon)).apply();ok=true;}}
+            }catch(Exception ignored){}
+            if(ok)invalidate(app);
+            boolean result=ok;MAIN.post(()->done.accept(result));
+        });
+    }
+    /** Back to the zone's own town. */
+    static void clearTown(Context c){c.getApplicationContext().getSharedPreferences("weather_town",Context.MODE_PRIVATE).edit().clear().apply();invalidate(c);}
     private static JSONObject fetch(String address)throws Exception{
         HttpsURLConnection connection=(HttpsURLConnection)new URL(address).openConnection();
         connection.setConnectTimeout(8_000);connection.setReadTimeout(8_000);connection.setInstanceFollowRedirects(false);
