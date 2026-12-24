@@ -109,6 +109,11 @@ class NativeSmoke:
     def focus(self, root: ET.Element, stage: str) -> str:
         focused = [n for n in root.iter("node") if n.get("focused") == "true"]
         if not focused:
+            # A dump can land between two focus changes (Top Shelf swapping in); look once more before failing.
+            time.sleep(0.8)
+            root = self.hierarchy(f"{stage}-retry")
+            focused = [n for n in root.iter("node") if n.get("focused") == "true"]
+        if not focused:
             window = re.findall(r"mCurrentFocus=.*", self.shell("dumpsys", "window", check=False))
             packages = sorted({n.get("package", "") for n in root.iter("node")})
             raise AssertionError(f"No focusable element is focused at {stage}; window={window[:1]}; packages={packages}")
@@ -1040,7 +1045,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.29.1", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.30.0", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:

@@ -114,7 +114,7 @@ final class MacDock extends LinearLayout {
                 paint.setColor(0xFF000000);canvas.drawBitmap(b,m,paint);
             }else if(item.tag() instanceof String t&&t.startsWith("__")){
                 // "Semua aplikasi": frosted tile with the grid glyph.
-                Glass.paint(canvas,this,new RectF(0,0,w,h),r,0x40FFFFFF,0,0);
+                Glass.paint(canvas,this,new RectF(0,0,w,h),r,0x40FFFFFF,0,0);Glass.liquid(canvas,new RectF(0,0,w,h),r,Math.max(1,u(1)),false);
                 if(item.icon()!=null){float s=h*.5f;canvas.drawBitmap(item.icon(),null,new RectF((w-s)/2,(h-s)/2,(w+s)/2,(h+s)/2),paint);}
             }else{
                 // No banner: the icon on a tile tinted from it, with a soft top light.
