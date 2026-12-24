@@ -11,8 +11,9 @@ import java.io.OutputStream;
 
 /**
  * Azan audio files chosen by the user are copied into private storage, so playback never depends
- * on a USB stick or a revoked picker permission. Without one, a gentle generated chime is used:
- * no third-party recording is bundled in the APK.
+ * on a USB stick or a revoked picker permission. Out of the box, a freely licensed recording from
+ * Wikimedia Commons is downloaded once onto the TV (nothing is bundled in the APK or the repo);
+ * until then, or if the user prefers, a gentle generated chime is used.
  */
 final class AzanSound {
     static final String DEFAULT="default",FAJR="fajr";
@@ -73,6 +74,26 @@ final class AzanSound {
         finally{try{r.release();}catch(Exception ignored){}}
     }
     static void clear(Context c,String kind){file(c,kind).delete();}
+
+    /** A freely licensed azan on Wikimedia Commons; credit is shown wherever it can be picked. */
+    record Voice(String id,String name,String credit,String url) {}
+    static final Voice[] VOICES={
+        new Voice("beautiful","Beautiful adhan","Adam-synagda · Wikimedia Commons · CC0","https://upload.wikimedia.org/wikipedia/commons/b/b0/Beautiful_adhan.ogg"),
+        new Voice("azeez","Aaqib Azeez","Atcovi · Wikimedia Commons · CC BY-SA 4.0","https://upload.wikimedia.org/wikipedia/commons/7/7d/The_Adhan_-_Muslim_Call_to_Prayer_-_Aaqib_Azeez.mp3"),
+        new Voice("calling","Muslim calling to prayer","Wikimedia Commons · CC0","https://upload.wikimedia.org/wikipedia/commons/a/a9/Muslim_calling_to_prayer.ogg"),
+    };
+    static Voice voice(String id){for(Voice v:VOICES)if(v.id().equals(id))return v;return null;}
+    /** Downloads a voice into private storage (same checks as a picked file). Run off the main thread. */
+    static void download(Context c,Voice v,String kind)throws IOException{
+        javax.net.ssl.HttpsURLConnection http=(javax.net.ssl.HttpsURLConnection)new java.net.URL(v.url()).openConnection();
+        http.setConnectTimeout(10_000);http.setReadTimeout(20_000);http.setInstanceFollowRedirects(true);
+        http.setRequestProperty("User-Agent","ShelbyPlusLauncher (https://github.com/muhdkhairulazhary-ai/shelby-plus-tv) azan download");
+        try{
+            if(http.getResponseCode()!=200)throw new IOException("Muat turun gagal ("+http.getResponseCode()+")");
+            String type=http.getContentType();if(type!=null&&!type.startsWith("audio/")&&!type.startsWith("application/ogg")&&!type.startsWith("video/ogg"))throw new IOException("Bukan fail audio");
+            try(InputStream in=http.getInputStream()){copy(c,in,kind);}
+        }finally{http.disconnect();}
+    }
 
     /** A soft three-note bell, written once as a small WAV in private storage. */
     static File chime(Context c)throws IOException{
