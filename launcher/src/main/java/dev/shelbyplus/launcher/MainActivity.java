@@ -498,7 +498,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     }
     /** Radio Malaysia: the station panel, then the Apple TV-style Now Playing. */
     private void showRadio(){if(radioPanel==null)radioPanel=new RadioPanel(this,unit,this::showRadioNow);if(!radioPanel.showing())radioPanel.open();}
-    private void showRadioNow(){if(RadioService.current()==null){showRadio();return;}if(radioNow==null)radioNow=new RadioNowPlaying(this,unit);radioNow.open();}
+    private void showRadioNow(){android.util.Log.i("ShelbyRadio","now "+RadioService.current());if(RadioService.current()==null){showRadio();return;}if(radioNow==null)radioNow=new RadioNowPlaying(this,unit);radioNow.open();}
     /** All of today's times, the Hijri date, and a way to change the zone. */
     private void showPrayerTimes(){
         Prayers.Snapshot snap=Prayers.snapshot(this);

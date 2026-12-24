@@ -109,6 +109,7 @@ final class RadioPanel {
         if(focusFirst&&grid.getChildCount()>0){focusFirst=false;View first=((ViewGroup)grid.getChildAt(0)).getChildAt(0);first.setFocusedByDefault(true);first.post(first::requestFocus);first.postDelayed(()->{if(!moved)first.requestFocus();},400);}
     }
     private void play(RadioStations.Station s){
+        android.util.Log.i("ShelbyRadio","play "+s.name());
         if(s.astro()){openSyok(s);return;}
         RadioFavourites.last(activity,s);RadioService.play(activity,s);dismiss();openNow.run();
     }

@@ -753,6 +753,9 @@ class NativeSmoke:
             time.sleep(1.5)
             self.key("KEYCODE_MEDIA_STOP", 1.0)
         else:
+            focused = [n.get("content-desc") or n.get("class") for n in root.iter("node") if n.get("focused") == "true"]
+            print("radio: not playing; focused=", focused)
+            print(self.shell("logcat", "-d", "-s", "ShelbyRadio:*", "AndroidRuntime:E", "MediaPlayer:*")[-4000:])
             self.key("KEYCODE_BACK", 1.0)
             self.key("KEYCODE_BACK", 1.0)
         self.shell("am", "start", "-n", COMPONENT)
