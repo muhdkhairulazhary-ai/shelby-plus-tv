@@ -66,10 +66,11 @@ final class MiniPlayer extends LinearLayout {
     @Override protected void onAttachedToWindow(){
         super.onAttachedToWindow();
         try{MediaSessionManager m=activity.getSystemService(MediaSessionManager.class);if(m!=null)m.addOnActiveSessionsChangedListener(sessions,new android.content.ComponentName(activity,MediaWatcher.class),main);}catch(RuntimeException ignored){}
-        refresh();main.post(tick);
+        RadioService.listen(radio);refresh();main.post(tick);
     }
+    private final RadioService.Listener radio=this::refresh; // our own radio shows without listener access
     @Override protected void onDetachedFromWindow(){
-        super.onDetachedFromWindow();main.removeCallbacksAndMessages(null);
+        super.onDetachedFromWindow();main.removeCallbacksAndMessages(null);RadioService.unlisten(radio);
         try{MediaSessionManager m=activity.getSystemService(MediaSessionManager.class);if(m!=null)m.removeOnActiveSessionsChangedListener(sessions);}catch(RuntimeException ignored){}
         if(controller!=null)try{controller.unregisterCallback(callback);}catch(RuntimeException ignored){}controller=null;
     }
