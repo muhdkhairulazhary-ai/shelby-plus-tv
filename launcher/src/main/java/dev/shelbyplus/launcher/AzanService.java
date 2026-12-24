@@ -54,7 +54,10 @@ public final class AzanService extends Service {
     static void stop(Context c){try{c.stopService(new Intent(c,AzanService.class));}catch(RuntimeException ignored){}}
 
     @Override public IBinder onBind(Intent intent){return null;}
-    @Override public int onStartCommand(Intent intent,int flags,int id){
+    private static volatile boolean running;
+    /** True while an azan is playing (the radio uses it to say why it paused). */
+    static boolean isRunning(){return running;}
+    @Override public int onStartCommand(Intent intent,int flags,int id){running=true;
         String key=intent==null?null:intent.getStringExtra(EXTRA_KEY),label=intent==null?null:intent.getStringExtra(EXTRA_LABEL);
         if(label==null)label="Solat";
         String zone=intent==null||intent.getStringExtra(EXTRA_ZONE)==null?"":intent.getStringExtra(EXTRA_ZONE);
@@ -123,7 +126,7 @@ public final class AzanService extends Service {
         if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.Q)startForeground(7,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
         else startForeground(7,notification);
     }
-    @Override public void onDestroy(){
+    @Override public void onDestroy(){running=false;
         current=null;handler.removeCallbacksAndMessages(null);release();
         if(focus!=null){AudioManager audio=(AudioManager)getSystemService(AUDIO_SERVICE);if(audio!=null)audio.abandonAudioFocusRequest(focus);focus=null;}
         super.onDestroy();

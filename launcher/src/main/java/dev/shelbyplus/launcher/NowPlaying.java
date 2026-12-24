@@ -101,6 +101,7 @@ final class NowPlaying extends LinearLayout {
 
     /** The session to show: playing first, else a paused one with a title; null when none or no access. */
     static MediaController pick(Activity activity){
+        MediaController radio=RadioService.controller(activity);if(radio!=null)return radio; // our own radio first
         MediaController pick=null;
         try{
             MediaSessionManager m=activity.getSystemService(MediaSessionManager.class);
