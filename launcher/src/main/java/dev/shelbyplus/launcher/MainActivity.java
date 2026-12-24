@@ -479,6 +479,19 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         t.weight=show?0:1;t.height=show?u(26):0;b.weight=show?1:0;spacerTop.setLayoutParams(t);spacerBottom.setLayoutParams(b);
         linkRows();
     }
+    /** Weather follows the prayer zone's main town; pick another town in the same zone (e.g. Kota Tinggi in JHR02). */
+    private void chooseWeatherTown(){
+        String zone=Prayers.zone(this);if(zone.isEmpty()){showZoneDialog();return;}
+        List<String> towns=WeatherInfo.towns(zone);List<String> names=new ArrayList<>();WeatherInfo.Place def=WeatherInfo.place(zone);
+        names.add("Ikut zon"+(def==null?"":" ("+def.name()+")"));names.addAll(towns);
+        new AlertDialog.Builder(this).setTitle("Bandar cuaca  ·  "+zone).setItems(names.toArray(new String[0]),(d,which)->{
+            if(which==0){Weather.clearTown(this);Weather.refresh(this,zone,this::updateClockAndPrayer);refreshSettings();toast("Cuaca ikut zon "+zone+".");return;}
+            String town=towns.get(which-1);toast("Mencari "+town+"…");
+            Weather.pickTown(this,zone,town,ok->{if(isFinishing()||isDestroyed())return;
+                if(ok){Weather.refresh(this,zone,this::updateClockAndPrayer);updateClockAndPrayer();refreshSettings();toast("Cuaca kini untuk "+town+".");}
+                else toast("Tak jumpa "+town+". Semak internet dan cuba lagi.");});
+        }).setNegativeButton("Batal",null).show();
+    }
     /** All of today's times, the Hijri date, and a way to change the zone. */
     private void showPrayerTimes(){
         Prayers.Snapshot snap=Prayers.snapshot(this);
@@ -492,7 +505,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     private void updateToday(String zone,Prayers.RamadanInfo ramadan,long now){
         if(today==null)return;
         Weather.Now w=zone.isEmpty()?null:Weather.cached(this,zone);
-        WeatherInfo.Place place=WeatherInfo.place(zone);
+        WeatherInfo.Place place=WeatherInfo.place(this,zone);
         setTextChanged(weatherLabel,"CUACA"+(place==null?"":"  ·  "+place.name().toUpperCase(MALAY)));
         if(w!=null&&w.fresh(now)){
             setTextChanged(weatherTemp,w.temp()+"°");setTextChanged(weatherCond,WeatherInfo.describe(w.code()));weatherSummary=w.temp()+"° "+WeatherInfo.describe(w.code());
@@ -1002,7 +1015,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         List<SettingsPanel.Category> out=new ArrayList<>();
         out.add(new SettingsPanel.Category("Waktu solat & Azan","azan",()->{
             List<SettingsPanel.Row> r=new ArrayList<>();Prayers.Snapshot snapshot=Prayers.snapshot(this);Set<String> enabled=preferences.azanPrayers();
-            WeatherInfo.Place place=WeatherInfo.place(snapshot.zone());
+            WeatherInfo.Place place=WeatherInfo.place(this,snapshot.zone());
             r.add(SettingsPanel.Row.of("Zon waktu solat",snapshot.zone().isEmpty()?"Belum dipilih":snapshot.zone()+(place==null?"":"  ·  "+place.name()),()->{closeSettings();showZoneDialog();}));
             r.add(SettingsPanel.Row.toggle("Azan",preferences.azan(),()->{preferences.azan(!preferences.azan());AzanScheduler.schedule(this);if(!preferences.azan())AzanService.stop(this);refreshSettings();}));
             r.add(SettingsPanel.Row.of("Waktu azan",enabled.size()==PrayerTimes.KEYS.length?"Semua 5 waktu":enabled.isEmpty()?"Tiada waktu dipilih":prayerNames(enabled),this::choosePrayers));
@@ -1033,6 +1046,8 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             r.add(SettingsPanel.Row.segment("Warna aksen",new String[]{"Ikut wallpaper","Lime shelby+"},preferences.accentFollows()?0:1,i->{preferences.accentFollows(i==0);applyAccent(wallpaperKey,Glass.current());refreshSettings();}));
             r.add(SettingsPanel.Row.toggle("Top Shelf (kad besar aplikasi di dok)",preferences.topShelf(),()->{preferences.topShelf(!preferences.topShelf());refreshSettings();}));
             r.add(SettingsPanel.Row.toggle("Skrin pembuka bila TV dihidupkan",preferences.bootSplash(),()->{preferences.bootSplash(!preferences.bootSplash());refreshSettings();}));
+            {String z=Prayers.zone(this);WeatherInfo.Place wp=WeatherInfo.place(this,z);
+            r.add(SettingsPanel.Row.of("Bandar cuaca",z.isEmpty()?"Pilih zon waktu solat dahulu":(wp==null?"—":wp.name())+"  ·  dalam zon "+z,this::chooseWeatherTown));}
             r.add(SettingsPanel.Row.toggle("Kesan cuaca (hujan, bintang malam)",preferences.weatherFx(),()->{preferences.weatherFx(!preferences.weatherFx());updateClockAndPrayer();refreshSettings();}));
             r.add(SettingsPanel.Row.of("Semak Teruskan menonton","Dari mana kad Teruskan menonton datang",this::watchDiagnostics));
             r.add(SettingsPanel.Row.toggle("Jam 24 jam",preferences.clock24(),()->{preferences.toggle("clock24");updateClockAndPrayer();refreshSettings();}));
