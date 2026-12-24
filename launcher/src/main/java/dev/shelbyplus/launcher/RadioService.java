@@ -54,7 +54,8 @@ public final class RadioService extends Service {
     static MediaController controller(Context c){MediaSession.Token t=token;if(t==null||current==null)return null;try{return new MediaController(c,t);}catch(RuntimeException e){return null;}}
     static void artwork(Bitmap b){art=b;}
 
-    static void play(Context c,RadioStations.Station s){send(c,new Intent(c,RadioService.class).setAction(ACTION_PLAY).putExtra("station",s.json().toString()));}
+    static void play(Context c,RadioStations.Station s){current=s;buffering=true;playing=false;error="";notifyChanged(); // Now Playing opens before the service starts
+        send(c,new Intent(c,RadioService.class).setAction(ACTION_PLAY).putExtra("station",s.json().toString()));}
     static void toggle(Context c){if(current!=null)send(c,new Intent(c,RadioService.class).setAction(ACTION_TOGGLE));}
     static void stop(Context c){if(current!=null)send(c,new Intent(c,RadioService.class).setAction(ACTION_STOP));}
     static void next(Context c,int dir){if(current!=null)send(c,new Intent(c,RadioService.class).setAction(dir>0?ACTION_NEXT:ACTION_PREV));}
