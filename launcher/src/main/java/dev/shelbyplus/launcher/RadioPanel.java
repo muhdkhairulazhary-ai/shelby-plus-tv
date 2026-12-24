@@ -69,7 +69,12 @@ final class RadioPanel {
         strip.setOnFocusChangeListener((v,f)->((Glass)v.getBackground()).focused(f));
         LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=u(8);panel.addView(strip,sp);nowStrip=strip;
         dialog.setContentView(root);
-        dialog.setOnKeyListener((d,key,e)->{if(e.getAction()==KeyEvent.ACTION_DOWN)moved=true;if(e.getAction()==KeyEvent.ACTION_DOWN&&key==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE){RadioService.toggle(activity);return true;}return false;});
+        dialog.setOnKeyListener((d,key,e)->{android.util.Log.i("ShelbyRadio","key "+key+" "+e.getAction()+" focus="+dialog.getCurrentFocus());if(e.getAction()==KeyEvent.ACTION_DOWN)moved=true;
+            // OK on a station plays it (handled here too, so it works whichever view swallows the key).
+            if((key==KeyEvent.KEYCODE_DPAD_CENTER||key==KeyEvent.KEYCODE_ENTER||key==KeyEvent.KEYCODE_NUMPAD_ENTER)&&dialog.getCurrentFocus() instanceof Tile){Tile t=(Tile)dialog.getCurrentFocus();
+                if(e.getAction()==KeyEvent.ACTION_DOWN){if(e.getRepeatCount()==1&&!t.longDone){t.longDone=true;t.performLongClick();}return true;} // held = favourite
+                if(e.getAction()==KeyEvent.ACTION_UP){if((e.getFlags()&KeyEvent.FLAG_CANCELED_LONG_PRESS)==0&&!t.longDone)play(t.s);t.longDone=false;return true;}}
+            if(if(e.getAction()==KeyEvent.ACTION_DOWN&&key==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE){RadioService.toggle(activity);return true;}return false;});
         dialog.setOnDismissListener(d->RadioService.unlisten(listener));
         RadioService.listen(listener);
         dialog.show();
@@ -127,7 +132,7 @@ final class RadioPanel {
 
     /** One station: logo (or a tinted mark), name, a line of detail, ★ when it is a favourite. */
     private final class Tile extends View {
-        final RadioStations.Station s;private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);private final int tint;
+        final RadioStations.Station s;boolean longDone;private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);private final int tint;
         Tile(RadioStations.Station s){super(activity);this.s=s;setFocusable(true);setContentDescription(s.name()+", "+s.subtitle());tint=RadioNowPlaying.colorFor(s.name());
             setOnClickListener(v->play(s));
             setOnLongClickListener(v->{boolean on=RadioFavourites.toggle(activity,s);Toast.makeText(activity,on?"★ "+s.name()+" ditambah ke Kegemaran":s.name()+" dibuang dari Kegemaran",Toast.LENGTH_SHORT).show();if(tab==0)render();else invalidate();return true;});
