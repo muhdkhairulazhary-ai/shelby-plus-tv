@@ -39,7 +39,7 @@ public final class AzanActivity extends Activity {
     static volatile boolean showing;
     private static final int WHITE=0xFFF2F4F3,MUTED=0xFF9AA5A7;
     private final Handler handler=new Handler(Looper.getMainLooper());
-    private float unit=1f;private boolean doa,countdown=true;private long doaUntil;private String label="";private boolean test;
+    private float unit=1f;private boolean doa,countdown=true;private long doaUntil;private String label="";private boolean test,berbuka;
     private TextView eyebrow,arabic,latin,meaning,count,chip,hint;private Steps steps;private Bars bars;private View chipBox;
     private AudioFocusRequest hold;private int shown=-1;
 
@@ -51,6 +51,8 @@ public final class AzanActivity extends Activity {
         AzanService.Playing p=AzanService.current();
         if(p==null){finish();return;}
         test="test".equals(p.key());label=test?"Azan":p.label();
+        // Maghrib in Ramadan: the screen greets the breaking of the fast (Mockup U).
+        berbuka=!test&&"maghrib".equals(p.key())&&Prayers.ramadan(this,System.currentTimeMillis()).active();
         build(p);
         // Keep the paused video paused through the doa; it resumes when this screen closes.
         if(AzanService.mediaWasPlaying()){
@@ -68,6 +70,7 @@ public final class AzanActivity extends Activity {
         LinearLayout col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);col.setGravity(Gravity.CENTER_HORIZONTAL);
         String when=Instant.ofEpochMilli(p.at()).atZone(PrayerTimes.ZONE).format(DateTimeFormatter.ofPattern("h:mm a",Locale.ENGLISH));
         eyebrow=text(test?"UJIAN AZAN":"MASUK WAKTU  ·  "+p.label().toUpperCase(new Locale("ms","MY"))+"  ·  "+when+(p.zone().isEmpty()?"":"  ·  "+p.zone()),13,MUTED,"sans-serif-medium",Typeface.NORMAL);eyebrow.setLetterSpacing(.22f);
+        if(berbuka){eyebrow.setText("SELAMAT BERBUKA PUASA  ·  MAGHRIB  ·  "+when+(p.zone().isEmpty()?"":"  ·  "+p.zone()));eyebrow.setTextColor(MainActivity.GOLD);}
         col.addView(eyebrow,new LinearLayout.LayoutParams(-1,-2));
         ImageView moon=new ImageView(this);moon.setImageBitmap(moon());LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(u(54),u(54));mp.topMargin=u(30);col.addView(moon,mp);
         arabic=text("",76,WHITE,"sans-serif",Typeface.NORMAL);arabic.setTextDirection(View.TEXT_DIRECTION_RTL);arabic.setLineSpacing(u(8),1f);arabic.setMaxLines(3);
@@ -112,7 +115,14 @@ public final class AzanActivity extends Activity {
         handler.postDelayed(this::tick,250);
     }
     private void showDoa(){
-        doa=true;doaUntil=System.currentTimeMillis()+12_000;
+        doa=true;doaUntil=System.currentTimeMillis()+(berbuka?25_000:12_000);
+        if(berbuka){
+            eyebrow.setText("SELAMAT BERBUKA PUASA  ·  DOA BERBUKA");eyebrow.setTextColor(MainActivity.GOLD);
+            arabic.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(46));arabic.setText(MainActivity.DOA_BERBUKA);
+            latin.setTypeface(Fonts.of("sans-serif-light",Typeface.NORMAL));latin.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(22));latin.setTextColor(0xFFF3E7C8);latin.setLineSpacing(u(6),1f);latin.setText(MainActivity.DOA_BERBUKA_MS);
+            meaning.setText("Selamat berbuka puasa");steps.set(AzanTiming.phrases(AzanService.fajr()).length,0,true);bars.setVisibility(View.GONE);
+            setChip("Tekan OK untuk "+(AzanService.mediaWasPlaying()?"sambung sekarang":"tutup"));hint.setText("BACK — kekal di sini");return;
+        }
         eyebrow.setText("SELESAI AZAN  ·  "+label.toUpperCase(new Locale("ms","MY"))+"  ·  DOA SELEPAS AZAN");
         arabic.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(44));arabic.setText(AzanTiming.DOA_ARABIC);
         latin.setTypeface(Fonts.of("sans-serif-light",Typeface.NORMAL));latin.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(20));latin.setTextColor(0xFFC9D0D1);latin.setLineSpacing(u(6),1f);latin.setText(AzanTiming.DOA_MEANING);
