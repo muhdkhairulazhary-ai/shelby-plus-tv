@@ -31,6 +31,9 @@ final class LauncherPreferences {
     /** Interface sounds: 0 off, 1 quiet (default), 2 normal. */
     int uiSound(){int v=preferences.getInt("uiSound",1);return v<0||v>2?1:v;}
     void uiSound(int v){preferences.edit().putInt("uiSound",v).commit();}
+    /** Tetapan shows everything (ADB Tools too); new installs start in the simple mode. */
+    boolean settingsAdvanced(){return preferences.getBoolean("settingsAdvanced",true);}
+    void settingsAdvanced(boolean on){preferences.edit().putBoolean("settingsAdvanced",on).commit();}
     boolean bootSplash(){return preferences.getBoolean("bootSplash",true);}
     void bootSplash(boolean on){preferences.edit().putBoolean("bootSplash",on).apply();}
     boolean footballRow(){return preferences.getBoolean("footballRow",false);}

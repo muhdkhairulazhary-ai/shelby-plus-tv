@@ -729,6 +729,19 @@ class NativeSmoke:
         self.shell("am", "start", "-W", "-n", COMPONENT)
         time.sleep(1.5)
 
+    def simple_settings_check(self):
+        # Fresh installs get the simple Tetapan (Mockup G): no ADB Tools until Tunjuk lanjutan is on.
+        self.key("KEYCODE_MENU", 1.5)
+        root = self.wait_for("Tetapan", "settings-simple")
+        labels = [(n.get("text") or "") + "|" + (n.get("content-desc") or "") for n in root.iter("node")]
+        if any("ADB Tools" in l for l in labels):
+            raise AssertionError("Simple mode should hide ADB Tools")
+        self.screenshot("settings-simple")
+        self.key("KEYCODE_BACK", 1.0)
+        self.shell("am", "start", "-n", COMPONENT, "--ez", "settingsadvanced", "true")
+        time.sleep(1.0)
+        self.report["simpleSettings"] = True
+
     def setup_checks(self):
         # First run on a fresh install: the setup wizard walks through its six steps.
         self.wait_for("Selamat datang ke Shelby+", "setup-welcome", timeout=30)
@@ -989,6 +1002,7 @@ class NativeSmoke:
         started = self.shell("am", "start", "-W", "-n", COMPONENT, timeout=40)
         (self.out / "start.txt").write_text(started, encoding="utf-8")
         self.setup_checks()
+        self.simple_settings_check()
         root = self.wait_for("Semua aplikasi", "home-ready", timeout=25)
         time.sleep(1.5)
         root = self.hierarchy("home-loaded")
@@ -1128,7 +1142,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.34.0", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.34.1", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:

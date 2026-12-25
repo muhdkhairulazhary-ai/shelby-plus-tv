@@ -121,7 +121,7 @@ public final class MainActivity extends Activity {
         maybeSplash(getIntent(),false);
         UiSound.init(this);
         // First run: the setup wizard (only on a fresh install; an update counts as already set up).
-        if(!preferences.setupDone()){if(freshInstall())handler.postDelayed(this::showSetup,900);else preferences.setupDone(true);}
+        if(!preferences.setupDone()){if(freshInstall()){preferences.settingsAdvanced(false);handler.postDelayed(this::showSetup,900);}else preferences.setupDone(true);}
         if(getIntent()!=null&&getIntent().getBooleanExtra("radio_now",false))handler.postDelayed(this::showRadioNow,600);
         IntentFilter filter=new IntentFilter();filter.addAction(Intent.ACTION_PACKAGE_ADDED);filter.addAction(Intent.ACTION_PACKAGE_REMOVED);filter.addAction(Intent.ACTION_PACKAGE_CHANGED);filter.addDataScheme("package");
         if(Build.VERSION.SDK_INT>=33)registerReceiver(packageChanges,filter,Context.RECEIVER_EXPORTED);else registerReceiver(packageChanges,filter);
@@ -175,6 +175,7 @@ public final class MainActivity extends Activity {
         if(intent!=null&&intent.hasExtra("ramadandemo")){Prayers.demoUntil=intent.getBooleanExtra("ramadandemo",false)?System.currentTimeMillis()+15*60_000L:0;handler.post(this::updateClockAndPrayer);}
         if(intent!=null&&intent.getBooleanExtra("berbukademo",false))handler.post(()->{if(azanOverlay==null)showAzanOverlay(new AzanService.Playing("maghrib-demo","Maghrib",System.currentTimeMillis(),Prayers.snapshot(this).zone()));});
         if(intent!=null&&intent.getBooleanExtra("setup",false))handler.post(this::showSetup);
+        if(intent!=null&&intent.hasExtra("settingsadvanced"))preferences.settingsAdvanced(intent.getBooleanExtra("settingsadvanced",true));
         if(intent!=null&&Intent.ACTION_MAIN.equals(intent.getAction())&&intent.hasCategory(Intent.CATEGORY_HOME)&&setup!=null&&setup.showing())setup.homePressed();
         String wall=intent==null?null:intent.getStringExtra("wallpaper");
         if(wall!=null&&HomeScene.builtIn(wall)){previewWall=wall;previewWallUntil=android.os.SystemClock.elapsedRealtime()+60_000;loadWallpaper();}
@@ -1220,7 +1221,8 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             for(int i=0;i<pages.size();i++){int page=i;r.add(new SettingsPanel.Row(pages.get(i).name(),summary[i],null,()->showTvSettings(page),pages.get(i).glyph()));}
             r.add(new SettingsPanel.Row("Menu tetapan Android","Tetapan asal TV",null,()->safeIntent(new Intent(Settings.ACTION_SETTINGS),"Tetapan TV tidak tersedia"),"tetapan"));
             return r;}));
-        out.add(new SettingsPanel.Category("ADB Tools","dev",this::adbRows));
+        // Simple mode (Mockup G): ADB Tools only with Tunjuk lanjutan on (Tentang).
+        if(preferences.settingsAdvanced())out.add(new SettingsPanel.Category("ADB Tools","dev",this::adbRows));
         out.add(new SettingsPanel.Category("Kemas kini","kemas",()->{
             List<SettingsPanel.Row> r=new ArrayList<>();r.add(SettingsPanel.Row.of("Kemas kini Shelby+",updateSummary(),this::runUpdate));return r;}));
         out.add(new SettingsPanel.Category("Tentang","tentang",()->{
@@ -1230,6 +1232,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             r.add(SettingsPanel.Row.of("Sumber data","JAKIM e-Solat · Open-Meteo · ESPN · TheSportsDB",null));
             r.add(SettingsPanel.Row.of("Kod sumber","github.com/muhdkhairulazhary-ai/shelby-plus-tv",null));
             r.add(SettingsPanel.Row.of("Persediaan semula","Zon, pasukan, wallpaper, butang Home, petua",()->{closeSettings();showSetup();}));
+            r.add(SettingsPanel.Row.toggle("Tunjuk tetapan lanjutan",preferences.settingsAdvanced(),()->{preferences.settingsAdvanced(!preferences.settingsAdvanced());closeSettings();handler.postDelayed(this::showSettings,250);}));
             return r;}));
         return out;
     }

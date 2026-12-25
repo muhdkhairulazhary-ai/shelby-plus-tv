@@ -39,7 +39,7 @@ final class ControlCenter extends FrameLayout {
         nowPlaying.onVisibilityChanged(()->{if(panel.findFocus()==null&&first!=null)first.requestFocus();});
 
         LinearLayout big=row();
-        Cell wifi=wide("wifi","Wi-Fi",()->{TvParse.WifiStatus w=tv.wifi();String net=TvHub.network(activity);return new Object[]{!net.startsWith("Tidak"),w!=null&&w.enabled()&&w.ssid()!=null&&!w.ssid().isEmpty()?w.ssid():net};},()->host.tvPage(0));
+        Cell wifi=wide("wifi","Wi-Fi",()->{TvParse.WifiStatus w=tv.wifi();String net=TvHub.network(activity);return new Object[]{!net.startsWith("Tidak"),w!=null&&w.enabled()&&w.ssid()!=null&&!w.ssid().isEmpty()?w.ssid():net.startsWith("Tidak")?net:"Bersambung"};},()->host.tvPage(0));
         Cell bt=wide("bluetooth","Bluetooth",()->{Boolean on=tv.bluetoothOn();List<String[]> p=tv.paired();return new Object[]{on!=null&&on,on==null?"Tidak tersedia":!on?"Mati":p!=null&&!p.isEmpty()?p.get(0)[0]:"Hidup"};},()->host.tvPage(2));
         big.addView(wifi,weighted(0));big.addView(bt,weighted(u(10)));panel.addView(big,new LinearLayout.LayoutParams(-1,u(62)));first=wifi;
 
