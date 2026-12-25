@@ -97,9 +97,7 @@ final class Glass extends Drawable {
         PATH.reset();PATH.addRoundRect(r,corner,corner,Path.Direction.CW);canvas.save();canvas.clipPath(PATH);
         LIQ.setStyle(Paint.Style.FILL);
         LIQ.setShader(new LinearGradient(0,r.top,0,r.bottom,new int[]{0x14FFFFFF,0x05FFFFFF,0x00FFFFFF,0x08FFFFFF},new float[]{0,.35f,.7f,1},Shader.TileMode.CLAMP));canvas.drawRect(r,LIQ);
-        float band=Math.min(h*.22f,Math.max(hairline*8,corner*.9f)),inset=Math.min(w*.1f,corner*1.2f+hairline*4);
-        LIQ.setShader(new LinearGradient(0,r.top,0,r.top+band,0x0AFFFFFF,0x00FFFFFF,Shader.TileMode.CLAMP));
-        canvas.drawRoundRect(r.left+inset,r.top+hairline*.5f,r.right-inset,r.top+band,band,band,LIQ);
+        // (No separate top light band any more: on big panels it read as a cut-off bar.)
         canvas.restore();
         float sw=focused?Math.max(2f,hairline*2.5f):Math.max(1f,hairline*1.1f),i=sw/2;
         LIQ.setStyle(Paint.Style.STROKE);LIQ.setStrokeWidth(sw);
