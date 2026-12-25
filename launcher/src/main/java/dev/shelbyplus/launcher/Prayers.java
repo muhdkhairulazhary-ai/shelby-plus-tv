@@ -102,7 +102,23 @@ public final class Prayers {
     }
     /** Ramadan state from the real JAKIM cache; the countdown before Ramadan is an estimate. */
     public record RamadanInfo(boolean active,int day,int year,int daysUntil,float progress,long imsak,long berbuka,String zone) {}
+    /** Today's Imsak, Subuh, Maghrib (berbuka) and Isyak for the Ramadan row; 0 when unknown. */
+    public record RamadanDay(long imsak,long subuh,long berbuka,long isyak) {}
+    public static RamadanDay ramadanDay(Context c,long now){
+        Cache saved=load(c);PrayerTimes.Day today=PrayerTimes.today(saved.days(),now);if(today==null)return new RamadanDay(0,0,0,0);
+        try{List<PrayerTimes.Event> e=PrayerTimes.events(today);long subuh=e.get(0).epochMillis();long imsak=today.imsakMillis()>0?today.imsakMillis():subuh-10*60_000L;
+            return new RamadanDay(imsak,subuh,e.get(3).epochMillis(),e.get(4).epochMillis());}catch(RuntimeException ex){return new RamadanDay(0,0,0,0);}
+    }
+    /** Preview of Ramadan mode (emulator check and a look before Ramadan): until this time, Home acts as if it were Ramadan day 12. */
+    static volatile long demoUntil;
+    private static RamadanInfo demo(Context c,long now){
+        RamadanDay d=ramadanDay(c,now);
+        long berbuka=d.berbuka()>now?d.berbuka():now+(2*3600+14*60)*1000L;
+        long imsak=d.imsak()>now?d.imsak():d.imsak()>0?d.imsak()+86_400_000L:now+12*3_600_000L;
+        return new RamadanInfo(true,12,1448,0,12/30f,imsak,berbuka,load(c).zone());
+    }
     public static RamadanInfo ramadan(Context c,long now){
+        if(now<demoUntil)return demo(c,now);
         Cache saved=load(c);PrayerTimes.Day today=PrayerTimes.today(saved.days(),now);
         Hijri.Date h=today==null?null:Hijri.parse(today.hijri());
         if(h==null)return new RamadanInfo(false,0,0,-1,0,0,0,saved.zone());

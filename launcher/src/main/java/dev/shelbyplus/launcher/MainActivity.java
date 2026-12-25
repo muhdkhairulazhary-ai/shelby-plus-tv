@@ -90,7 +90,8 @@ public final class MainActivity extends Activity {
     private MiniPlayer miniPlayer;
     private String wallpaperKey="";private int wallpaperVersion=-1;private int moonDay;
     private FootballPanel football;private SetupWizard setup;
-    private PrayerChips chips;
+    private PrayerChips chips;private MosqueArt heroArt;private RamadanBar ramadanProgress;private LinearLayout ramadanRow;private final TextView[] ramadanTimes=new TextView[4];private boolean ramadanOn;
+    static final int GOLD=0xFFFCD34D;
     private final List<AppsCatalog.App> apps=new ArrayList<>();
     private List<AppsCatalog.App> dockApps=new ArrayList<>();
     private View clockSaver;private TextView saverClock,saverDate,saverPrayer;private long lastInput=android.os.SystemClock.elapsedRealtime(),saverMoved;
@@ -170,6 +171,9 @@ public final class MainActivity extends Activity {
         if(intent!=null&&intent.getBooleanExtra("mediademo",false))mediaDemo();
         if(intent!=null&&intent.getBooleanExtra("radio_now",false))handler.post(this::showRadioNow);
         if(intent!=null&&intent.getBooleanExtra("radio",false))handler.post(this::showRadio);
+        // Ramadan preview (emulator check, and a look before Ramadan): --ez ramadandemo true|false, --ez berbukademo true.
+        if(intent!=null&&intent.hasExtra("ramadandemo")){Prayers.demoUntil=intent.getBooleanExtra("ramadandemo",false)?System.currentTimeMillis()+15*60_000L:0;handler.post(this::updateClockAndPrayer);}
+        if(intent!=null&&intent.getBooleanExtra("berbukademo",false))handler.post(()->{if(azanOverlay==null)showAzanOverlay(new AzanService.Playing("maghrib-demo","Maghrib",System.currentTimeMillis(),Prayers.snapshot(this).zone()));});
         if(intent!=null&&intent.getBooleanExtra("setup",false))handler.post(this::showSetup);
         if(intent!=null&&Intent.ACTION_MAIN.equals(intent.getAction())&&intent.hasCategory(Intent.CATEGORY_HOME)&&setup!=null&&setup.showing())setup.homePressed();
         String wall=intent==null?null:intent.getStringExtra("wallpaper");
@@ -297,11 +301,12 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         // Hero (next prayer, or Berbuka/Imsak in Ramadan) and the "Hari ini" card.
         heroRow=horizontal();heroRow.setGravity(Gravity.TOP);heroRow.setClipChildren(false);LinearLayout.LayoutParams hp=lp(-1,-2);hp.topMargin=u(22);
         FrameLayout heroWrap=new FrameLayout(this);heroWrap.setClipChildren(false);heroWrap.addView(heroRow,new FrameLayout.LayoutParams(-1,-2));home.addView(heroWrap,hp);heroWrapRow=heroWrap;
+        ramadanRow=buildRamadanRow();ramadanRow.setVisibility(View.GONE);LinearLayout.LayoutParams rrp=lp(-1,u(50));rrp.topMargin=u(16);home.addView(ramadanRow,rrp);
         shelf=new TopShelf(this,unit);shelf.setVisibility(View.GONE);heroWrap.addView(shelf,new FrameLayout.LayoutParams(-1,-1));
         // Widgets on the desktop: frosted glass cards, all the same height.
         FrameLayout heroCard=new FrameLayout(this);heroCard.setClipChildren(false);heroCard.setBackground(new Glass(heroCard,u(24),Math.max(1,u(1))));heroRow.addView(heroCard,new LinearLayout.LayoutParams(0,-1,1));
         LinearLayout hero=vertical();hero.setClipChildren(false);hero.setPadding(u(26),u(18),u(26),u(16));
-        MosqueArt art=new MosqueArt(this);heroCard.addView(art,new FrameLayout.LayoutParams(-1,-1));heroCard.addView(hero,new FrameLayout.LayoutParams(-1,-2));
+        MosqueArt art=new MosqueArt(this);heroArt=art;heroCard.addView(art,new FrameLayout.LayoutParams(-1,-1));heroCard.addView(hero,new FrameLayout.LayoutParams(-1,-2));
         LinearLayout eyebrowRow=horizontal();heroGlyph=new WeatherIcon(this);heroGlyph.set("sun",true);eyebrowRow.addView(heroGlyph,lp(u(22),u(22)));
         heroEyebrow=utext("",12,0xD9E6EBEE);heroEyebrow.setLetterSpacing(.12f);heroEyebrow.setTypeface(face("sans-serif-medium"));LinearLayout.LayoutParams ep=lp(-2,-2);ep.leftMargin=u(10);eyebrowRow.addView(heroEyebrow,ep);hero.addView(eyebrowRow);
         heroTitle=utext("",64,WHITE);heroTitle.setTypeface(face("sans-serif-thin"));heroTitle.setLetterSpacing(-.02f);heroTitle.setMaxLines(1);
@@ -311,7 +316,8 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         heroLeft=Accent.tint(utext("",24,Accent.color));heroLeft.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);LinearLayout.LayoutParams lpl=lp(-2,-2);lpl.leftMargin=u(16);heroMeta.addView(heroLeft,lpl);
         LinearLayout.LayoutParams mp=lp(-2,-2);mp.topMargin=u(4);hero.addView(heroMeta,mp);
         heroRule=null;art.anchor=null;
-        chips=new PrayerChips(this);chips.setId(View.generateViewId());chips.setFocusable(true);chips.setFocusableInTouchMode(true);chips.setContentDescription("Waktu solat. Tekan OK untuk lihat semua waktu.");chips.setOnClickListener(v->showPrayerTimes());
+        ramadanProgress=new RamadanBar(this);ramadanProgress.setVisibility(View.GONE);LinearLayout.LayoutParams rpp=lp(-1,u(40));rpp.topMargin=u(14);rpp.rightMargin=u(120);hero.addView(ramadanProgress,rpp);
+        chips=new PrayerChips(this);chips.setId(View.generateViewId());chips.setFocusable(true);chips.setFocusableInTouchMode(true);chips.setContentDescription("Waktu solat. Tekan OK untuk lihat semua waktu.");chips.setOnClickListener(v->{if(ramadanOn)showRamadanSheet();else showPrayerTimes();});
         LinearLayout.LayoutParams cp=lp(-2,u(40));cp.topMargin=u(18);hero.addView(chips,cp);
         football=new FootballPanel(this,compact,unit);
         View team=football.teamWidget();LinearLayout.LayoutParams tw=lp(u(330),-1);tw.leftMargin=u(18);heroRow.addView(team,tw);
@@ -453,6 +459,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         else if(ramadan.active()&&ramadan.berbuka()>nowMs)setTextChanged(barPrayer,"● Berbuka "+Instant.ofEpochMilli(ramadan.berbuka()).atZone(PrayerTimes.ZONE).format(DateTimeFormatter.ofPattern(preferences.clock24()?"HH:mm":"h:mm",Locale.ENGLISH)));
         else setTextChanged(barPrayer,"");
         chips.snapshot=snapshot;chips.requestLayout();chips.invalidate();
+        applyRamadan(ramadan,nowMs);
         updateToday(zone,ramadan,nowMs);
         boolean status=barPrayer.length()>0||barWeather.getVisibility()==View.VISIBLE;if(barSep1.getVisibility()!=(status?View.VISIBLE:View.GONE))barSep1.setVisibility(status?View.VISIBLE:View.GONE);
     }
@@ -483,7 +490,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         if(heroWrapRow==null)return;boolean show=on&&!watchCards.isEmpty();if(show==homeExpanded&&watchSection.getVisibility()==(show?View.VISIBLE:View.GONE))return;homeExpanded=show;
         if(!preferences.reducedMotion())android.transition.TransitionManager.beginDelayedTransition(home,new android.transition.AutoTransition().setDuration(280));
         heroWrapRow.setVisibility(show?View.GONE:View.VISIBLE);summaryLine.setVisibility(show?View.VISIBLE:View.GONE);watchSection.setVisibility(show?View.VISIBLE:View.GONE);
-        hintView.setVisibility(!show&&!watchCards.isEmpty()?View.VISIBLE:View.GONE);
+        hintView.setVisibility(!show&&!watchCards.isEmpty()?View.VISIBLE:View.GONE);syncRamadanRow();
         LinearLayout.LayoutParams t=(LinearLayout.LayoutParams)spacerTop.getLayoutParams(),b=(LinearLayout.LayoutParams)spacerBottom.getLayoutParams();
         t.weight=show?0:1;t.height=show?u(26):0;b.weight=show?1:0;spacerTop.setLayoutParams(t);spacerBottom.setLayoutParams(b);
         linkRows();
@@ -611,7 +618,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         LinearLayout.LayoutParams hp=(LinearLayout.LayoutParams)heroWrapRow.getLayoutParams();hp.topMargin=u(compactHome?12:22);heroWrapRow.setLayoutParams(hp);
         LinearLayout.LayoutParams cp=(LinearLayout.LayoutParams)chips.getLayoutParams();cp.topMargin=u(compactHome?10:18);chips.setLayoutParams(cp);
         // Fewer rows: with Teruskan menonton showing, the league pills step aside (the JDT widget stays on top).
-        applyFootballRow();
+        applyFootballRow();syncRamadanRow();
     }
     /** The league row is off unless the owner turns it on (Pusat Bola opens from the team card). */
     private void applyFootballRow(){
@@ -901,6 +908,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         if(settingsPanel!=null)closeSettings();
         home.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         boolean test="test".equals(playing.key());
+        if(!test&&playing.key()!=null&&playing.key().startsWith("maghrib")&&Prayers.ramadan(this,System.currentTimeMillis()).active()){showBerbuka(playing);return;}
         LinearLayout box=vertical();box.setGravity(Gravity.CENTER);box.setBackgroundColor(0xEB0B0F12);box.setFocusable(true);box.setFocusableInTouchMode(true);
         TextView eyebrow=label(test?"UJIAN AZAN":"MASUK WAKTU");eyebrow.setTextColor(Accent.color);eyebrow.setTextSize(12);eyebrow.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(eyebrow);spacer(box,18);
         TextView name=text(test?"Azan":playing.label(),compact?64:80,WHITE);name.setTypeface(face("sans-serif-thin"));name.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(name);spacer(box,14);
@@ -917,6 +925,96 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         azanOverlay=box;root.addView(box,new FrameLayout.LayoutParams(-1,-1));
         if(!preferences.reducedMotion()){box.setAlpha(0);box.animate().alpha(1).setDuration(300).start();}
         box.requestFocus();
+    }
+    /** Maghrib in Ramadan (Mockup U): "Selamat berbuka puasa" with the doa, while the azan plays. */
+    private void showBerbuka(AzanService.Playing playing){
+        boolean demo=playing.key().endsWith("-demo");
+        LinearLayout box=vertical();box.setGravity(Gravity.CENTER);box.setFocusable(true);box.setFocusableInTouchMode(true);
+        android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setGradientType(android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT);
+        bg.setColors(new int[]{0xF26B3410,0xF2281405,0xF7050301});bg.setGradientCenter(.5f,.36f);bg.setGradientRadius(Math.max(1,root.getWidth())*.62f);box.setBackground(bg);
+        Crescent moon=new Crescent(this);box.addView(moon,lp(u(120),u(120)));spacer(box,22);
+        String when=Instant.ofEpochMilli(playing.at()).atZone(PrayerTimes.ZONE).format(DateTimeFormatter.ofPattern(preferences.clock24()?"HH:mm":"h:mm a",Locale.ENGLISH));
+        TextView eyebrow=utext(("MAGHRIB  ·  "+when+(playing.zone().isEmpty()?"":"  ·  "+playing.zone())).toUpperCase(MALAY),15,GOLD);eyebrow.setLetterSpacing(.2f);eyebrow.setTypeface(face("sans-serif-medium"));eyebrow.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(eyebrow);spacer(box,10);
+        TextView title=utext("Selamat berbuka puasa",72,WHITE);title.setTypeface(face("sans-serif-medium"));title.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(title);spacer(box,26);
+        TextView doa=utext(DOA_BERBUKA,36,0xFFFFF8E1);doa.setGravity(Gravity.CENTER_HORIZONTAL);doa.setTextDirection(View.TEXT_DIRECTION_RTL);box.addView(doa);spacer(box,12);
+        TextView meaning=utext(DOA_BERBUKA_MS,19,0xC8FFFFFF);meaning.setGravity(Gravity.CENTER_HORIZONTAL);LinearLayout.LayoutParams mlp=lp(u(1100),-2);box.addView(meaning,mlp);spacer(box,40);
+        TextView hint=utext("OK atau BACK untuk tutup"+(demo?"":" dan hentikan azan"),15,0x99FFFFFF);hint.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(hint);
+        box.setContentDescription("Selamat berbuka puasa. "+DOA_BERBUKA_MS+" Tekan OK atau BACK untuk tutup.");
+        Runnable close=()->{if(demo)hideAzanOverlay();else AzanService.stop(this);};
+        box.setOnKeyListener((v,key,event)->{
+            if(key==KeyEvent.KEYCODE_VOLUME_UP||key==KeyEvent.KEYCODE_VOLUME_DOWN||key==KeyEvent.KEYCODE_VOLUME_MUTE)return false;
+            if(event.getAction()==KeyEvent.ACTION_UP&&(key==KeyEvent.KEYCODE_DPAD_CENTER||key==KeyEvent.KEYCODE_ENTER||key==KeyEvent.KEYCODE_BACK))close.run();
+            return true;
+        });
+        box.setOnClickListener(v->close.run());
+        azanOverlay=box;root.addView(box,new FrameLayout.LayoutParams(-1,-1));
+        if(!preferences.reducedMotion()){box.setAlpha(0);box.animate().alpha(1).setDuration(400).start();}
+        box.requestFocus();
+    }
+    static final String DOA_BERBUKA="اللَّهُمَّ لَكَ صُمْتُ وَبِكَ آمَنْتُ وَعَلَى رِزْقِكَ أَفْطَرْتُ";
+    static final String DOA_BERBUKA_MS="\"Ya Allah, kerana-Mu aku berpuasa, dengan-Mu aku beriman, dan dengan rezeki-Mu aku berbuka.\"";
+    static final String NIAT_PUASA="نَوَيْتُ صَوْمَ غَدٍ عَنْ أَدَاءِ فَرْضِ شَهْرِ رَمَضَانَ هَذِهِ السَّنَةِ لِلّٰهِ تَعَالَى";
+    static final String NIAT_PUASA_MS="\"Sahaja aku berpuasa esok hari bagi menunaikan fardu Ramadan tahun ini kerana Allah Taala.\"";
+
+    // ---------- Ramadan mode (Mockup T) ----------
+    /** IMSAK · SUBUH · BERBUKA · ISYAK & TARAWIH, under the cards, only in Ramadan. */
+    private LinearLayout buildRamadanRow(){
+        LinearLayout row=horizontal();row.setGravity(Gravity.CENTER_VERTICAL);row.setClipChildren(false);
+        String[] keys={"IMSAK","SUBUH","BERBUKA","ISYAK & TARAWIH"};
+        for(int i=0;i<keys.length;i++){
+            LinearLayout pill=horizontal();pill.setGravity(Gravity.CENTER_VERTICAL);pill.setPadding(u(22),0,u(22),0);pill.setBackground(new Glass(pill,u(25),Math.max(1,u(1))).round());
+            TextView k=utext(keys[i],12,0xB3E6EBEE);k.setLetterSpacing(.14f);k.setTypeface(face("sans-serif-medium"));pill.addView(k);
+            TextView t=utext("—",19,i==2?GOLD:WHITE);t.setTypeface(face("sans-serif-medium"));LinearLayout.LayoutParams tl=lp(-2,-2);tl.leftMargin=u(12);pill.addView(t,tl);ramadanTimes[i]=t;
+            LinearLayout.LayoutParams pl=lp(-2,-1);if(i>0)pl.leftMargin=u(14);row.addView(pill,pl);
+        }
+        return row;
+    }
+    private void syncRamadanRow(){if(ramadanRow==null)return;int v=ramadanOn&&!homeExpanded&&!homeCompact?View.VISIBLE:View.GONE;if(ramadanRow.getVisibility()!=v)ramadanRow.setVisibility(v);}
+    private void applyRamadan(Prayers.RamadanInfo ramadan,long now){
+        boolean on=ramadan.active();
+        if(on!=ramadanOn){ramadanOn=on;heroArt.ramadan=on;heroArt.invalidate();ramadanProgress.setVisibility(on?View.VISIBLE:View.GONE);syncRamadanRow();
+            heroEyebrow.setTextColor(on?GOLD:0xD9E6EBEE);if(!on)heroLeft.setTextColor(Accent.color);chips.requestLayout();chips.invalidate();}
+        if(!on)return;
+        heroLeft.setTextColor(GOLD);
+        Prayers.RamadanDay d=Prayers.ramadanDay(this,now);String fmt=preferences.clock24()?"HH:mm":"h:mm a";
+        long[] at={d.imsak(),d.subuh(),ramadan.berbuka()>0?ramadan.berbuka():d.berbuka(),d.isyak()};
+        for(int i=0;i<4;i++)setTextChanged(ramadanTimes[i],at[i]>0?Instant.ofEpochMilli(at[i]).atZone(PrayerTimes.ZONE).format(DateTimeFormatter.ofPattern(fmt,Locale.ENGLISH)):"—");
+        ramadanProgress.set(ramadan.day(),at[0]>0?"Imsak "+ramadanTimes[0].getText():"",at[2]>0?"Maghrib "+ramadanTimes[2].getText():"");
+    }
+    /** Chips in Ramadan: today's times, the doa berbuka and the niat. */
+    private void showRamadanSheet(){
+        Prayers.RamadanInfo r=Prayers.ramadan(this,System.currentTimeMillis());
+        LinearLayout box=vertical();
+        TextView times=text("Imsak "+ramadanTimes[0].getText()+"   ·   Subuh "+ramadanTimes[1].getText()+"   ·   Berbuka "+ramadanTimes[2].getText()+"   ·   Isyak "+ramadanTimes[3].getText(),17,MUTED);box.addView(times);spacer(box,22);
+        String[][] texts={{"DOA BERBUKA PUASA",DOA_BERBUKA,DOA_BERBUKA_MS},{"NIAT PUASA RAMADAN",NIAT_PUASA,NIAT_PUASA_MS}};
+        for(String[] t:texts){TextView k=text(t[0],12,GOLD);k.setLetterSpacing(.16f);box.addView(k);spacer(box,8);
+            TextView ar=text(t[1],28,WHITE);ar.setTextDirection(View.TEXT_DIRECTION_RTL);ar.setGravity(Gravity.END);box.addView(ar,lp(-1,-2));spacer(box,6);
+            TextView ms=text(t[2],16,0xC8FFFFFF);box.addView(ms);spacer(box,20);}
+        new Sheet.Builder(this).setTitle("Ramadan "+r.year()+"  ·  Hari ke-"+r.day()).setView(box).setNeutralButton("Semua waktu solat",(d,w)->showPrayerTimes()).setPositiveButton("Tutup",null).show();
+    }
+    /** Day N of 30 with Imsak on the left and Maghrib on the right (gold, like the Ramadan accent). */
+    private final class RamadanBar extends View {
+        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);private int day;private String left="",right="";
+        RamadanBar(Context c){super(c);setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);}
+        void set(int day,String left,String right){if(day==this.day&&left.equals(this.left)&&right.equals(this.right))return;this.day=day;this.left=left;this.right=right;invalidate();}
+        @Override protected void onDraw(Canvas c){
+            float w=getWidth(),bh=u(7);p.setStyle(Paint.Style.FILL);p.setShader(null);
+            p.setColor(0x24FFFFFF);c.drawRoundRect(0,0,w,bh,bh/2,bh/2,p);
+            float f=Math.max(.02f,Math.min(1f,day/30f));p.setShader(new android.graphics.LinearGradient(0,0,w*f,0,0xFFFBBF24,0xFFF59E0B,android.graphics.Shader.TileMode.CLAMP));c.drawRoundRect(0,0,w*f,bh,bh/2,bh/2,p);p.setShader(null);
+            p.setColor(0xA6FFFFFF);p.setTextSize(u(14));p.setTypeface(face("sans-serif"));float y=bh+u(24);
+            p.setTextAlign(Paint.Align.LEFT);c.drawText(left,0,y,p);p.setTextAlign(Paint.Align.CENTER);c.drawText(day+" / 30 hari",w/2,y,p);p.setTextAlign(Paint.Align.RIGHT);c.drawText(right,w,y,p);p.setTextAlign(Paint.Align.LEFT);
+        }
+    }
+    /** A gold crescent with a soft glow (original drawing). */
+    private final class Crescent extends View {
+        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        Crescent(Context c){super(c);setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);}
+        @Override protected void onDraw(Canvas c){
+            float w=getWidth(),h=getHeight(),r=Math.min(w,h)*.42f,cx=w/2,cy=h/2;
+            p.setShader(new android.graphics.RadialGradient(cx,cy,r*1.25f,new int[]{0x66FBBF24,0x00FBBF24},null,android.graphics.Shader.TileMode.CLAMP));c.drawCircle(cx,cy,r*1.25f,p);p.setShader(null);
+            Path moon=new Path();moon.addCircle(cx,cy,r,Path.Direction.CW);Path cut=new Path();cut.addCircle(cx+r*.42f,cy-r*.22f,r*.86f,Path.Direction.CW);moon.op(cut,Path.Op.DIFFERENCE);
+            p.setColor(0xFFFDE68A);c.drawPath(moon,p);
+        }
     }
     private void hideAzanOverlay(){
         if(azanOverlay==null)return;root.removeView(azanOverlay);azanOverlay=null;
@@ -1673,7 +1771,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             for(Prayers.Time t:snapshot.times())out.add(t.label()+" "+(preferences.clock24()?Instant.ofEpochMilli(t.epochMillis()).atZone(PrayerTimes.ZONE).format(DateTimeFormatter.ofPattern("HH:mm",Locale.ROOT)):t.display().replace(" AM","").replace(" PM","")));
             return out;
         }
-        private String label(){boolean empty=snapshot==null||snapshot.times()==null||snapshot.times().isEmpty();return empty?(snapshot!=null&&!snapshot.zone().isEmpty()?"Kemas kini jadual":"Pilih zon waktu solat"):"Lihat waktu solat";}
+        private String label(){boolean empty=snapshot==null||snapshot.times()==null||snapshot.times().isEmpty();if(ramadanOn&&!empty)return "Waktu & doa Ramadan";return empty?(snapshot!=null&&!snapshot.zone().isEmpty()?"Kemas kini jadual":"Pilih zon waktu solat"):"Lihat waktu solat";}
         /** A pill button: clock glyph, label, chevron; white with dark text when focused, like tvOS. */
         @Override protected void onMeasure(int ws,int hs){paint.setTextSize(u(16));paint.setTypeface(face("sans-serif-medium"));int w=Math.round(paint.measureText(label())+u(16+18+10+14+18));setMeasuredDimension(resolveSize(w,ws),resolveSize(u(40),hs));}
         private String measured="";
@@ -1695,7 +1793,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
      * Drawn from simple shapes (original art); it stands on {@link #anchor}, the rule above the prayer times.
      */
     private final class MosqueArt extends View {
-        View anchor;private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        View anchor;boolean ramadan;private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         MosqueArt(Context c){super(c);setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);}
         /** Takes no room of its own: the card's size comes from its text, the art just fills it. */
         @Override protected void onMeasure(int w,int h){setMeasuredDimension(resolveSize(0,w),resolveSize(0,h));}
@@ -1705,8 +1803,10 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             float r=u(24);Path clip=new Path();clip.addRoundRect(new RectF(0,0,w,h),r,r,Path.Direction.CW);c.save();c.clipPath(clip);
             float cx=w*.74f,size=Math.min(base*.86f,w*.25f);
             // Dusk glow behind the domes. (Opaque paint: the windows below leave a low alpha behind.)
-            p.setColor(0xFF000000);p.setStyle(Paint.Style.FILL);p.setShader(new android.graphics.RadialGradient(cx,base-size*.42f,size*1.25f,new int[]{0xB08E70E0,0x58684FC0,0x00000000},new float[]{0,.45f,1},android.graphics.Shader.TileMode.CLAMP));
+            p.setColor(0xFF000000);p.setStyle(Paint.Style.FILL);p.setShader(new android.graphics.RadialGradient(cx,base-size*.42f,size*1.25f,ramadan?new int[]{0xB0F59E0B,0x5CB45309,0x00000000}:new int[]{0xB08E70E0,0x58684FC0,0x00000000},new float[]{0,.45f,1},android.graphics.Shader.TileMode.CLAMP));
             c.drawRect(0,0,w,base,p);
+            if(ramadan){ // a gold crescent over the mosque in Ramadan
+                float mr=size*.17f,mx=cx+size*.66f,my=base-size*1.12f;p.setShader(null);Path moon=new Path();moon.addCircle(mx,my,mr,Path.Direction.CW);Path cut=new Path();cut.addCircle(mx+mr*.42f,my-mr*.22f,mr*.86f,Path.Direction.CW);moon.op(cut,Path.Op.DIFFERENCE);p.setColor(0xFFFDE68A);c.drawPath(moon,p);}
             // Silhouette: a horizontal gradient fill fades it in toward the right, away from the clock.
             p.setShader(new android.graphics.LinearGradient(w*.56f,0,w*.70f,0,0x00080A16,0xFF080A16,android.graphics.Shader.TileMode.CLAMP));p.setColor(0xFF000000);
             float dr=size*.26f,drum=size*.30f;

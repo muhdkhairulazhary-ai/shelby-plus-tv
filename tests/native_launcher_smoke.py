@@ -759,6 +759,23 @@ class NativeSmoke:
         self.key("KEYCODE_DPAD_CENTER", 1.5)  # Mula guna Shelby+
         self.report["setup"] = {"completed": True}
 
+    def ramadan_checks(self):
+        # Ramadan mode preview: Home as on day 12 (real JAKIM times where known), then the berbuka screen.
+        self.shell("am", "start", "-n", COMPONENT, "--ez", "ramadandemo", "true")
+        time.sleep(2.0)
+        root = self.wait_for("Berbuka", "ramadan-home", timeout=12)
+        if not any("RAMADAN" in (n.get("text") or "") for n in root.iter("node")):
+            raise AssertionError("Ramadan preview did not show the Ramadan eyebrow")
+        self.screenshot("ramadan-home")
+        self.shell("am", "start", "-n", COMPONENT, "--ez", "berbukademo", "true")
+        self.wait_for("Selamat berbuka puasa", "ramadan-berbuka", timeout=12)
+        time.sleep(0.8)
+        self.screenshot("ramadan-berbuka")
+        self.key("KEYCODE_BACK", 1.0)
+        self.shell("am", "start", "-n", COMPONENT, "--ez", "ramadandemo", "false")
+        time.sleep(1.5)
+        self.report["ramadan"] = {"preview": True}
+
     def radio_checks(self):
         # Radio panel opens from the launcher; playing depends on the emulator's network, so that part is soft.
         self.shell("am", "start", "-n", COMPONENT, "--ez", "radio", "true")
@@ -1082,6 +1099,7 @@ class NativeSmoke:
         if self.args.zone:
             self.configure_prayer()
         self.radio_checks()
+        self.ramadan_checks()
         self.rest_screen_checks()
         self.resumed()
         if self.shell("pidof", PACKAGE) != initial_pid:
@@ -1110,7 +1128,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.33.2", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.34.0", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:
