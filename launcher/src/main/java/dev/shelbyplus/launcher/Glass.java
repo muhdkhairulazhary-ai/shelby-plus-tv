@@ -73,7 +73,7 @@ final class Glass extends Drawable {
     }
 
     private final View host;private final float radius;private final float hairline;
-    private boolean focused,round,bar;private int tint=0x591A2226;
+    private boolean focused,round,bar;private int tint=0x8C0B1220; // deep navy, like the mockups (was a light grey that turned milky on bright wallpaper)
     Glass(View host,float radius,float hairline){this.host=host;this.radius=radius;this.hairline=hairline;HOSTS.add(host);}
     Glass round(){round=true;return this;}
     /** Edge-to-edge strip (the menu bar): no outline, a hairline along the bottom. */
@@ -96,15 +96,15 @@ final class Glass extends Drawable {
         float w=r.width(),h=r.height();if(w<=0||h<=0)return;
         PATH.reset();PATH.addRoundRect(r,corner,corner,Path.Direction.CW);canvas.save();canvas.clipPath(PATH);
         LIQ.setStyle(Paint.Style.FILL);
-        LIQ.setShader(new LinearGradient(0,r.top,0,r.bottom,new int[]{0x26FFFFFF,0x08FFFFFF,0x00FFFFFF,0x0FFFFFFF},new float[]{0,.35f,.7f,1},Shader.TileMode.CLAMP));canvas.drawRect(r,LIQ);
+        LIQ.setShader(new LinearGradient(0,r.top,0,r.bottom,new int[]{0x14FFFFFF,0x05FFFFFF,0x00FFFFFF,0x08FFFFFF},new float[]{0,.35f,.7f,1},Shader.TileMode.CLAMP));canvas.drawRect(r,LIQ);
         float band=Math.min(h*.22f,Math.max(hairline*8,corner*.9f)),inset=Math.min(w*.1f,corner*1.2f+hairline*4);
-        LIQ.setShader(new LinearGradient(0,r.top,0,r.top+band,0x2EFFFFFF,0x00FFFFFF,Shader.TileMode.CLAMP));
+        LIQ.setShader(new LinearGradient(0,r.top,0,r.top+band,0x0AFFFFFF,0x00FFFFFF,Shader.TileMode.CLAMP));
         canvas.drawRoundRect(r.left+inset,r.top+hairline*.5f,r.right-inset,r.top+band,band,band,LIQ);
         canvas.restore();
-        float sw=focused?Math.max(2f,hairline*2.5f):Math.max(1.2f,hairline*1.4f),i=sw/2;
+        float sw=focused?Math.max(2f,hairline*2.5f):Math.max(1f,hairline*1.1f),i=sw/2;
         LIQ.setStyle(Paint.Style.STROKE);LIQ.setStrokeWidth(sw);
         if(focused){LIQ.setShader(null);LIQ.setColor(0xFFFFFFFF);}
-        else LIQ.setShader(new LinearGradient(r.left,r.top,r.right,r.bottom,new int[]{0xCCFFFFFF,0x2EFFFFFF,0x14FFFFFF,0x26FFFFFF,0x8CFFFFFF},new float[]{0,.22f,.5f,.78f,1},Shader.TileMode.CLAMP));
+        else LIQ.setShader(new LinearGradient(r.left,r.top,r.right,r.bottom,new int[]{0x8CFFFFFF,0x24FFFFFF,0x0FFFFFFF,0x1AFFFFFF,0x52FFFFFF},new float[]{0,.22f,.5f,.78f,1},Shader.TileMode.CLAMP));
         canvas.drawRoundRect(r.left+i,r.top+i,r.right-i,r.bottom-i,Math.max(0,corner-i),Math.max(0,corner-i),LIQ);
         LIQ.setShader(null);LIQ.setStyle(Paint.Style.FILL);
     }
