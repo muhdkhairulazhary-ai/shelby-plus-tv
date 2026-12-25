@@ -32,7 +32,7 @@ final class Sheet extends Dialog {
     private final float unit;private final Pill[] buttons=new Pill[3]; // positive, negative, neutral
     private final List<View> focusables=new ArrayList<>();
 
-    private Sheet(Context c){super(c,android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen);unit=Math.max(.5f,c.getResources().getDisplayMetrics().widthPixels/1920f);}
+    private Sheet(Context c){super(c,android.R.style.Theme_DeviceDefault_NoActionBar);unit=Math.max(.5f,c.getResources().getDisplayMetrics().widthPixels/1920f);}
     private int u(float v){return Math.round(v*unit);}
 
     /** AlertDialog's BUTTON_POSITIVE / NEGATIVE / NEUTRAL. */
@@ -109,6 +109,8 @@ final class Sheet extends Dialog {
         FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(Math.min(u(width),c.getResources().getDisplayMetrics().widthPixels-u(80)),-2,Gravity.CENTER);
         root.addView(card,cp);
         setContentView(root);
+        // The on-screen keyboard pushes the sheet up instead of covering its buttons.
+        if(getWindow()!=null)getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         setOnKeyListener((d,key,e)->{
             UiSound.key(getWindow(),e);
             View f=getCurrentFocus();
