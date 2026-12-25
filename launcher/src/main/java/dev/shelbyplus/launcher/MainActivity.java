@@ -900,7 +900,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         // The azan screen is its own activity (it also shows over other apps); open it if it is not up yet.
         if(playing!=null&&resumed&&!AzanActivity.showing&&!azanScreenOpened){azanScreenOpened=true;try{startActivity(new android.content.Intent(this,AzanActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK|android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION));}catch(RuntimeException ignored){}}
         if(playing==null)azanScreenOpened=false;
-        if(azanOverlay!=null&&playing==null)hideAzanOverlay();
+        if(azanOverlay!=null&&playing==null&&!overlayDemo)hideAzanOverlay();
     }
     private void showAzanOverlay(AzanService.Playing playing){
         if(clockSaver!=null)hideClockSaver();
@@ -927,8 +927,9 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         box.requestFocus();
     }
     /** Maghrib in Ramadan (Mockup U): "Selamat berbuka puasa" with the doa, while the azan plays. */
+    private boolean overlayDemo;
     private void showBerbuka(AzanService.Playing playing){
-        boolean demo=playing.key().endsWith("-demo");
+        boolean demo=playing.key().endsWith("-demo");overlayDemo=demo;
         LinearLayout box=vertical();box.setGravity(Gravity.CENTER);box.setFocusable(true);box.setFocusableInTouchMode(true);
         android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setGradientType(android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT);
         bg.setColors(new int[]{0xF26B3410,0xF2281405,0xF7050301});bg.setGradientCenter(.5f,.36f);bg.setGradientRadius(Math.max(1,root.getWidth())*.62f);box.setBackground(bg);
@@ -1017,7 +1018,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         }
     }
     private void hideAzanOverlay(){
-        if(azanOverlay==null)return;root.removeView(azanOverlay);azanOverlay=null;
+        if(azanOverlay==null)return;root.removeView(azanOverlay);azanOverlay=null;overlayDemo=false;
         home.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         focusDock(false);
     }
