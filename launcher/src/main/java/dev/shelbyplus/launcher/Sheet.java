@@ -29,14 +29,14 @@ import java.util.List;
  */
 final class Sheet extends Dialog {
     private static final int WHITE=0xFFF2F4F3,MUTED=0xB3E6EBEE,DIM=0x80E6EBEE,INK=0xFF0B0E10,ACCENT=0xFF5AC8FA;
-    private final float unit;private final View[] buttons=new View[3]; // positive, negative, neutral
+    private final float unit;private final Pill[] buttons=new Pill[3]; // positive, negative, neutral
     private final List<View> focusables=new ArrayList<>();
 
     private Sheet(Context c){super(c,android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen);unit=Math.max(.5f,c.getResources().getDisplayMetrics().widthPixels/1920f);}
     private int u(float v){return Math.round(v*unit);}
 
     /** AlertDialog's BUTTON_POSITIVE / NEGATIVE / NEUTRAL. */
-    View getButton(int which){return which==BUTTON_POSITIVE?buttons[0]:which==BUTTON_NEGATIVE?buttons[1]:which==BUTTON_NEUTRAL?buttons[2]:null;}
+    Pill getButton(int which){return which==BUTTON_POSITIVE?buttons[0]:which==BUTTON_NEGATIVE?buttons[1]:which==BUTTON_NEUTRAL?buttons[2]:null;}
 
     static final class Builder {
         private final Context c;private CharSequence title,message;private View view;
@@ -130,7 +130,7 @@ final class Sheet extends Dialog {
     /** A choice row: glass at rest, white in focus. mark: -1 none, 0/1 single choice, 2/3 multi on/off. */
     private final class Row extends View {
         final String label;int mark=-1;private final TextPaint p=new TextPaint(Paint.ANTI_ALIAS_FLAG);private final Path tick=new Path();
-        Row(String label){super(getContext());this.label=label;setFocusable(true);setClickable(true);setContentDescription(label);
+        Row(String label){super(Sheet.this.getContext());this.label=label;setFocusable(true);setClickable(true);setContentDescription(label);
             setOnFocusChangeListener((v,f)->{animate().scaleX(f?1.02f:1f).scaleY(f?1.02f:1f).setDuration(140).start();invalidate();});}
         @Override protected void onMeasure(int w,int h){
             int width=MeasureSpec.getSize(w);p.setTextSize(u(22));
@@ -150,12 +150,13 @@ final class Sheet extends Dialog {
     }
 
     /** A pill button; the positive one is the brighter. */
-    private final class Pill extends View {
-        final String label;final boolean primary;private final TextPaint p=new TextPaint(Paint.ANTI_ALIAS_FLAG);
-        Pill(String label,boolean primary){super(getContext());this.label=label;this.primary=primary;setFocusable(true);setClickable(true);setContentDescription(label);
+    final class Pill extends View {
+        private String label;final boolean primary;private final TextPaint p=new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        Pill(String label,boolean primary){super(Sheet.this.getContext());this.label=label;this.primary=primary;setFocusable(true);setClickable(true);setContentDescription(label);
             setOnFocusChangeListener((v,f)->{animate().scaleX(f?1.06f:1f).scaleY(f?1.06f:1f).setDuration(140).start();invalidate();});}
         @Override protected void onMeasure(int w,int h){p.setTextSize(u(21));setMeasuredDimension(Math.max(u(150),Math.round(p.measureText(label))+u(64)),MeasureSpec.getSize(h)>0?MeasureSpec.getSize(h):u(62));}
         @Override public void setEnabled(boolean on){super.setEnabled(on);setAlpha(on?1f:.45f);}
+        void setText(CharSequence t){label=t==null?"":t.toString();setContentDescription(label);requestLayout();invalidate();}
         @Override protected void onDraw(Canvas c){
             boolean f=isFocused();float w=getWidth(),h=getHeight();
             p.setStyle(Paint.Style.FILL);p.setColor(f?0xFFFFFFFF:primary?0x38FFFFFF:0x1FFFFFFF);c.drawRoundRect(0,0,w,h,h/2,h/2,p);
