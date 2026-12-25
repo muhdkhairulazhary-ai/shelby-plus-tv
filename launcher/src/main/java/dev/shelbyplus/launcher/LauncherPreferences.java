@@ -96,6 +96,12 @@ final class LauncherPreferences {
     boolean watchAsked(){return preferences.getBoolean("watchAsked",false);}
     void watchAsked(boolean v){preferences.edit().putBoolean("watchAsked",v).apply();}
     // Reconnect ADB Tools quietly when Shelby+ starts, once the owner has connected before.
+    /** The first-run wizard has been finished or skipped. */
+    boolean setupDone(){return preferences.getBoolean("setupDone",false);}
+    void setupDone(boolean done){preferences.edit().putBoolean("setupDone",done).apply();}
+    /** Packages "Jadikan Home" switched off, so they can be switched back on. */
+    java.util.List<String> homeDisabled(){String v=preferences.getString("homeDisabled","");java.util.List<String> out=new java.util.ArrayList<>();for(String s:v.split(","))if(AdbPolicy.valid(s.trim()))out.add(s.trim());return out;}
+    void homeDisabled(java.util.List<String> list){preferences.edit().putString("homeDisabled",String.join(",",list)).apply();}
     boolean adbAuto(){return preferences.getBoolean("adbAuto",false);}
     void adbAuto(boolean on){preferences.edit().putBoolean("adbAuto",on).apply();}
     // Show apps used lately when no app publishes Watch Next (off: the row shows real "continue watching" only).

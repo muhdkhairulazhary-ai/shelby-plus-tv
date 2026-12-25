@@ -729,6 +729,36 @@ class NativeSmoke:
         self.shell("am", "start", "-W", "-n", COMPONENT)
         time.sleep(1.5)
 
+    def setup_checks(self):
+        # First run on a fresh install: the setup wizard walks through its six steps.
+        self.wait_for("Selamat datang ke Shelby+", "setup-welcome", timeout=30)
+        time.sleep(0.8)
+        self.screenshot("setup-welcome")
+        self.key("KEYCODE_DPAD_CENTER", 1.0)  # Mula
+        self.wait_for("Johor, 4 zon", "setup-states")
+        self.screenshot("setup-states")
+        self.key("KEYCODE_DPAD_CENTER", 1.0)  # Johor (first state)
+        self.wait_for("JHR02, Johor Bahru, Kota Tinggi, Mersing, Kulai", "setup-zone")
+        self.screenshot("setup-zone")
+        for key in ("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"):
+            self.key(key, 0.5)  # to Langkau, so the zone stays as the run expects
+        self.key("KEYCODE_DPAD_CENTER", 1.0)
+        self.wait_for("Pasukan kegemaran anda?", "setup-team")
+        self.screenshot("setup-team")
+        self.key("KEYCODE_DPAD_CENTER", 1.0)  # the current team
+        self.wait_for("Pilih wallpaper", "setup-wallpaper")
+        time.sleep(1.0)
+        self.screenshot("setup-wallpaper")
+        self.key("KEYCODE_DPAD_CENTER", 1.0)  # Gunung, the default
+        self.wait_for("Jadikan Shelby+ butang Home", "setup-home")
+        self.screenshot("setup-home")
+        self.key("KEYCODE_DPAD_LEFT", 0.5)
+        self.key("KEYCODE_DPAD_CENTER", 1.0)  # Langkau (no ADB on the emulator)
+        self.wait_for("4 petua remote", "setup-tips")
+        self.screenshot("setup-tips")
+        self.key("KEYCODE_DPAD_CENTER", 1.5)  # Mula guna Shelby+
+        self.report["setup"] = {"completed": True}
+
     def radio_checks(self):
         # Radio panel opens from the launcher; playing depends on the emulator's network, so that part is soft.
         self.shell("am", "start", "-n", COMPONENT, "--ez", "radio", "true")
@@ -941,6 +971,7 @@ class NativeSmoke:
         self.key("KEYCODE_WAKEUP", 0.1)
         started = self.shell("am", "start", "-W", "-n", COMPONENT, timeout=40)
         (self.out / "start.txt").write_text(started, encoding="utf-8")
+        self.setup_checks()
         root = self.wait_for("Semua aplikasi", "home-ready", timeout=25)
         time.sleep(1.5)
         root = self.hierarchy("home-loaded")
@@ -1079,7 +1110,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.31.1", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.32.0", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:

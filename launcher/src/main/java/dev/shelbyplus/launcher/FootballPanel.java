@@ -55,6 +55,8 @@ final class FootballPanel {
         if(s.standing()!=null)return "Kegemaran: "+name+"  ·  Liga Super tempat ke-"+s.standing().rank()+"  ·  "+s.standing().points()+" mata";
         return "Kegemaran: "+name+"  ·  EPL  ·  Liga Super";
     }
+    /** Set the favourite team directly (the first-run wizard). */
+    void setTeam(String id,String name){preferences.team(id,name);team.refresh(true,this::render);render();}
     /** Lets the owner pick the favourite team (Liga Super clubs). */
     void chooseTeam(Runnable done){
         android.widget.Toast.makeText(activity,"Memuatkan senarai pasukan…",android.widget.Toast.LENGTH_SHORT).show();
