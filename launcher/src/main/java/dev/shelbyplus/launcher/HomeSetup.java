@@ -57,14 +57,20 @@ final class HomeSetup {
             if(!googleTv||!installed(c,RECOVERY)){progress.step(RECOVERY_STEP,SKIPPED,googleTv?"tiada":"bukan Google TV");progress.step(TEST,RUNNING,"tekan Home pada remote");progress.finished(null);return;}
             progress.step(RECOVERY_STEP,RUNNING,"setupwraith");
             adb.shell(AdbPolicy.disable(RECOVERY),r->{String problem=r.ok()?AdbPolicy.outcome(r.output()):r.error();
-                if(problem.isEmpty()){remember(c,RECOVERY);progress.step(RECOVERY_STEP,DONE,"dimatikan");}else progress.step(RECOVERY_STEP,FAILED,problem);
-                progress.step(TEST,RUNNING,"tekan Home pada remote");progress.finished(null);});
+                if(problem.isEmpty()){remember(c,RECOVERY);progress.step(RECOVERY_STEP,DONE,"dimatikan");progress.step(TEST,RUNNING,"tekan Home pada remote");progress.finished(null);return;}
+                // The TV refused: with its launcher off, Home would land on the recovery screen. Put the launcher back.
+                progress.step(RECOVERY_STEP,FAILED,"TV tidak benarkan");
+                adb.shell(AdbPolicy.enable(LAUNCHERS[0]),back->{forget(c,LAUNCHERS[0]);progress.step(LAUNCHER,SKIPPED,"dihidupkan semula");
+                    progress.step(TEST,RUNNING,"tekan Home pada remote");progress.finished(null);});});
             return;
         }
         String pkg=launchers.get(at);progress.step(LAUNCHER,RUNNING,pkg.substring(pkg.lastIndexOf('.')+1));
         adb.shell(AdbPolicy.disable(pkg),r->{String problem=r.ok()?AdbPolicy.outcome(r.output()):r.error();
             if(!problem.isEmpty()){progress.step(LAUNCHER,FAILED,problem);progress.step(RECOVERY_STEP,SKIPPED,"");progress.step(TEST,RUNNING,"tekan Home pada remote");progress.finished(null);return;}
             remember(c,pkg);disableNext(c,adb,launchers,at+1,progress);});
+    }
+    private static void forget(Context c,String pkg){
+        LauncherPreferences p=new LauncherPreferences(c);List<String> list=new ArrayList<>(p.homeDisabled());list.remove(pkg);p.homeDisabled(list);
     }
     private static void remember(Context c,String pkg){
         LauncherPreferences p=new LauncherPreferences(c);List<String> list=new ArrayList<>(p.homeDisabled());if(!list.contains(pkg))list.add(pkg);p.homeDisabled(list);
