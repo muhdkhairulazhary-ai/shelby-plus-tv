@@ -76,15 +76,16 @@ final class Sheet extends Dialog {
         if(b.items!=null){
             LinearLayout list=new LinearLayout(c);list.setOrientation(LinearLayout.VERTICAL);list.setPadding(u(6),u(6),u(6),u(6));list.setClipChildren(false);list.setClipToPadding(false);
             Row[] rows=new Row[b.items.length];
-            for(int i=0;i<b.items.length;i++){final int at=i;Row r=new Row(b.items[i]==null?"":b.items[i].toString());rows[i]=r;
+            final boolean dense=b.items.length>7;
+            for(int i=0;i<b.items.length;i++){final int at=i;Row r=new Row(b.items[i]==null?"":b.items[i].toString());r.dense=dense;rows[i]=r;
                 r.mark=b.single?(i==b.checked?1:0):b.multi!=null?(b.multi[i]?2:3):-1;
                 r.setOnClickListener(v->{
                     if(b.multi!=null){b.multi[at]=!b.multi[at];r.mark=b.multi[at]?2:3;r.invalidate();if(b.multiClick!=null)b.multiClick.onClick(this,at,b.multi[at]);}
                     else if(b.single){for(Row o:rows){o.mark=o==r?1:0;o.invalidate();}if(b.itemClick!=null)b.itemClick.onClick(this,at);}
                     else{if(b.itemClick!=null)b.itemClick.onClick(this,at);dismiss();}
                 });
-                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);if(i>0)lp.topMargin=u(10);list.addView(r,lp);focusables.add(r);}
-            ScrollView scroll=new ScrollView(c){@Override protected void onMeasure(int w,int h){super.onMeasure(w,MeasureSpec.makeMeasureSpec(u(600),MeasureSpec.AT_MOST));}};
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);if(i>0)lp.topMargin=u(dense?6:10);list.addView(r,lp);focusables.add(r);}
+            ScrollView scroll=new ScrollView(c){@Override protected void onMeasure(int w,int h){super.onMeasure(w,MeasureSpec.makeMeasureSpec(Math.max(u(400),getResources().getDisplayMetrics().heightPixels-u(300)),MeasureSpec.AT_MOST));}};
             scroll.setVerticalScrollBarEnabled(false);scroll.setClipToPadding(false);scroll.setFillViewport(false);scroll.addView(list);
             LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=u(22);card.addView(scroll,sp);
             final int first=b.single&&b.checked>=0&&b.checked<rows.length?b.checked:0;
@@ -129,19 +130,19 @@ final class Sheet extends Dialog {
 
     /** A choice row: glass at rest, white in focus. mark: -1 none, 0/1 single choice, 2/3 multi on/off. */
     private final class Row extends View {
-        final String label;int mark=-1;private final TextPaint p=new TextPaint(Paint.ANTI_ALIAS_FLAG);private final Path tick=new Path();
+        final String label;int mark=-1;boolean dense;private final TextPaint p=new TextPaint(Paint.ANTI_ALIAS_FLAG);private final Path tick=new Path();
         Row(String label){super(Sheet.this.getContext());this.label=label;setFocusable(true);setClickable(true);setContentDescription(label);
             setOnFocusChangeListener((v,f)->{animate().scaleX(f?1.02f:1f).scaleY(f?1.02f:1f).setDuration(140).start();invalidate();});}
         @Override protected void onMeasure(int w,int h){
             int width=MeasureSpec.getSize(w);p.setTextSize(u(22));
-            int lines=p.measureText(label)>width-u(110)?2:1;setMeasuredDimension(width,u(lines==2?92:68));}
+            int lines=p.measureText(label)>width-u(110)?2:1;setMeasuredDimension(width,u(lines==2?(dense?80:92):(dense?56:68)));}
         @Override protected void onDraw(Canvas c){
             boolean f=isFocused();float w=getWidth(),h=getHeight(),r=u(18);
             p.setStyle(Paint.Style.FILL);p.setColor(f?0xF7FFFFFF:mark==1||mark==2?0x24FFFFFF:0x12FFFFFF);c.drawRoundRect(0,0,w,h,r,r,p);
             float left=u(26),right=mark>=0?u(64):u(26);
             p.setColor(f?INK:WHITE);p.setTypeface(Fonts.of("sans-serif",Typeface.NORMAL));p.setTextSize(u(22));
-            CharSequence shown=TextUtils.ellipsize(label,p,(w-left-right)*(h>u(80)?1.9f:1f),TextUtils.TruncateAt.END);
-            if(h>u(80)){android.text.StaticLayout lay=android.text.StaticLayout.Builder.obtain(shown,0,shown.length(),p,Math.round(w-left-right)).setMaxLines(2).setEllipsize(TextUtils.TruncateAt.END).build();c.save();c.translate(left,(h-lay.getHeight())/2f);lay.draw(c);c.restore();}
+            CharSequence shown=TextUtils.ellipsize(label,p,(w-left-right)*(h>u(72)?1.9f:1f),TextUtils.TruncateAt.END);
+            if(h>u(72)){android.text.StaticLayout lay=android.text.StaticLayout.Builder.obtain(shown,0,shown.length(),p,Math.round(w-left-right)).setMaxLines(2).setEllipsize(TextUtils.TruncateAt.END).build();c.save();c.translate(left,(h-lay.getHeight())/2f);lay.draw(c);c.restore();}
             else c.drawText(shown.toString(),left,h/2+u(8),p);
             if(mark==1||mark==2){float cx=w-u(38),cy=h/2;p.setColor(f?0xFF0A84FF:ACCENT);c.drawCircle(cx,cy,u(13),p);
                 p.setColor(0xFFFFFFFF);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(u(3));p.setStrokeCap(Paint.Cap.ROUND);tick.reset();tick.moveTo(cx-u(6),cy);tick.lineTo(cx-u(1.5f),cy+u(5));tick.lineTo(cx+u(6.5f),cy-u(5));c.drawPath(tick,p);p.setStyle(Paint.Style.FILL);}
