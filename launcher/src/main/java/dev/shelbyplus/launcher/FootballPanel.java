@@ -63,7 +63,7 @@ final class FootballPanel {
         team.teams(list->{
             if(activity.isFinishing()||activity.isDestroyed())return;
             String[] names=new String[list.size()];int at=-1;for(int i=0;i<names.length;i++){names[i]=list.get(i).name();if(list.get(i).id().equals(preferences.teamId()))at=i;}
-            new android.app.AlertDialog.Builder(activity).setTitle("Pasukan kegemaran").setSingleChoiceItems(names,at,(d,which)->{d.dismiss();
+            new Sheet.Builder(activity).setTitle("Pasukan kegemaran").setSingleChoiceItems(names,at,(d,which)->{d.dismiss();
                 TeamData.Team t=list.get(which);preferences.team(t.id(),t.name());team.refresh(true,this::render);render();if(done!=null)done.run();})
                 .setNegativeButton("Batal",null).show();
         });
