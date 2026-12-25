@@ -70,8 +70,9 @@ final class LauncherPreferences {
     /** auto / auto-my (follow prayer times), any built-in picture, custom, none. Migrates the 0.4 settings. */
     String wallpaperMode(){
         String v=preferences.getString("wallpaperMode","");
-        if(v.isEmpty())v=!preferences.getBoolean("wallpaper",true)?"none":!wallpaperUri().isEmpty()?"custom":"auto";
-        return HomeScene.validMode(v)?v:"auto";
+        // New installs start on the Gunung picture (the night lake and mountains), the Shelby+ look.
+        if(v.isEmpty())v=!preferences.getBoolean("wallpaper",true)?"none":!wallpaperUri().isEmpty()?"custom":HomeScene.GUNUNG;
+        return HomeScene.validMode(v)?v:HomeScene.GUNUNG;
     }
     void wallpaperMode(String mode){preferences.edit().putString("wallpaperMode",mode).commit();}
     String azanSoundName(String kind){return preferences.getString("azanSound."+kind,"");}
@@ -95,6 +96,12 @@ final class LauncherPreferences {
     boolean watchAsked(){return preferences.getBoolean("watchAsked",false);}
     void watchAsked(boolean v){preferences.edit().putBoolean("watchAsked",v).apply();}
     // Reconnect ADB Tools quietly when Shelby+ starts, once the owner has connected before.
+    /** The first-run wizard has been finished or skipped. */
+    boolean setupDone(){return preferences.getBoolean("setupDone",false);}
+    void setupDone(boolean done){preferences.edit().putBoolean("setupDone",done).apply();}
+    /** Packages "Jadikan Home" switched off, so they can be switched back on. */
+    java.util.List<String> homeDisabled(){String v=preferences.getString("homeDisabled","");java.util.List<String> out=new java.util.ArrayList<>();for(String s:v.split(","))if(AdbPolicy.valid(s.trim()))out.add(s.trim());return out;}
+    void homeDisabled(java.util.List<String> list){preferences.edit().putString("homeDisabled",String.join(",",list)).apply();}
     boolean adbAuto(){return preferences.getBoolean("adbAuto",false);}
     void adbAuto(boolean on){preferences.edit().putBoolean("adbAuto",on).apply();}
     // Show apps used lately when no app publishes Watch Next (off: the row shows real "continue watching" only).

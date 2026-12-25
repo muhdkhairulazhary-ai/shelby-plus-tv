@@ -89,7 +89,7 @@ public final class MainActivity extends Activity {
     private float unit=1f;
     private MiniPlayer miniPlayer;
     private String wallpaperKey="";private int wallpaperVersion=-1;private int moonDay;
-    private FootballPanel football;
+    private FootballPanel football;private SetupWizard setup;
     private PrayerChips chips;
     private final List<AppsCatalog.App> apps=new ArrayList<>();
     private List<AppsCatalog.App> dockApps=new ArrayList<>();
@@ -118,6 +118,8 @@ public final class MainActivity extends Activity {
         try{buildHome();}catch(RuntimeException e){CrashLog.save(this,e);failed=true;showStartupError(e);return;}
         loadWallpaper();loadApps();
         maybeSplash(getIntent(),false);
+        // First run: the setup wizard (only on a fresh install; an update counts as already set up).
+        if(!preferences.setupDone()){if(freshInstall())handler.postDelayed(this::showSetup,900);else preferences.setupDone(true);}
         if(getIntent()!=null&&getIntent().getBooleanExtra("radio_now",false))handler.postDelayed(this::showRadioNow,600);
         IntentFilter filter=new IntentFilter();filter.addAction(Intent.ACTION_PACKAGE_ADDED);filter.addAction(Intent.ACTION_PACKAGE_REMOVED);filter.addAction(Intent.ACTION_PACKAGE_CHANGED);filter.addDataScheme("package");
         if(Build.VERSION.SDK_INT>=33)registerReceiver(packageChanges,filter,Context.RECEIVER_EXPORTED);else registerReceiver(packageChanges,filter);
@@ -167,6 +169,8 @@ public final class MainActivity extends Activity {
         if(intent!=null&&intent.getBooleanExtra("mediademo",false))mediaDemo();
         if(intent!=null&&intent.getBooleanExtra("radio_now",false))handler.post(this::showRadioNow);
         if(intent!=null&&intent.getBooleanExtra("radio",false))handler.post(this::showRadio);
+        if(intent!=null&&intent.getBooleanExtra("setup",false))handler.post(this::showSetup);
+        if(intent!=null&&Intent.ACTION_MAIN.equals(intent.getAction())&&intent.hasCategory(Intent.CATEGORY_HOME)&&setup!=null&&setup.showing())setup.homePressed();
         String wall=intent==null?null:intent.getStringExtra("wallpaper");
         if(wall!=null&&HomeScene.builtIn(wall)){previewWall=wall;previewWallUntil=android.os.SystemClock.elapsedRealtime()+60_000;loadWallpaper();}
         String fx=intent==null?null:intent.getStringExtra("weatherfx");
@@ -495,6 +499,23 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
                 if(ok){Weather.refresh(this,zone,this::updateClockAndPrayer);updateClockAndPrayer();refreshSettings();toast("Cuaca kini untuk "+town+".");}
                 else toast("Tak jumpa "+town+". Semak internet dan cuba lagi.");});
         }).setNegativeButton("Batal",null).show();
+    }
+    private boolean freshInstall(){
+        try{android.content.pm.PackageInfo p=getPackageManager().getPackageInfo(getPackageName(),0);return p.firstInstallTime==p.lastUpdateTime;}catch(Exception e){return false;}
+    }
+    /** The first-run wizard (also from Tetapan → Tentang → Persediaan semula). */
+    private void showSetup(){
+        if(isFinishing()||isDestroyed()||(setup!=null&&setup.showing()))return;
+        setup=new SetupWizard(this,unit,new SetupWizard.Host(){
+            @Override public String zone(){return Prayers.snapshot(MainActivity.this).zone();}
+            @Override public void zone(String code){applyZone(code,null);}
+            @Override public String teamId(){return preferences.teamId();}
+            @Override public void team(String id,String name){if(football!=null)football.setTeam(id,name);else preferences.team(id,name);}
+            @Override public String wallpaper(){return preferences.wallpaperMode();}
+            @Override public void wallpaper(String key){preferences.wallpaperMode(key);Wallpapers.version++;loadWallpaper();}
+            @Override public void finished(){preferences.setupDone(true);if(macDock!=null&&macDock.first()!=null)macDock.first().requestFocus();}
+        });
+        setup.open();
     }
     /** Radio Malaysia: the station panel, then the Apple TV-style Now Playing. */
     private void showRadio(){if(radioPanel==null)radioPanel=new RadioPanel(this,unit,this::showRadioNow);if(!radioPanel.showing())radioPanel.open();}
@@ -1101,6 +1122,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             r.add(SettingsPanel.Row.of("TV",TvHub.about(),null));
             r.add(SettingsPanel.Row.of("Sumber data","JAKIM e-Solat · Open-Meteo · ESPN · TheSportsDB",null));
             r.add(SettingsPanel.Row.of("Kod sumber","github.com/muhdkhairulazhary-ai/shelby-plus-tv",null));
+            r.add(SettingsPanel.Row.of("Persediaan semula","Zon, pasukan, wallpaper, butang Home, petua",()->{closeSettings();showSetup();}));
             return r;}));
         return out;
     }
@@ -1113,6 +1135,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         r.add(new SettingsPanel.Row("Paksa henti aplikasi","Tutup aplikasi yang tersangkut",null,()->withAdb(this::forceStopPicker),"main"));
         r.add(new SettingsPanel.Row("Kosongkan cache","Cache semua aplikasi (data anda kekal)",null,()->withAdb(()->confirm("Kosongkan cache?","Fail sementara semua aplikasi dibuang. Log masuk dan tetapan aplikasi kekal.","Kosongkan",()->adbRun(AdbPolicy.TRIM_CACHES,"Cache dikosongkan."))),"storan"));
         r.add(new SettingsPanel.Row("Tetapkan Shelby+ sebagai Home","Tanpa AirAPK",null,()->withAdb(()->confirm("Jadikan Shelby+ Home?","Butang Home akan sentiasa membuka Shelby+.","Tetapkan",()->adbRun(AdbPolicy.setHome(getPackageName()+"/.MainActivity"),"Shelby+ kini Home anda."))),"tv"));
+        r.add(new SettingsPanel.Row("Pulihkan launcher asal","Hidupkan semula launcher TV · buat sebelum kemas kini sistem",null,()->confirm("Pulihkan launcher asal?","Launcher asal TV (dan skrin pemulihan Google TV) dihidupkan semula. Shelby+ kekal dipasang; pilih Home semula bila TV bertanya.","Pulihkan",()->{toast("Memulihkan…");HomeSetup.restore(this,error->{if(isFinishing()||isDestroyed())return;toast(error==null?"Launcher asal dihidupkan semula.":error);refreshSettings();});}),"segar"));
         r.add(new SettingsPanel.Row("Pasang APK dari USB","Pilih fail .apk",null,()->withAdb(this::pickApk),"kemas"));
         r.add(new SettingsPanel.Row("Mula semula TV","Reboot",null,()->withAdb(()->confirm("Mula semula TV sekarang?","TV akan dimatikan dan dihidupkan semula.","Mula semula",()->adbRun(AdbPolicy.REBOOT,null))),"segar"));
         r.add(SettingsPanel.Row.of("Cara bermula","Pilihan pembangun → Network debugging atau Wireless debugging",this::adbHelp));
