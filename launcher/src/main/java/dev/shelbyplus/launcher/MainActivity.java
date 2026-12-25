@@ -129,7 +129,7 @@ public final class MainActivity extends Activity {
         if(preferences.adbAuto()&&!AdbTools.get(this).connected())AdbTools.get(this).connect(error->{if(error==null&&!isDestroyed()){TvControl.get(this).grantSelf();handler.postDelayed(()->{watchSignature="";refreshWatch();},2500);}});
 
         String previous=CrashLog.takePrevious(this);
-        if(!previous.isEmpty())handler.postDelayed(()->{if(!isFinishing())new AlertDialog.Builder(this).setTitle("Launcher terhenti sebelum ini").setMessage(previous).setPositiveButton("Tutup",null).show();},1200);
+        if(!previous.isEmpty())handler.postDelayed(()->{if(!isFinishing())new Sheet.Builder(this).setTitle("Launcher terhenti sebelum ini").setMessage(previous).setPositiveButton("Tutup",null).show();},1200);
     }
     /** A one-minute sample session so the Now Playing card can be seen without another app (emulator check). */
     private android.media.session.MediaSession demoSession;
@@ -493,7 +493,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         String zone=Prayers.zone(this);if(zone.isEmpty()){showZoneDialog();return;}
         List<String> towns=WeatherInfo.towns(zone);List<String> names=new ArrayList<>();WeatherInfo.Place def=WeatherInfo.place(zone);
         names.add("Ikut zon"+(def==null?"":" ("+def.name()+")"));names.addAll(towns);
-        new AlertDialog.Builder(this).setTitle("Bandar cuaca  ·  "+zone).setItems(names.toArray(new String[0]),(d,which)->{
+        new Sheet.Builder(this).setTitle("Bandar cuaca  ·  "+zone).setItems(names.toArray(new String[0]),(d,which)->{
             if(which==0){Weather.clearTown(this);Weather.refresh(this,zone,this::updateClockAndPrayer);refreshSettings();toast("Cuaca ikut zon "+zone+".");return;}
             String town=towns.get(which-1);toast("Mencari "+town+"…");
             Weather.pickTown(this,zone,town,ok->{if(isFinishing()||isDestroyed())return;
@@ -529,7 +529,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         for(Prayers.Time t:snap.times())rows.add(t.label()+"   "+(preferences.clock24()?Instant.ofEpochMilli(t.epochMillis()).atZone(PrayerTimes.ZONE).format(DateTimeFormatter.ofPattern("HH:mm",Locale.ROOT)):t.display())+(t.epochMillis()==snap.nextEpochMillis()?"   ← seterusnya":""));
         rows.add("Tukar zon…");String[] items=rows.toArray(new String[0]);
         String hijri=snap.hijriLabel()==null||snap.hijriLabel().isEmpty()?"":"  ·  "+snap.hijriLabel();
-        new AlertDialog.Builder(this).setTitle("Waktu solat  ·  "+snap.zone()+hijri).setItems(items,(d,which)->{if(which==items.length-1)showZoneDialog();}).setNegativeButton("Tutup",null).show();
+        new Sheet.Builder(this).setTitle("Waktu solat  ·  "+snap.zone()+hijri).setItems(items,(d,which)->{if(which==items.length-1)showZoneDialog();}).setNegativeButton("Tutup",null).show();
     }
     private void updateToday(String zone,Prayers.RamadanInfo ramadan,long now){
         if(today==null)return;
@@ -642,7 +642,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         card.setContentDescription(item.title()+", "+item.subtitle()+(item.left().isEmpty()?"":", "+item.left()));
         AppsCatalog.App ownerApp=owner;
         card.setOnClickListener(v->{lastWatch=card;launchFrom(card,Icons.app(item.pkg(),ownerApp==null?null:ownerApp.icon(),u(84)),()->recent?AppsCatalog.launch(this,item.pkg()):media?MediaHistory.open(this,item.pkg()):watchNext.open(this,item));});
-        card.setOnLongClickListener(v->{new AlertDialog.Builder(this).setTitle(item.title()).setItems(new String[]{recent?"Buang dari Baru dibuka":"Buang dari Teruskan menonton","Buka aplikasi"},(d,w)->{
+        card.setOnLongClickListener(v->{new Sheet.Builder(this).setTitle(item.title()).setItems(new String[]{recent?"Buang dari Baru dibuka":"Buang dari Teruskan menonton","Buka aplikasi"},(d,w)->{
             if(w==0){if(recent)RecentApps.hide(this,item.pkg());else if(media)MediaHistory.hide(this,item.pkg());else watchNext.hide(item);watchSignature="";refreshWatch();toast("Dibuang dari senarai.");}else if(!AppsCatalog.launch(this,item.pkg()))toast("Tidak dapat dibuka.");}).setNegativeButton("Tutup",null).show();return true;});
         card.setFocusAction(()->{lastWatch=card;revealDockCard(column);});
         card.setOnKeyListener((v,key,event)->{if(event.getAction()!=KeyEvent.ACTION_DOWN||key!=KeyEvent.KEYCODE_DPAD_DOWN)return false;
@@ -818,7 +818,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     private void chooseFolder(AppsCatalog.App app){
         String now=folderOf(app),own=preferences.folder(app.pkg());String[] names=new String[AppFolders.ORDER.length+1];
         for(int i=0;i<AppFolders.ORDER.length;i++)names[i]=AppFolders.ORDER[i]+(AppFolders.ORDER[i].equals(now)?"  ✓":"");names[names.length-1]="Automatik"+(own.isEmpty()?"  ✓":"");
-        new AlertDialog.Builder(this).setTitle(app.name()+" · folder").setItems(names,(d,w)->{
+        new Sheet.Builder(this).setTitle(app.name()+" · folder").setItems(names,(d,w)->{
             preferences.folder(app.pkg(),w<AppFolders.ORDER.length?AppFolders.ORDER[w]:"");
             if(appGrid!=null){if(openFolder!=null)showFolder(openFolderKey,openFolder);else showFolders();}
         }).setNegativeButton("Batal",null).show();
@@ -826,7 +826,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     private void appOptions(AppsCatalog.App app){
         List<String> pins=new ArrayList<>(preferences.pins());boolean pinned=pins.contains(app.pkg());
         List<String> options=new ArrayList<>();options.add(pinned?"Buang dari dok":"Pin ke dok");if(pinned){options.add("Alih ke kiri");options.add("Alih ke kanan");}options.add("Pindah ke folder…");options.add("Maklumat aplikasi");
-        new AlertDialog.Builder(this).setTitle(app.name()).setItems(options.toArray(new String[0]),(dialog,which)->{
+        new Sheet.Builder(this).setTitle(app.name()).setItems(options.toArray(new String[0]),(dialog,which)->{
             String choice=options.get(which);
             if(choice.equals("Pindah ke folder…")){chooseFolder(app);return;}
             if(choice.equals("Maklumat aplikasi")){safeIntent(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+app.pkg())),"Maklumat aplikasi tidak tersedia");return;}
@@ -1056,9 +1056,9 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             r.add(SettingsPanel.Row.of("Waktu azan",enabled.size()==PrayerTimes.KEYS.length?"Semua 5 waktu":enabled.isEmpty()?"Tiada waktu dipilih":prayerNames(enabled),this::choosePrayers));
             r.add(SettingsPanel.Row.of("Suara azan",soundSummary(),this::chooseSound));
             r.add(SettingsPanel.Row.of("Kelantangan azan",preferences.azanVolume()+"%  ·  naik perlahan-lahan",()->{int[] levels={40,60,80,100};int at=3;for(int i=0;i<levels.length;i++)if(levels[i]==preferences.azanVolume())at=i;
-                new AlertDialog.Builder(this).setTitle("Kelantangan azan").setSingleChoiceItems(new String[]{"40% — perlahan","60%","80%","100% — sama seperti TV"},at,(d,which)->{preferences.azanVolume(levels[which]);d.dismiss();}).setNegativeButton("Batal",null).show();}));
+                new Sheet.Builder(this).setTitle("Kelantangan azan").setSingleChoiceItems(new String[]{"40% — perlahan","60%","80%","100% — sama seperti TV"},at,(d,which)->{preferences.azanVolume(levels[which]);d.dismiss();}).setNegativeButton("Batal",null).show();}));
             r.add(SettingsPanel.Row.of("Peringatan sebelum waktu",preferences.reminderMinutes()==0?"Mati":preferences.reminderMinutes()+" minit (dan Imsak ketika Ramadan)",()->{int[] options={0,5,10,15};int at=2;for(int i=0;i<options.length;i++)if(options[i]==preferences.reminderMinutes())at=i;
-                new AlertDialog.Builder(this).setTitle("Peringatan sebelum waktu").setSingleChoiceItems(new String[]{"Mati","5 minit","10 minit","15 minit"},at,(d,which)->{preferences.reminderMinutes(options[which]);AzanScheduler.schedule(this);d.dismiss();}).setNegativeButton("Batal",null).show();}));
+                new Sheet.Builder(this).setTitle("Peringatan sebelum waktu").setSingleChoiceItems(new String[]{"Mati","5 minit","10 minit","15 minit"},at,(d,which)->{preferences.reminderMinutes(options[which]);AzanScheduler.schedule(this);d.dismiss();}).setNegativeButton("Batal",null).show();}));
             r.add(SettingsPanel.Row.of(AzanService.current()==null?"Uji azan":"Hentikan azan","Main sekarang",()->{closeSettings();if(AzanService.current()!=null)AzanService.stop(this);else{AzanService.start(this,"test","Uji azan",System.currentTimeMillis(),"");handler.postDelayed(this::syncAzanOverlay,400);}}));
             if(!AzanScheduler.exactAllowed(this)&&Build.VERSION.SDK_INT>=Build.VERSION_CODES.S)r.add(SettingsPanel.Row.of("Benarkan penggera tepat","Supaya azan tepat pada waktunya",()->{if(!safeIntent(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())),null))toast("Tetapan penggera tidak tersedia pada TV ini.");}));
             return r;}));
@@ -1076,7 +1076,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         out.add(new SettingsPanel.Category("Paparan & Wallpaper","paparan",()->{
             List<SettingsPanel.Row> r=new ArrayList<>();String wmode=preferences.wallpaperMode();
             r.add(SettingsPanel.Row.of("Wallpaper",wmode.equals(Wallpapers.AUTO)?"Ikut waktu solat · Klasik":wmode.equals(Wallpapers.AUTO_MY)?"Ikut waktu solat · Malaysia":wmode.equals(Wallpapers.CUSTOM)?"Gambar sendiri":wmode.equals(Wallpapers.NONE)?"Latar gelap biasa":Character.toUpperCase(wmode.charAt(0))+wmode.substring(1),this::chooseWallpaper));
-            r.add(SettingsPanel.Row.of("Ruang tepi skrin",preferences.screenMargin()+"%  ·  tambah jika paparan terpotong",()->new AlertDialog.Builder(this).setTitle("Ruang tepi skrin").setSingleChoiceItems(new String[]{"3% — lebih luas","5% — biasa","7% — lebih ruang tepi"},preferences.screenMargin()==3?0:preferences.screenMargin()==5?1:2,(choice,which)->{preferences.screenMargin(new int[]{3,5,7}[which]);applySafeArea(root.getWidth(),root.getHeight());choice.dismiss();}).setNegativeButton("Batal",null).show()));
+            r.add(SettingsPanel.Row.of("Ruang tepi skrin",preferences.screenMargin()+"%  ·  tambah jika paparan terpotong",()->new Sheet.Builder(this).setTitle("Ruang tepi skrin").setSingleChoiceItems(new String[]{"3% — lebih luas","5% — biasa","7% — lebih ruang tepi"},preferences.screenMargin()==3?0:preferences.screenMargin()==5?1:2,(choice,which)->{preferences.screenMargin(new int[]{3,5,7}[which]);applySafeArea(root.getWidth(),root.getHeight());choice.dismiss();}).setNegativeButton("Batal",null).show()));
             r.add(SettingsPanel.Row.toggle("Langit ikut matahari (warna Subuh, senja, malam)",preferences.skyTint(),()->{preferences.skyTint(!preferences.skyTint());updateSky();refreshSettings();}));
             r.add(SettingsPanel.Row.segment("Warna aksen",new String[]{"Ikut wallpaper","Lime shelby+"},preferences.accentFollows()?0:1,i->{preferences.accentFollows(i==0);applyAccent(wallpaperKey,Glass.current());refreshSettings();}));
             r.add(SettingsPanel.Row.toggle("Top Shelf (kad besar aplikasi di dok)",preferences.topShelf(),()->{preferences.topShelf(!preferences.topShelf());refreshSettings();}));
@@ -1088,7 +1088,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             r.add(SettingsPanel.Row.of("Semak Teruskan menonton","Dari mana kad Teruskan menonton datang",this::watchDiagnostics));
             r.add(SettingsPanel.Row.toggle("Jam 24 jam",preferences.clock24(),()->{preferences.toggle("clock24");updateClockAndPrayer();refreshSettings();}));
             r.add(SettingsPanel.Row.of("Mod jam",preferences.clockSaver()==0?"Mati":"Selepas "+preferences.clockSaver()+" minit tanpa remote",()->{int[] options={0,5,10,30};int at=2;for(int i=0;i<options.length;i++)if(options[i]==preferences.clockSaver())at=i;
-                new AlertDialog.Builder(this).setTitle("Mod jam").setSingleChoiceItems(new String[]{"Mati","5 minit","10 minit","30 minit"},at,(d,which)->{preferences.clockSaver(options[which]);lastInput=android.os.SystemClock.elapsedRealtime();d.dismiss();}).setNegativeButton("Batal",null).show();}));
+                new Sheet.Builder(this).setTitle("Mod jam").setSingleChoiceItems(new String[]{"Mati","5 minit","10 minit","30 minit"},at,(d,which)->{preferences.clockSaver(options[which]);lastInput=android.os.SystemClock.elapsedRealtime();d.dismiss();}).setNegativeButton("Batal",null).show();}));
             TvControl tvc=TvControl.get(this);boolean rest=tvc.restScreen();
             r.add(SettingsPanel.Row.caption("Skrin rehat"));
             r.add(SettingsPanel.Row.toggle("Skrin rehat Shelby+ (ganti penyelamat skrin)",rest,()->tvc.restScreen(!rest,e->report(e,rest?"Penyelamat skrin asal dipulihkan.":"Skrin rehat Shelby+ dihidupkan."))));
@@ -1096,7 +1096,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             int off=tvc.screenOffMinutes();
             r.add(SettingsPanel.Row.of("Mula selepas",off>=24*60?"Tidak pernah":off+" minit tanpa remote",()->{
                 int[] mins={5,15,30,60};String[] labels={"5 minit","15 minit","30 minit","1 jam"};int sel=-1;for(int i=0;i<mins.length;i++)if(mins[i]==off)sel=i;
-                new AlertDialog.Builder(this).setTitle("Mula selepas").setSingleChoiceItems(labels,sel,(d,w)->{d.dismiss();tvc.put("system","screen_off_timeout",String.valueOf(mins[w]*60_000),e->report(e,null));}).setNegativeButton("Batal",null).show();}));
+                new Sheet.Builder(this).setTitle("Mula selepas").setSingleChoiceItems(labels,sel,(d,w)->{d.dismiss();tvc.put("system","screen_off_timeout",String.valueOf(mins[w]*60_000),e->report(e,null));}).setNegativeButton("Batal",null).show();}));
             r.add(SettingsPanel.Row.caption("Home"));
             boolean rf=preferences.recentFallback();
             r.add(SettingsPanel.Row.toggle("Baru dibuka (bila tiada Teruskan menonton)",rf,()->{preferences.recentFallback(!rf);watchSignature="";refreshWatch();refreshSettings();}));
@@ -1150,7 +1150,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         return r;
     }
     private void adbHelp(){
-        new AlertDialog.Builder(this).setTitle("ADB Tools — persediaan sekali").setMessage(
+        new Sheet.Builder(this).setTitle("ADB Tools — persediaan sekali").setMessage(
             "1. Tetapan TV → Peranti → Tentang → tekan \"Binaan\" 7 kali.\n"+
             "2. Pilihan pembangun → hidupkan USB debugging dan Network debugging (atau Wireless debugging pada Android 11+).\n"+
             "3. Kembali ke sini → Sambungan. Jika TV bertanya \"Benarkan penyahpepijatan?\", pilih Sentiasa benarkan.\n\n"+
@@ -1161,14 +1161,14 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     private void adbConnect(Runnable then){
         toast("Menyambung ke ADB TV…  Jika TV bertanya, pilih Benarkan.");
         AdbTools.get(this).connect(error->{if(isFinishing()||isDestroyed())return;refreshSettings();
-            if(error!=null){new AlertDialog.Builder(this).setTitle("Tidak dapat bersambung").setMessage(error).setPositiveButton("Cara bermula",(d,w)->adbHelp()).setNegativeButton("Tutup",null).show();return;}
+            if(error!=null){new Sheet.Builder(this).setTitle("Tidak dapat bersambung").setMessage(error).setPositiveButton("Cara bermula",(d,w)->adbHelp()).setNegativeButton("Tutup",null).show();return;}
             toast("ADB bersambung.");preferences.adbAuto(true);TvControl.get(this).grantSelf();handler.postDelayed(()->{watchSignature="";refreshWatch();},2500);if(then!=null)then.run();});
     }
     private void withAdb(Runnable action){if(AdbTools.get(this).connected())action.run();else adbConnect(action);}
     private void adbPairing(){
         AdbTools adb=AdbTools.get(this);adb.openPairing();if(!preferences.remote()){preferences.remote(true);RemoteServer.sync(this);}
         String address=RemoteServer.address(this);
-        new AlertDialog.Builder(this).setTitle("Pasangkan Wireless debugging").setMessage(
+        new Sheet.Builder(this).setTitle("Pasangkan Wireless debugging").setMessage(
             "1. Buka remote telefon Shelby+ ("+(address.isEmpty()?"Wi-Fi yang sama":address)+").\n"+
             "2. Di TV: Pilihan pembangun → Wireless debugging → Pasangkan peranti dengan kod. Biarkan skrin kod itu terbuka.\n"+
             "3. Taip kod 6 digit itu dalam kad \"Pasangan ADB\" di telefon.\n"+
@@ -1178,7 +1178,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         refreshSettings();
     }
     private void confirm(String title,String message,String yes,Runnable action){
-        new AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton(yes,(d,w)->action.run()).setNegativeButton("Batal",null).show();
+        new Sheet.Builder(this).setTitle(title).setMessage(message).setPositiveButton(yes,(d,w)->action.run()).setNegativeButton("Batal",null).show();
     }
     private void adbRun(String command,String success){
         AdbTools.get(this).shell(command,result->{if(isFinishing()||isDestroyed())return;
@@ -1207,7 +1207,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             int protectedCount=0;
             for(String p:all){if(pkgs.contains(p))continue;if(AdbPolicy.isProtected(p,getPackageName(),keyboard)){protectedCount++;continue;}pkgs.add(p);labels.add(appLabel(p)+"  ·  "+p);}
             if(pkgs.isEmpty()){toast("Tiada aplikasi sistem yang boleh dimatikan.");return;}
-            new AlertDialog.Builder(this).setTitle("TV Debloat  ·  "+protectedCount+" komponen penting dilindungi")
+            new Sheet.Builder(this).setTitle("TV Debloat  ·  "+protectedCount+" komponen penting dilindungi")
                 .setItems(labels.toArray(new String[0]),(d,which)->{String p=pkgs.get(which);boolean isOff=off.contains(p);
                     if(isOff)confirm("Hidupkan semula "+appLabel(p)+"?",p,"Hidupkan",()->adbRun(AdbPolicy.enable(p),appLabel(p)+" dihidupkan semula."));
                     else confirm("Matikan "+appLabel(p)+"?",p+"\n\nAplikasi ini dimatikan sahaja (tidak dibuang). Anda boleh hidupkan semula di TV Debloat bila-bila masa.","Matikan",()->adbRun(AdbPolicy.disable(p),appLabel(p)+" dimatikan."));})
@@ -1217,7 +1217,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     private void forceStopPicker(){
         if(apps.isEmpty()){toast("Senarai aplikasi belum sedia.");return;}
         String[] names=new String[apps.size()];for(int i=0;i<names.length;i++)names[i]=apps.get(i).name();
-        new AlertDialog.Builder(this).setTitle("Paksa henti").setItems(names,(d,which)->{AppsCatalog.App a=apps.get(which);
+        new Sheet.Builder(this).setTitle("Paksa henti").setItems(names,(d,which)->{AppsCatalog.App a=apps.get(which);
             confirm("Paksa henti "+a.name()+"?","Aplikasi ditutup serta-merta. Kerja yang belum disimpan dalam aplikasi itu mungkin hilang.","Paksa henti",()->adbRun(AdbPolicy.forceStop(a.pkg()),a.name()+" dihentikan."));})
             .setNegativeButton("Tutup",null).show();
     }
@@ -1327,7 +1327,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             int off=tv.screenOffMinutes();
             r.add(SettingsPanel.Row.of("Penyelamat skrin selepas",off>=24*60?"Tidak pernah":off+" minit",()->{
                 int[] mins={5,15,30,60};String[] labels={"5 minit","15 minit","30 minit","1 jam"};int sel=-1;for(int i=0;i<mins.length;i++)if(mins[i]==off)sel=i;
-                new AlertDialog.Builder(this).setTitle("Penyelamat skrin selepas").setSingleChoiceItems(labels,sel,(d,w)->{d.dismiss();tv.put("system","screen_off_timeout",String.valueOf(mins[w]*60_000),e->report(e,null));}).setNegativeButton("Batal",null).show();}));
+                new Sheet.Builder(this).setTitle("Penyelamat skrin selepas").setSingleChoiceItems(labels,sel,(d,w)->{d.dismiss();tv.put("system","screen_off_timeout",String.valueOf(mins[w]*60_000),e->report(e,null));}).setNegativeButton("Batal",null).show();}));
             r.add(SettingsPanel.Row.caption("Kelajuan animasi 0.5× buat TV terasa lebih laju"));
             return r;}));
         out.add(new SettingsPanel.Category("Tarikh & masa","kalendar",()->{
@@ -1362,11 +1362,11 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     }
     private void joinWifi(TvParse.Network n){
         TvControl tv=TvControl.get(this);
-        if(!n.supported()){new AlertDialog.Builder(this).setTitle(n.ssid()).setMessage("Rangkaian jenis ini ("+n.security()+") perlu disambung melalui menu Wi-Fi Android.").setPositiveButton("Buka menu Wi-Fi",(d,w)->safeIntent(new Intent(Settings.ACTION_WIFI_SETTINGS),null)).setNegativeButton("Tutup",null).show();return;}
+        if(!n.supported()){new Sheet.Builder(this).setTitle(n.ssid()).setMessage("Rangkaian jenis ini ("+n.security()+") perlu disambung melalui menu Wi-Fi Android.").setPositiveButton("Buka menu Wi-Fi",(d,w)->safeIntent(new Intent(Settings.ACTION_WIFI_SETTINGS),null)).setNegativeButton("Tutup",null).show();return;}
         if(n.security().equals("open")){confirm("Sambung ke "+n.ssid()+"?","Rangkaian terbuka (tanpa kata laluan).","Sambung",()->{toast("Menyambung…");tv.connect(n,null,e->report(e,"Menyambung ke "+n.ssid()+"…"));});return;}
         LinearLayout box=vertical();box.setPadding(dp(22),dp(8),dp(22),0);
         EditText pass=new EditText(this);pass.setSingleLine(true);pass.setHint("Kata laluan Wi-Fi");pass.setTextColor(WHITE);pass.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);box.addView(pass);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(n.ssid()).setView(box).setNegativeButton("Batal",null).setPositiveButton("Sambung",null).create();
+        Sheet dialog=new Sheet.Builder(this).setTitle(n.ssid()).setView(box).setNegativeButton("Batal",null).setPositiveButton("Sambung",null).create();
         dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{String p=pass.getText().toString();if(p.length()<8){pass.setError("Sekurang-kurangnya 8 aksara");return;}
             dialog.dismiss();toast("Menyambung ke "+n.ssid()+"…");tv.connect(n,p,e->report(e,null));}));
         dialog.show();pass.requestFocus();
@@ -1377,7 +1377,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         options.add("Paksa henti");actions.add(()->withAdb(()->confirm("Paksa henti "+a.name()+"?","Aplikasi ditutup serta-merta.","Paksa henti",()->adbRun(AdbPolicy.forceStop(a.pkg()),a.name()+" dihentikan."))));
         if(!AdbPolicy.isProtected(a.pkg(),getPackageName(),keyboardPackage())){options.add("Matikan (boleh dihidupkan semula di TV Debloat)");actions.add(()->withAdb(()->confirm("Matikan "+a.name()+"?","Aplikasi dimatikan sahaja, tidak dibuang.","Matikan",()->adbRun(AdbPolicy.disable(a.pkg()),a.name()+" dimatikan."))));}
         options.add("Maklumat aplikasi (Android)");actions.add(()->safeIntent(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+a.pkg())),"Tidak tersedia"));
-        new AlertDialog.Builder(this).setTitle(a.name()).setItems(options.toArray(new String[0]),(d,w)->actions.get(w).run()).setNegativeButton("Tutup",null).show();
+        new Sheet.Builder(this).setTitle(a.name()).setItems(options.toArray(new String[0]),(d,w)->actions.get(w).run()).setNegativeButton("Tutup",null).show();
     }
     private void showRemote(){
         if(!preferences.remote()){preferences.remote(true);RemoteServer.sync(this);}
@@ -1403,7 +1403,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         TextView note=text((remote.error().isEmpty()?"":remote.error()+". ")+"Kod sah 10 minit, sekali guna. "+(remote.devices()>0?remote.devices()+" telefon sudah disambung.":""),12,MUTED);note.setGravity(Gravity.CENTER_HORIZONTAL);box.addView(note,new LinearLayout.LayoutParams(-1,-2));
         android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(box);box=null;
         android.widget.ScrollView host=scroll;
-        new AlertDialog.Builder(this).setTitle("Remote telefon").setView(host).setPositiveButton("Selesai",null)
+        new Sheet.Builder(this).setTitle("Remote telefon").setView(host).setPositiveButton("Selesai",null)
             .setNeutralButton("Lupakan semua telefon",(d,w)->{remote.forgetAll();toast("Semua telefon dilupakan.");})
             .setNegativeButton("Matikan remote",(d,w)->{preferences.remote(false);RemoteServer.sync(this);toast("Remote telefon dimatikan.");}).show();
     }
@@ -1422,7 +1422,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     private void choosePrayers(){
         boolean[] checked=new boolean[PrayerTimes.KEYS.length];Set<String> enabled=preferences.azanPrayers();
         for(int i=0;i<checked.length;i++)checked[i]=enabled.contains(PrayerTimes.KEYS[i]);
-        new AlertDialog.Builder(this).setTitle("Azan untuk waktu").setMultiChoiceItems(PrayerTimes.LABELS,checked,(d,which,on)->checked[which]=on)
+        new Sheet.Builder(this).setTitle("Azan untuk waktu").setMultiChoiceItems(PrayerTimes.LABELS,checked,(d,which,on)->checked[which]=on)
             .setPositiveButton("Simpan",(d,w)->{Set<String> keys=new LinkedHashSet<>();for(int i=0;i<checked.length;i++)if(checked[i])keys.add(PrayerTimes.KEYS[i]);preferences.azanPrayers(keys);AzanScheduler.schedule(this);refreshSettings();})
             .setNegativeButton("Batal",null).show();
     }
@@ -1464,7 +1464,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         options.add(AzanSound.has(this,AzanSound.FAJR)?"Tukar fail azan Subuh…":"Pilih fail azan Subuh (pilihan)…");actions.add(()->pickAudio(REQUEST_AZAN_FAJR));
         if(AzanSound.has(this,AzanSound.FAJR)){options.add("Buang fail azan Subuh");actions.add(()->{AzanSound.clear(this,AzanSound.FAJR);preferences.azanSoundName(AzanSound.FAJR,"");preferences.azanFajrSame(true);toast("Subuh menggunakan fail azan biasa.");});}
         if(AzanSound.has(this,AzanSound.DEFAULT)){boolean bundled=AzanSound.hasAsset(this,AzanSound.ASSET_DEFAULT);options.add(bundled?"Guna azan terbina dalam APK":"Guna bunyi loceng asas");actions.add(()->{AzanSound.clear(this,AzanSound.DEFAULT);preferences.azanSoundName(AzanSound.DEFAULT,"");if(!bundled)preferences.azanChimeOnly(true);toast(bundled?"Azan terbina digunakan.":"Bunyi loceng asas digunakan.");});}
-        new AlertDialog.Builder(this).setTitle("Suara azan").setItems(options.toArray(new String[0]),(d,which)->actions.get(which).run()).setNegativeButton("Tutup",null).show();
+        new Sheet.Builder(this).setTitle("Suara azan").setItems(options.toArray(new String[0]),(d,which)->actions.get(which).run()).setNegativeButton("Tutup",null).show();
     }
     private void pickAudio(int request){
         Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("audio/*").addCategory(Intent.CATEGORY_OPENABLE);
@@ -1487,17 +1487,17 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         String[] states=new String[MalaysiaZones.STATES.length+1];
         for(int i=0;i<MalaysiaZones.STATES.length;i++)states[i]=MalaysiaZones.STATES[i].name();
         states[states.length-1]="Masukkan kod zon sendiri";
-        new AlertDialog.Builder(this).setTitle("Waktu solat — pilih negeri").setItems(states,(d,which)->{if(which==states.length-1)showZoneCodeDialog();else showStateZones(MalaysiaZones.STATES[which]);}).setNegativeButton("Batal",null).show();
+        new Sheet.Builder(this).setTitle("Waktu solat — pilih negeri").setItems(states,(d,which)->{if(which==states.length-1)showZoneCodeDialog();else showStateZones(MalaysiaZones.STATES[which]);}).setNegativeButton("Batal",null).show();
     }
     private void showStateZones(MalaysiaZones.State state){
         String[] items=new String[state.zones().length];String current=Prayers.snapshot(this).zone();int checked=-1;
         for(int i=0;i<items.length;i++){MalaysiaZones.Zone zone=state.zones()[i];items[i]=zone.code()+"  ·  "+zone.areas();if(zone.code().equals(current))checked=i;}
-        new AlertDialog.Builder(this).setTitle(state.name()).setSingleChoiceItems(items,checked,(d,which)->{d.dismiss();applyZone(state.zones()[which].code(),null);}).setNegativeButton("Kembali",(d,w)->showZoneDialog()).show();
+        new Sheet.Builder(this).setTitle(state.name()).setSingleChoiceItems(items,checked,(d,which)->{d.dismiss();applyZone(state.zones()[which].code(),null);}).setNegativeButton("Kembali",(d,w)->showZoneDialog()).show();
     }
     private void showZoneCodeDialog(){
         LinearLayout content=vertical();content.setPadding(dp(22),dp(8),dp(22),0);TextView note=text("Masukkan kod zon e-Solat untuk lokasi TV, contohnya SGR01 atau WLY01. Jadual disimpan untuk kegunaan luar talian.",14,MUTED);note.setLineSpacing(dp(3),1);content.addView(note);spacer(content,12);
         EditText zone=new EditText(this);zone.setSingleLine(true);zone.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);zone.setText(Prayers.snapshot(this).zone());zone.setHint("Kod zon JAKIM");zone.setTextColor(WHITE);content.addView(zone);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Waktu solat, di tempat anda").setView(content).setNegativeButton("Batal",null).setPositiveButton("Simpan zon",null).create();
+        Sheet dialog=new Sheet.Builder(this).setTitle("Waktu solat, di tempat anda").setView(content).setNegativeButton("Batal",null).setPositiveButton("Simpan zon",null).create();
         dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{String code=zone.getText().toString().trim().toUpperCase(Locale.ROOT);if(code.isEmpty()){zone.setError("Masukkan kod zon");return;}dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);dialog.getButton(AlertDialog.BUTTON_POSITIVE).setText("Mengambil jadual…");applyZone(code,dialog);}));dialog.show();
     }
     private void applyZone(String code,Dialog pending){
@@ -1558,7 +1558,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         list.sort((a,b)->{int ka=sportsRank(a.name()),kb=sportsRank(b.name());return ka!=kb?Integer.compare(ka,kb):a.name().compareToIgnoreCase(b.name());});
         String[] names=new String[list.size()+1];names[0]="Tiada";int at=0;
         for(int i=0;i<list.size();i++){names[i+1]=list.get(i).name();if(list.get(i).pkg().equals(preferences.matchApp()))at=i+1;}
-        new AlertDialog.Builder(this).setTitle("Tonton perlawanan dengan").setSingleChoiceItems(names,at,(d,w)->{preferences.matchApp(w==0?"":list.get(w-1).pkg());d.dismiss();football.refresh();refreshSettings();}).setNegativeButton("Batal",null).show();
+        new Sheet.Builder(this).setTitle("Tonton perlawanan dengan").setSingleChoiceItems(names,at,(d,w)->{preferences.matchApp(w==0?"":list.get(w-1).pkg());d.dismiss();football.refresh();refreshSettings();}).setNegativeButton("Batal",null).show();
     }
     private static int sportsRank(String name){String n=name.toLowerCase(Locale.ROOT);return n.contains("astro")||n.contains("sooka")||n.contains("unifi")||n.contains("rtm")||n.contains("tonton")||n.contains("sport")?0:1;}
     /** What feeds Teruskan menonton on this TV: Watch Next, and each app's media session. */
@@ -1571,16 +1571,16 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
                 b.append("Akses sesi media: ").append(media?"ada":"tiada — sambung ADB Tools supaya Shelby+ boleh beri kebenaran").append("\n\n");
                 if(seen.isEmpty())b.append("Belum ada app yang dikesan. Main satu video dalam app, kemudian kembali ke Home dan semak semula.");
                 else{b.append("App yang dikesan:\n");for(java.util.Map.Entry<String,String> e:seen.entrySet()){String n=e.getKey();for(AppsCatalog.App a:apps)if(a.pkg().equals(n))n=a.name();b.append("• ").append(n).append("\n   ").append(e.getValue()).append("\n");}}
-                new AlertDialog.Builder(this).setTitle("Semak Teruskan menonton").setMessage(b.toString()).setPositiveButton("OK",null).show();});});
+                new Sheet.Builder(this).setTitle("Semak Teruskan menonton").setMessage(b.toString()).setPositiveButton("OK",null).show();});});
     }
     private void chooseWallpaper(){
         String mode=preferences.wallpaperMode();
         String[] labels={"Ikut waktu solat · Klasik","Ikut waktu solat · Malaysia","Bukit (pagi)","Gurun (petang)","Gunung & tasik (malam)","Hutan hujan berkabus","Sawah senja","Masjid senja","Pantai malam","Bandar malam","Gambar sendiri…","Latar gelap biasa"};
         String[] modes={Wallpapers.AUTO,Wallpapers.AUTO_MY,HomeScene.BUKIT,HomeScene.GURUN,HomeScene.GUNUNG,HomeScene.HUTAN,HomeScene.SAWAH,HomeScene.MASJID,HomeScene.PANTAI,HomeScene.BANDAR,Wallpapers.CUSTOM,Wallpapers.NONE};
         int at=java.util.Arrays.asList(modes).indexOf(mode);
-        new AlertDialog.Builder(this).setTitle("Wallpaper").setSingleChoiceItems(labels,at,(d,which)->{d.dismiss();
+        new Sheet.Builder(this).setTitle("Wallpaper").setSingleChoiceItems(labels,at,(d,which)->{d.dismiss();
             if(modes[which].equals(Wallpapers.CUSTOM)&&!Wallpapers.customFile(this).isFile()&&preferences.wallpaperUri().isEmpty()){pickWallpaper();return;}
-            if(modes[which].equals(Wallpapers.CUSTOM)){new AlertDialog.Builder(this).setTitle("Gambar sendiri").setItems(new String[]{"Guna gambar semasa","Pilih gambar lain (USB/storan)"},(d2,w2)->{if(w2==0){preferences.wallpaperMode(Wallpapers.CUSTOM);Wallpapers.version++;loadWallpaper();}else pickWallpaper();}).show();return;}
+            if(modes[which].equals(Wallpapers.CUSTOM)){new Sheet.Builder(this).setTitle("Gambar sendiri").setItems(new String[]{"Guna gambar semasa","Pilih gambar lain (USB/storan)"},(d2,w2)->{if(w2==0){preferences.wallpaperMode(Wallpapers.CUSTOM);Wallpapers.version++;loadWallpaper();}else pickWallpaper();}).show();return;}
             preferences.wallpaperMode(modes[which]);Wallpapers.version++;loadWallpaper();}).setNegativeButton("Batal",null).show();
     }
     private void updateBadge(){if(settingsButton instanceof Tile){Tile t=(Tile)settingsButton;boolean on=Updater.available(this)!=null;if(t.badge!=on){t.badge=on;t.invalidate();}}}
@@ -1593,14 +1593,14 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     private void runUpdate(){
         ReleaseInfo.Release r=Updater.available(this);
         if(r==null){toast("Menyemak kemas kini…");Updater.check(this,true,error->{if(isFinishing())return;updateBadge();if(error!=null)toast(error);else if(Updater.available(this)==null)toast("Shelby+ sudah versi terkini ("+versionName()+").");else runUpdate();});return;}
-        new AlertDialog.Builder(this).setTitle("Kemas kini Shelby+ "+r.version()).setMessage("Fail akan dimuat turun dari GitHub, disemak (SHA-256 dan tandatangan sama seperti versi sekarang), kemudian Android akan minta pengesahan. Tetapan anda kekal.")
+        new Sheet.Builder(this).setTitle("Kemas kini Shelby+ "+r.version()).setMessage("Fail akan dimuat turun dari GitHub, disemak (SHA-256 dan tandatangan sama seperti versi sekarang), kemudian Android akan minta pengesahan. Tetapan anda kekal.")
             .setPositiveButton("Pasang",(d,w)->Updater.install(this,r,this::toast)).setNegativeButton("Nanti",null).show();
     }
     private void openInputs(){
         TvInputManager manager=(TvInputManager)getSystemService(TV_INPUT_SERVICE);List<TvInputInfo> inputs=new ArrayList<>();List<String> labels=new ArrayList<>();
         if(manager!=null)try{for(TvInputInfo input:manager.getTvInputList())if(input.isPassthroughInput()){CharSequence loaded=input.loadCustomLabel(this);if(loaded==null||loaded.length()==0)loaded=input.loadLabel(this);String label=loaded==null?"Input TV":loaded.toString();inputs.add(input);labels.add(label);}}catch(RuntimeException ignored){}
         if(inputs.isEmpty()){inputSettings();return;}
-        new AlertDialog.Builder(this).setTitle("Input TV").setItems(labels.toArray(new String[0]),(dialog,which)->{
+        new Sheet.Builder(this).setTitle("Input TV").setItems(labels.toArray(new String[0]),(dialog,which)->{
             Intent view=new Intent(Intent.ACTION_VIEW,TvContract.buildChannelUriForPassthroughInput(inputs.get(which).getId()));
             if(!safeIntent(view,null)){toast("Input tidak dapat dibuka secara langsung. Membuka menu input TV.");inputSettings();}
         }).setNegativeButton("Batal",null).show();
