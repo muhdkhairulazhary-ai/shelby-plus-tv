@@ -118,6 +118,7 @@ public final class MainActivity extends Activity {
         try{buildHome();}catch(RuntimeException e){CrashLog.save(this,e);failed=true;showStartupError(e);return;}
         loadWallpaper();loadApps();
         maybeSplash(getIntent(),false);
+        UiSound.init(this);
         // First run: the setup wizard (only on a fresh install; an update counts as already set up).
         if(!preferences.setupDone()){if(freshInstall())handler.postDelayed(this::showSetup,900);else preferences.setupDone(true);}
         if(getIntent()!=null&&getIntent().getBooleanExtra("radio_now",false))handler.postDelayed(this::showRadioNow,600);
@@ -671,7 +672,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         List<MacDock.Item> items=new ArrayList<>();int size=u(84);
         for(int i=0;i<Math.min(DOCK_APPS,dockApps.size());i++){AppsCatalog.App app=dockApps.get(i);
             Bitmap art=Icons.app(app.pkg(),app.icon(),size);
-            items.add(new MacDock.Item(app.pkg(),app.name(),art,app.banner(),()->launchFrom(getCurrentFocus(),art,()->AppsCatalog.launch(this,app.pkg())),()->appOptions(app)));}
+            items.add(new MacDock.Item(app.pkg(),app.name(),art,app.banner(),()->launchFrom(getCurrentFocus(),app.banner()!=null?app.banner():art,()->AppsCatalog.launch(this,app.pkg())),()->appOptions(app)));}
         int separator=items.size();
         items.add(new MacDock.Item(apps.isEmpty()?"__loading":"__all",apps.isEmpty()&&loading?"Memuatkan aplikasi…":"Semua aplikasi ("+apps.size()+")",Icons.glyph("apps",size),null,this::showGrid,null));
         macDock.set(items,separator,tag);
@@ -839,7 +840,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     // ---------- clock screen (protects the panel when Home is left idle) ----------
     @Override public void onUserInteraction(){super.onUserInteraction();lastInput=android.os.SystemClock.elapsedRealtime();}
     @Override public boolean dispatchKeyEvent(KeyEvent event){
-        Parallax.key(event);
+        Parallax.key(event);UiSound.key(getWindow(),event);
         if(event.getAction()==KeyEvent.ACTION_DOWN&&event.getKeyCode()==KeyEvent.KEYCODE_DPAD_LEFT&&miniPlayer!=null&&miniPlayer.getVisibility()==View.VISIBLE&&macDock!=null&&getCurrentFocus()==macDock.first()){miniPlayer.requestFocus();return true;}
         if(event.getAction()==KeyEvent.ACTION_DOWN&&(event.getKeyCode()==KeyEvent.KEYCODE_DPAD_LEFT||event.getKeyCode()==KeyEvent.KEYCODE_DPAD_RIGHT)){View f=getCurrentFocus();if(f!=null&&f.getParent()==macDock)lastDockMove=android.os.SystemClock.uptimeMillis();}
         if(clockSaver!=null&&azanOverlay==null){
@@ -984,16 +985,15 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         float w=source.getWidth()*source.getScaleX(),h=source.getHeight()*source.getScaleY(),side=Math.min(w,h),x=at[0]-base[0],y=at[1]-base[1];
         RectF from=new RectF(x,y,x+w,y+h);
         ZoomCard card=new ZoomCard(this,icon,from);zoom=card;root.addView(card,new FrameLayout.LayoutParams(-1,-1));
-        // Own clock (Motion), so it plays even when the TV's animation scale is 0 or 0.5.
-        android.view.animation.DecelerateInterpolator up=new android.view.animation.DecelerateInterpolator();android.view.animation.BounceInterpolator down=new android.view.animation.BounceInterpolator();
-        Motion.run(source,0,480,null,t->source.setTranslationY(t<.3f?-u(18)*up.getInterpolation(t/.3f):-u(18)*(1-down.getInterpolation((t-.3f)/.7f))),()->source.setTranslationY(0));
-        Motion.run(card,160,340,new android.view.animation.DecelerateInterpolator(1.8f),card::set,()->{
+        // Own clock (Motion), so it plays even when the TV's animation scale is 0 or 0.5. Like tvOS: the tile itself grows into the app.
+        UiSound.play(UiSound.WHOOSH);
+        Motion.run(card,0,380,new android.view.animation.DecelerateInterpolator(1.8f),card::set,()->{
             if(launch.getAsBoolean())overridePendingTransition(0,0);
             else{root.removeView(card);zoom=null;toast("Aplikasi ini tidak dapat dibuka. Cuba semula dari tetapan TV.");}});
     }
     /** Back on Home: the card shrinks into the icon it came from. */
     private void returnZoom(){
-        ZoomCard card=zoom;if(card==null)return;zoom=null;
+        ZoomCard card=zoom;if(card==null)return;zoom=null;UiSound.play(UiSound.WHOOSH);
         Motion.run(card,80,320,new android.view.animation.DecelerateInterpolator(1.6f),t->card.set(1-t),()->root.removeView(card));
     }
     private final class ZoomCard extends View {
@@ -1002,9 +1002,16 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             try{Bitmap one=Bitmap.createScaledBitmap(icon,1,1,true);avg=one.getPixel(0,0)|0xFF000000;}catch(RuntimeException ignored){}color=avg;}
         void set(float v){t=v;invalidate();}
         @Override protected void onDraw(Canvas canvas){
-            float W=getWidth(),H=getHeight();RectF r=new RectF(from.left*(1-t),from.top*(1-t),from.right+(W-from.right)*t,from.bottom+(H-from.bottom)*t);float radius=u(20)*(1-t);
-            paint.setAlpha(Math.round(255*Math.min(1,t*3)));paint.setColor(color);paint.setAlpha(Math.round(255*Math.min(1,t*3)));canvas.drawRoundRect(r,radius,radius,paint);
-            float s=from.width()+(u(150)-from.width())*t,cx=r.centerX(),cy=r.centerY();paint.setAlpha(255);canvas.drawBitmap(icon,null,new RectF(cx-s/2,cy-s/2,cx+s/2,cy+s/2),paint);
+            float W=getWidth(),H=getHeight();RectF r=new RectF(from.left*(1-t),from.top*(1-t),from.right+(W-from.right)*t,from.bottom+(H-from.bottom)*t);float radius=u(22)*(1-t);
+            // Home dims behind the growing tile.
+            paint.setColor(0xFF000000);paint.setAlpha(Math.round(150*t));canvas.drawRect(0,0,W,H,paint);
+            paint.setColor(color);paint.setAlpha(255);canvas.drawRoundRect(r,radius,radius,paint);
+            boolean wide=icon.getWidth()>icon.getHeight()*1.3f;
+            if(wide){ // an app banner: fills the tile, then settles to a large centred card
+                float bw=from.width()+(Math.min(W*.42f,u(620))-from.width())*t,bh=bw*icon.getHeight()/icon.getWidth(),cx=r.centerX(),cy=r.centerY();
+                canvas.save();float rr=radius;android.graphics.Path clip=new android.graphics.Path();RectF b=new RectF(cx-bw/2,cy-bh/2,cx+bw/2,cy+bh/2);clip.addRoundRect(b,Math.max(rr,u(14)*t),Math.max(rr,u(14)*t),android.graphics.Path.Direction.CW);
+                canvas.clipPath(clip);canvas.drawBitmap(icon,null,b,paint);canvas.restore();
+            }else{float s=from.height()*.7f+(u(150)-from.height()*.7f)*t,cx=r.centerX(),cy=r.centerY();canvas.drawBitmap(icon,null,new RectF(cx-s/2,cy-s/2,cx+s/2,cy+s/2),paint);}
         }
     }
 
@@ -1073,6 +1080,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             r.add(SettingsPanel.Row.toggle("Langit ikut matahari (warna Subuh, senja, malam)",preferences.skyTint(),()->{preferences.skyTint(!preferences.skyTint());updateSky();refreshSettings();}));
             r.add(SettingsPanel.Row.segment("Warna aksen",new String[]{"Ikut wallpaper","Lime shelby+"},preferences.accentFollows()?0:1,i->{preferences.accentFollows(i==0);applyAccent(wallpaperKey,Glass.current());refreshSettings();}));
             r.add(SettingsPanel.Row.toggle("Top Shelf (kad besar aplikasi di dok)",preferences.topShelf(),()->{preferences.topShelf(!preferences.topShelf());refreshSettings();}));
+            r.add(SettingsPanel.Row.segment("Bunyi klik",new String[]{"Tutup","Perlahan","Biasa"},preferences.uiSound(),i->{preferences.uiSound(i);UiSound.play(UiSound.SELECT);refreshSettings();}));
             r.add(SettingsPanel.Row.toggle("Skrin pembuka bila TV dihidupkan",preferences.bootSplash(),()->{preferences.bootSplash(!preferences.bootSplash());refreshSettings();}));
             {String z=Prayers.zone(this);WeatherInfo.Place wp=WeatherInfo.place(this,z);
             r.add(SettingsPanel.Row.of("Bandar cuaca",z.isEmpty()?"Pilih zon waktu solat dahulu":(wp==null?"—":wp.name())+"  ·  dalam zon "+z,this::chooseWeatherTown));}
