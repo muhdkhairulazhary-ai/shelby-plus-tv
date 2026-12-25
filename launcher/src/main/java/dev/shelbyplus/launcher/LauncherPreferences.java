@@ -70,8 +70,9 @@ final class LauncherPreferences {
     /** auto / auto-my (follow prayer times), any built-in picture, custom, none. Migrates the 0.4 settings. */
     String wallpaperMode(){
         String v=preferences.getString("wallpaperMode","");
-        if(v.isEmpty())v=!preferences.getBoolean("wallpaper",true)?"none":!wallpaperUri().isEmpty()?"custom":"auto";
-        return HomeScene.validMode(v)?v:"auto";
+        // New installs start on the Gunung picture (the night lake and mountains), the Shelby+ look.
+        if(v.isEmpty())v=!preferences.getBoolean("wallpaper",true)?"none":!wallpaperUri().isEmpty()?"custom":HomeScene.GUNUNG;
+        return HomeScene.validMode(v)?v:HomeScene.GUNUNG;
     }
     void wallpaperMode(String mode){preferences.edit().putString("wallpaperMode",mode).commit();}
     String azanSoundName(String kind){return preferences.getString("azanSound."+kind,"");}
