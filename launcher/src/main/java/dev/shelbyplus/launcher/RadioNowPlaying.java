@@ -36,7 +36,7 @@ final class RadioNowPlaying {
         if(showing()){stage.reveal();return;}
         dialog=new Dialog(activity,android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen);
         stage=new Stage();dialog.setContentView(stage);
-        dialog.setOnKeyListener((d,key,e)->stage.key(key,e));
+        dialog.setOnKeyListener((d,key,e)->{UiSound.key(dialog.getWindow(),e);return stage.key(key,e);});
         dialog.setOnDismissListener(d->{RadioService.unlisten(listener);main.removeCallbacksAndMessages(null);});
         RadioService.listen(listener);dialog.show();stage.requestFocus();stage.reveal();
     }

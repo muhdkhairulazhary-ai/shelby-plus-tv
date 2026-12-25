@@ -62,6 +62,7 @@ final class SetupWizard {
         dialog.setContentView(root);
         dialog.setCancelable(false);
         dialog.setOnKeyListener((d,key,e)->{
+            UiSound.key(dialog.getWindow(),e);
             if(key==KeyEvent.KEYCODE_BACK&&e.getAction()==KeyEvent.ACTION_UP){back();return true;}
             return key==KeyEvent.KEYCODE_BACK;});
         dialog.show();

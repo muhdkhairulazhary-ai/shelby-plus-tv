@@ -69,7 +69,7 @@ final class RadioPanel {
         strip.setOnFocusChangeListener((v,f)->((Glass)v.getBackground()).focused(f));
         LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=u(8);panel.addView(strip,sp);nowStrip=strip;
         dialog.setContentView(root);
-        dialog.setOnKeyListener((d,key,e)->{if(e.getAction()==KeyEvent.ACTION_DOWN)moved=true;
+        dialog.setOnKeyListener((d,key,e)->{UiSound.key(dialog.getWindow(),e);if(e.getAction()==KeyEvent.ACTION_DOWN)moved=true;
             // OK on a station plays it (handled here too, so it works whichever view swallows the key).
             if((key==KeyEvent.KEYCODE_DPAD_CENTER||key==KeyEvent.KEYCODE_ENTER||key==KeyEvent.KEYCODE_NUMPAD_ENTER)&&dialog.getCurrentFocus() instanceof Tile){Tile t=(Tile)dialog.getCurrentFocus();
                 if(e.getAction()==KeyEvent.ACTION_DOWN){if(e.getRepeatCount()==1&&!t.longDone){t.longDone=true;t.performLongClick();}return true;} // held = favourite
