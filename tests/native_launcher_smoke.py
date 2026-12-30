@@ -779,6 +779,9 @@ class NativeSmoke:
         self.wait_for("Semua aplikasi", "desktop-home", timeout=20)
         time.sleep(1.5)
         self.screenshot("desktop-home")
+        self.shell("am", "start", "-W", "-n", COMPONENT, "--es", "wallpaper", "bilik")
+        time.sleep(2.0)
+        self.screenshot("desktop-bilik")
         for _ in range(3):
             self.key("KEYCODE_DPAD_RIGHT", 0.5)
         time.sleep(0.8)
@@ -1159,7 +1162,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.35.1", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.35.2", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:

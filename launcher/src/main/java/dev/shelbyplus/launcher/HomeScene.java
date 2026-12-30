@@ -6,9 +6,9 @@ import java.util.List;
 /** Which built-in wallpaper fits the moment: morning hills, evening dunes, night mountains (or the Malaysia pack). */
 final class HomeScene {
     static final String BUKIT="bukit",GURUN="gurun",GUNUNG="gunung";
-    static final String HUTAN="hutan",SAWAH="sawah",MASJID="masjid",PANTAI="pantai",BANDAR="bandar";
+    static final String HUTAN="hutan",SAWAH="sawah",MASJID="masjid",PANTAI="pantai",BANDAR="bandar",BILIK="bilik";
     /** Every built-in picture, in the order the chooser lists them. */
-    static final String[] ALL={BUKIT,GURUN,GUNUNG,HUTAN,SAWAH,MASJID,PANTAI,BANDAR};
+    static final String[] ALL={BUKIT,GURUN,GUNUNG,HUTAN,SAWAH,MASJID,PANTAI,BANDAR,BILIK};
     static boolean builtIn(String key){for(String s:ALL)if(s.equals(key))return true;return false;}
     /** Every wallpaper mode the settings may hold. */
     static boolean validMode(String mode){return builtIn(mode)||Wallpapers.AUTO.equals(mode)||Wallpapers.AUTO_MY.equals(mode)||Wallpapers.CUSTOM.equals(mode)||Wallpapers.NONE.equals(mode);}

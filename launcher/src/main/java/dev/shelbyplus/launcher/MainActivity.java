@@ -90,7 +90,7 @@ public final class MainActivity extends Activity {
     private MiniPlayer miniPlayer;
     private String wallpaperKey="";private int wallpaperVersion=-1;private int moonDay;
     private FootballPanel football;private SetupWizard setup;
-    private DesktopPanel desktopPanel;private boolean desktop;
+    private DesktopPanel desktopPanel;private LinearLayout desktopIsland;private boolean desktop;
     private PrayerChips chips;private MosqueArt heroArt;private RamadanBar ramadanProgress;private LinearLayout ramadanRow;private final TextView[] ramadanTimes=new TextView[4];private boolean ramadanOn;
     static final int GOLD=0xFFFCD34D;
     private final List<AppsCatalog.App> apps=new ArrayList<>();
@@ -176,7 +176,7 @@ public final class MainActivity extends Activity {
         if(intent!=null&&intent.hasExtra("ramadandemo")){Prayers.demoUntil=intent.getBooleanExtra("ramadandemo",false)?System.currentTimeMillis()+15*60_000L:0;handler.post(this::updateClockAndPrayer);}
         if(intent!=null&&intent.getBooleanExtra("berbukademo",false))handler.post(()->{if(azanOverlay==null)showAzanOverlay(new AzanService.Playing("maghrib-demo","Maghrib",System.currentTimeMillis(),Prayers.snapshot(this).zone()));});
         if(intent!=null&&intent.getBooleanExtra("setup",false))handler.post(this::showSetup);
-        if(intent!=null&&intent.hasExtra("homestyle")){String v="desktop".equals(intent.getStringExtra("homestyle"))?"desktop":"tv";if(!v.equals(preferences.homeStyle())){preferences.homeStyle(v);handler.post(this::recreate);}}
+        if(intent!=null&&intent.hasExtra("homestyle")){String v="desktop".equals(intent.getStringExtra("homestyle"))?"desktop":"tv";if(!v.equals(preferences.homeStyle())){preferences.homeStyle(v);desktopWallpaper(v);handler.post(this::recreate);}}
         if(intent!=null&&intent.hasExtra("settingsadvanced"))preferences.settingsAdvanced(intent.getBooleanExtra("settingsadvanced",true));
         if(intent!=null&&Intent.ACTION_MAIN.equals(intent.getAction())&&intent.hasCategory(Intent.CATEGORY_HOME)&&setup!=null&&setup.showing())setup.homePressed();
         String wall=intent==null?null:intent.getStringExtra("wallpaper");
@@ -400,7 +400,8 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             // The menu bar runs edge to edge (into the overscan margin) but keeps its content inside the safe area.
             LinearLayout.LayoutParams bp=(LinearLayout.LayoutParams)menuBar.getLayoutParams();bp.leftMargin=-horizontal;bp.rightMargin=-horizontal;int barTop=desktop?Math.round(top*.4f):top; // Desktop: a thin strip at the very top, like macOS
             bp.topMargin=-top;bp.height=barTop+u(34);menuBar.setLayoutParams(bp);
-            menuBar.setPadding(horizontal+u(6),barTop,horizontal+u(6),0);}
+            menuBar.setPadding(horizontal+u(6),barTop,horizontal+u(6),0);
+            if(desktopIsland!=null){FrameLayout.LayoutParams ip=(FrameLayout.LayoutParams)desktopIsland.getLayoutParams();ip.topMargin=barTop+(u(34)-u(26))/2;desktopIsland.setLayoutParams(ip);}}
     }
     private void revealDockCard(View card){
         if(!(card.getParent() instanceof LinearLayout)||!(card.getParent().getParent() instanceof HorizontalScrollView))return;
@@ -437,12 +438,15 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     private View barSeparator(){View v=new View(this);v.setBackgroundColor(0x40FFFFFF);LinearLayout.LayoutParams p=lp(Math.max(1,u(1)),u(16));p.leftMargin=u(14);p.rightMargin=u(14);v.setLayoutParams(p);return v;}
     /** A soft shadow so menu-bar text stays readable straight on any wallpaper. */
     /**
-     * Desktop menu bar (Mockup Z4): a thin dark strip across the screen, the menu right after the brand, and the
+     * Desktop menu bar (Mockup Z4, see-through since 0.35.2): the menu right after the brand, and the
      * weather and next prayer in a black island in the middle; date, time and Control Center stay on the right.
      */
     private void desktopMenuBar(){
-        menuBar.setBackground(new android.graphics.drawable.ColorDrawable(0x99080B12));
         View first=menuBar.getChildAt(1);LinearLayout.LayoutParams fp=(LinearLayout.LayoutParams)first.getLayoutParams();fp.weight=0;fp.width=u(14);first.setLayoutParams(fp);
+        // Compact menu, so it ends well before the island in the middle: a round search button, tighter items.
+        if(searchButton instanceof ViewGroup sb&&sb.getChildAt(0) instanceof LinearLayout row){row.setPadding(u(7),0,u(7),0);if(row.getChildCount()>1)row.getChildAt(1).setVisibility(View.GONE);}
+        for(View item:new View[]{allAppsButton,inputsButton,remoteButton,radioButton,settingsButton})
+            if(item instanceof ViewGroup g&&g.getChildAt(0) instanceof TextView t){t.setPadding(u(9),0,u(9),0);t.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(14));LinearLayout.LayoutParams ip=(LinearLayout.LayoutParams)item.getLayoutParams();ip.leftMargin=u(3);item.setLayoutParams(ip);}
         LinearLayout island=horizontal();island.setPadding(u(14),0,u(14),0);island.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         android.graphics.drawable.GradientDrawable pill=new android.graphics.drawable.GradientDrawable();pill.setColor(0xF2000000);pill.setCornerRadius(u(13));pill.setStroke(Math.max(1,u(1)),0x26FFFFFF);island.setBackground(pill);
         View[] parts={barWeather,barTemp,barSep1,barPrayer};int at=menuBar.indexOfChild(barPrayer);
@@ -450,9 +454,8 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         LinearLayout.LayoutParams wp=lp(u(18),u(18));island.addView(barWeather,wp);
         LinearLayout.LayoutParams tp=lp(-2,-2);tp.leftMargin=u(5);island.addView(barTemp,tp);
         island.addView(barSep1);barPrayer.setTextColor(0xF2FFFFFF);island.addView(barPrayer);
-        menuBar.addView(island,at,lp(-2,u(26)));
-        View spacer=new View(this);menuBar.addView(spacer,at+1,new LinearLayout.LayoutParams(0,1,1));
-        menuBar.addView(barSeparator(),at+2);
+        // In the exact middle of the screen, whatever the widths of the menu and the status on either side.
+        desktopIsland=island;root.addView(island,new FrameLayout.LayoutParams(-2,u(26),Gravity.TOP|Gravity.CENTER_HORIZONTAL));
     }
     private void shadowText(View v){if(v instanceof TextView t)t.setShadowLayer(u(5),0,u(1),0x73000000);else if(v instanceof ViewGroup g)for(int i=0;i<g.getChildCount();i++)shadowText(g.getChildAt(i));}
     private TextView barText(int color){TextView t=utext("",15,color);t.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);return t;}
@@ -486,7 +489,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         else setTextChanged(barPrayer,"");
         chips.snapshot=snapshot;chips.requestLayout();chips.invalidate();
         applyRamadan(ramadan,nowMs);
-        if(desktopPanel!=null)desktopPanel.update(ramadan.active()||zone.isEmpty()?heroEyebrow.getText():"SOLAT  ·  "+zone,heroTitle.getText(),heroTime.getText(),heroLeft.getText(),heroLeft.getCurrentTextColor(),snapshot==null?"":snapshot.hijriLabel());
+        if(desktopPanel!=null)desktopPanel.update(ramadan.active()||zone.isEmpty()?heroEyebrow.getText():"SOLAT  ·  "+zone,heroTitle.getText(),heroTime.getText(),heroLeft.getText(),heroLeft.getCurrentTextColor(),snapshot==null?"":snapshot.hijriLabel(),snapshot==null?null:snapshot.times(),snapshot==null?0:snapshot.nextEpochMillis(),preferences.clock24());
         updateToday(zone,ramadan,nowMs);
         boolean status=desktop?barPrayer.length()>0&&barWeather.getVisibility()==View.VISIBLE:barPrayer.length()>0||barWeather.getVisibility()==View.VISIBLE;if(barSep1.getVisibility()!=(status?View.VISIBLE:View.GONE))barSep1.setVisibility(status?View.VISIBLE:View.GONE);
     }
@@ -1217,7 +1220,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             r.add(SettingsPanel.Row.toggle("Langit ikut matahari (warna Subuh, senja, malam)",preferences.skyTint(),()->{preferences.skyTint(!preferences.skyTint());updateSky();refreshSettings();}));
             r.add(SettingsPanel.Row.segment("Warna aksen",new String[]{"Ikut wallpaper","Lime shelby+"},preferences.accentFollows()?0:1,i->{preferences.accentFollows(i==0);applyAccent(wallpaperKey,Glass.current());refreshSettings();}));
             r.add(SettingsPanel.Row.toggle("Top Shelf (kad besar aplikasi di dok)",preferences.topShelf(),()->{preferences.topShelf(!preferences.topShelf());refreshSettings();}));
-            r.add(SettingsPanel.Row.segment("Gaya Home",new String[]{"Apple TV","Desktop"},preferences.desktopHome()?1:0,i->{String v=i==1?"desktop":"tv";if(v.equals(preferences.homeStyle()))return;preferences.homeStyle(v);closeSettings();handler.postDelayed(this::recreate,200);}));
+            r.add(SettingsPanel.Row.segment("Gaya Home",new String[]{"Apple TV","Desktop"},preferences.desktopHome()?1:0,i->{String v=i==1?"desktop":"tv";if(v.equals(preferences.homeStyle()))return;preferences.homeStyle(v);desktopWallpaper(v);closeSettings();handler.postDelayed(this::recreate,200);}));
             r.add(SettingsPanel.Row.segment("Bunyi klik",new String[]{"Tutup","Perlahan","Biasa"},preferences.uiSound(),i->{preferences.uiSound(i);UiSound.play(UiSound.SELECT);refreshSettings();}));
             r.add(SettingsPanel.Row.toggle("Skrin pembuka bila TV dihidupkan",preferences.bootSplash(),()->{preferences.bootSplash(!preferences.bootSplash());refreshSettings();}));
             {String z=Prayers.zone(this);WeatherInfo.Place wp=WeatherInfo.place(this,z);
@@ -1713,10 +1716,16 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
                 else{b.append("App yang dikesan:\n");for(java.util.Map.Entry<String,String> e:seen.entrySet()){String n=e.getKey();for(AppsCatalog.App a:apps)if(a.pkg().equals(n))n=a.name();b.append("• ").append(n).append("\n   ").append(e.getValue()).append("\n");}}
                 new Sheet.Builder(this).setTitle("Semak Teruskan menonton").setMessage(b.toString()).setPositiveButton("OK",null).show();});});
     }
+    /** Desktop comes with its own picture (Bilik Shelby+), unless the wallpaper was changed from the default; back to Gunung when leaving. */
+    private void desktopWallpaper(String style){
+        String mode=preferences.wallpaperMode();
+        if("desktop".equals(style)&&HomeScene.GUNUNG.equals(mode)){preferences.wallpaperMode(HomeScene.BILIK);Wallpapers.version++;}
+        else if(!"desktop".equals(style)&&HomeScene.BILIK.equals(mode)){preferences.wallpaperMode(HomeScene.GUNUNG);Wallpapers.version++;}
+    }
     private void chooseWallpaper(){
         String mode=preferences.wallpaperMode();
-        String[] labels={"Ikut waktu solat · Klasik","Ikut waktu solat · Malaysia","Bukit (pagi)","Gurun (petang)","Gunung & tasik (malam)","Hutan hujan berkabus","Sawah senja","Masjid senja","Pantai malam","Bandar malam","Gambar sendiri…","Latar gelap biasa"};
-        String[] modes={Wallpapers.AUTO,Wallpapers.AUTO_MY,HomeScene.BUKIT,HomeScene.GURUN,HomeScene.GUNUNG,HomeScene.HUTAN,HomeScene.SAWAH,HomeScene.MASJID,HomeScene.PANTAI,HomeScene.BANDAR,Wallpapers.CUSTOM,Wallpapers.NONE};
+        String[] labels={"Ikut waktu solat · Klasik","Ikut waktu solat · Malaysia","Bukit (pagi)","Gurun (petang)","Gunung & tasik (malam)","Hutan hujan berkabus","Sawah senja","Masjid senja","Pantai malam","Bandar malam","Bilik Shelby+ (malam hujan)","Gambar sendiri…","Latar gelap biasa"};
+        String[] modes={Wallpapers.AUTO,Wallpapers.AUTO_MY,HomeScene.BUKIT,HomeScene.GURUN,HomeScene.GUNUNG,HomeScene.HUTAN,HomeScene.SAWAH,HomeScene.MASJID,HomeScene.PANTAI,HomeScene.BANDAR,HomeScene.BILIK,Wallpapers.CUSTOM,Wallpapers.NONE};
         int at=java.util.Arrays.asList(modes).indexOf(mode);
         new Sheet.Builder(this).setTitle("Wallpaper").setSingleChoiceItems(labels,at,(d,which)->{d.dismiss();
             if(modes[which].equals(Wallpapers.CUSTOM)&&!Wallpapers.customFile(this).isFile()&&preferences.wallpaperUri().isEmpty()){pickWallpaper();return;}
