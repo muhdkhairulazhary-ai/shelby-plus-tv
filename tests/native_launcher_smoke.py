@@ -308,7 +308,7 @@ class NativeSmoke:
         else:
             raise AssertionError(f"Settings category not reachable with D-pad: {category}")
         self.key("KEYCODE_DPAD_RIGHT", 0.4)
-        for _ in range(16):
+        for _ in range(24):
             root = self.hierarchy(name)
             label = self.focus(root, name)
             if label == value or label.startswith(value + ","):
