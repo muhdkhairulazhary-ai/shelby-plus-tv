@@ -170,6 +170,8 @@ public final class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent intent){
         // Preview of the weather effect (used by the emulator check): rain / storm / stars, until the next weather update.
         if(intent!=null&&intent.getBooleanExtra("mediademo",false))mediaDemo();
+        if(intent!=null&&intent.getBooleanExtra("widgeteditor",false))handler.postDelayed(this::showWidgetEditor,500);
+        if(intent!=null&&intent.getBooleanExtra("filesstack",false))handler.postDelayed(()->{if(macDock!=null)for(View v:macDock.icons())if("__files".equals(v.getTag())){v.requestFocus();showFilesStack(v);}},500);
         if(intent!=null&&intent.getBooleanExtra("radio_now",false))handler.post(this::showRadioNow);
         if(intent!=null&&intent.getBooleanExtra("radio",false))handler.post(this::showRadio);
         // Ramadan preview (emulator check, and a look before Ramadan): --ez ramadandemo true|false, --ez berbukademo true.
@@ -180,7 +182,7 @@ public final class MainActivity extends Activity {
         if(intent!=null&&intent.hasExtra("settingsadvanced"))preferences.settingsAdvanced(intent.getBooleanExtra("settingsadvanced",true));
         if(intent!=null&&Intent.ACTION_MAIN.equals(intent.getAction())&&intent.hasCategory(Intent.CATEGORY_HOME)&&setup!=null&&setup.showing())setup.homePressed();
         String wall=intent==null?null:intent.getStringExtra("wallpaper");
-        if(wall!=null&&HomeScene.builtIn(wall)){previewWall=wall;previewWallUntil=android.os.SystemClock.elapsedRealtime()+60_000;loadWallpaper();}
+        if(wall!=null&&(HomeScene.builtIn(wall)||HomeScene.variant(wall))){previewWall=wall;previewWallUntil=android.os.SystemClock.elapsedRealtime()+60_000;loadWallpaper();}
         String fx=intent==null?null:intent.getStringExtra("weatherfx");
         String sky=intent==null?null:intent.getStringExtra("skyat");
         if(sky!=null)try{java.time.LocalTime lt=java.time.LocalTime.parse(sky);skyPreviewAt=java.time.ZonedDateTime.of(java.time.LocalDate.now(PrayerTimes.ZONE),lt,PrayerTimes.ZONE).toInstant().toEpochMilli();skyPreviewUntil=android.os.SystemClock.elapsedRealtime()+60_000;updateSky();}catch(RuntimeException ignored){}
@@ -302,6 +304,9 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         LinearLayout.LayoutParams ccp=lp(u(34),u(26));ccp.leftMargin=u(14);menuBar.addView(cc,ccp);controlButton=cc;
         if(desktop)desktopMenuBar();
         shadowText(menuBar);
+        if(desktop){ // see-through, but readable on bright pictures: a faint dark fade from the top and a deeper shadow
+            menuBar.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x66000000,0x33000000,0x00000000}));
+            deepShadow(menuBar);}
 
         // Hero (next prayer, or Berbuka/Imsak in Ramadan) and the "Hari ini" card.
         heroRow=horizontal();heroRow.setGravity(Gravity.TOP);heroRow.setClipChildren(false);LinearLayout.LayoutParams hp=lp(-1,-2);hp.topMargin=u(22);
@@ -328,7 +333,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         View team=football.teamWidget(desktop);LinearLayout.LayoutParams tw=lp(u(330),-1);tw.leftMargin=u(18);heroRow.addView(team,tw);
         today=buildTodayCard();LinearLayout.LayoutParams wp=lp(u(270),-1);wp.leftMargin=u(18);heroRow.addView(today,wp);
         // Desktop style (Mockup Z1): the same cards and chips, laid out as widgets on the wallpaper.
-        if(desktop){heroRow.setVisibility(View.GONE);desktopPanel=new DesktopPanel(this,unit,chips,team);heroWrap.addView(desktopPanel,new FrameLayout.LayoutParams(-1,-2));}
+        if(desktop){heroRow.setVisibility(View.GONE);desktopPanel=new DesktopPanel(this,unit,chips,team);desktopPanel.arrange(DesktopWidgets.parse(preferences.desktopWidgets()));chips.setOnLongClickListener(v->{showWidgetEditor();return true;});heroWrap.addView(desktopPanel,new FrameLayout.LayoutParams(-1,-2));}
 
         // Expanded Home (after DOWN from the apps): the cards fold into this one line.
         summaryLine=utext("",13,0xD9E6EBEE);summaryLine.setLetterSpacing(.12f);summaryLine.setTypeface(face("sans-serif-medium"));summaryLine.setMaxLines(1);summaryLine.setVisibility(View.GONE);
@@ -362,7 +367,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         Hint hint=new Hint(this);hint.setVisibility(View.GONE);hintView=hint;
         bottom.addView(hint,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER_HORIZONTAL|Gravity.TOP));
         miniPlayer=new MiniPlayer(this,unit);miniPlayer.toDock(()->{if(macDock!=null&&macDock.first()!=null)macDock.first().requestFocus();});
-        FrameLayout.LayoutParams mpp=new FrameLayout.LayoutParams(u(250),-2,Gravity.START|Gravity.TOP);bottom.addView(miniPlayer,mpp);
+        if(desktop&&desktopPanel!=null){miniPlayer.wide(1f);desktopPanel.addPlayer(miniPlayer);}else{FrameLayout.LayoutParams mpp=new FrameLayout.LayoutParams(u(250),-2,Gravity.START|Gravity.TOP);bottom.addView(miniPlayer,mpp);}
         spacerBottom=new View(this);home.addView(spacerBottom,new LinearLayout.LayoutParams(1,0,0));
         drawDock();updateClockAndPrayer();
     }
@@ -441,6 +446,63 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
      * Desktop menu bar (Mockup Z4, see-through since 0.35.2): the menu right after the brand, and the
      * weather and next prayer in a black island in the middle; date, time and Control Center stay on the right.
      */
+    private FrameLayout filesStack;
+    /**
+     * Mockup Z5-5: the dock folder opens like a Mac stack, a column of glass rows rising above it: downloads, gallery,
+     * music and a file manager, whichever this TV has. BACK, DOWN from the bottom row, or moving away closes it.
+     */
+    private void showFilesStack(View anchor){
+        if(anchor==null||root==null)return;closeFilesStack(false);
+        List<String> names=new ArrayList<>();List<Intent> intents=new ArrayList<>();List<Integer> colors=new ArrayList<>();
+        android.content.pm.PackageManager pm=getPackageManager();
+        Intent dl=new Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS);
+        if(dl.resolveActivity(pm)!=null){names.add("Muat turun");intents.add(dl);colors.add(0xFF34C759);}
+        Intent gal=Intent.makeMainSelectorActivity(Intent.ACTION_MAIN,Intent.CATEGORY_APP_GALLERY);
+        if(gal.resolveActivity(pm)!=null){names.add("Galeri");intents.add(gal);colors.add(0xFF0A84FF);}
+        Intent mus=Intent.makeMainSelectorActivity(Intent.ACTION_MAIN,Intent.CATEGORY_APP_MUSIC);
+        if(mus.resolveActivity(pm)!=null){names.add("Muzik");intents.add(mus);colors.add(0xFFFF9F0A);}
+        for(String pkg:new String[]{"com.lonelycatgames.Xplore","com.alphainventor.filemanager","com.estrongs.android.pop","com.mixplorer","com.ghisler.android.TotalCommander","com.google.android.apps.nbu.files","com.android.documentsui","com.google.android.documentsui"}){
+            Intent i=pm.getLeanbackLaunchIntentForPackage(pkg);if(i==null)i=pm.getLaunchIntentForPackage(pkg);
+            if(i!=null){names.add("Pengurus fail");intents.add(i);colors.add(0xFFFF453A);break;}
+        }
+        names.add("Urus storan");intents.add(new Intent(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS));colors.add(0xFF8E8E93);
+        int[] loc=new int[2],rootLoc=new int[2];anchor.getLocationInWindow(loc);root.getLocationInWindow(rootLoc);
+        LinearLayout col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);col.setClipChildren(false);
+        List<View> rows=new ArrayList<>();
+        for(int i=names.size()-1;i>=0;i--){ // the first entry sits nearest the folder
+            final Intent target=intents.get(i);final int color=colors.get(i);final String label=names.get(i);
+            Tile row=new Tile(this,u(14));row.setContentDescription(label);
+            LinearLayout in=horizontal();in.setPadding(u(9),0,u(18),0);android.graphics.drawable.GradientDrawable rowBg=new android.graphics.drawable.GradientDrawable();rowBg.setColor(0xD90B1220);rowBg.setCornerRadius(u(14));rowBg.setStroke(Math.max(1,u(1)),0x33FFFFFF);in.setBackground(rowBg);
+            View dot=new View(this){final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);@Override protected void onDraw(Canvas c){p.setColor(color);c.drawRoundRect(0,0,getWidth(),getHeight(),getWidth()*.28f,getWidth()*.28f,p);}};
+            in.addView(dot,lp(u(28),u(28)));TextView t=utext(label,15,WHITE);LinearLayout.LayoutParams tp=lp(-2,-2);tp.leftMargin=u(12);in.addView(t,tp);
+            row.addView(in,new FrameLayout.LayoutParams(-2,-1));
+            row.setOnClickListener(v->{closeFilesStack(false);try{startActivity(target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}catch(RuntimeException e){toast("Tidak dapat dibuka di TV ini");}});
+            LinearLayout.LayoutParams rp=lp(u(190),u(44));rp.topMargin=u(8);rp.leftMargin=u((names.size()-1-i)*0f+ (i)*7f);col.addView(row,rp);rows.add(0,row);
+        }
+        for(View r:rows)r.setOnKeyListener((v,key,e)->{
+            if(e.getAction()!=KeyEvent.ACTION_DOWN)return key==KeyEvent.KEYCODE_BACK;
+            if(key==KeyEvent.KEYCODE_BACK||(key==KeyEvent.KEYCODE_DPAD_DOWN&&v==rows.get(0))){closeFilesStack(true);return true;}
+            if(key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT)return true;
+            return false;});
+        for(View r:rows)r.setOnFocusChangeListener(chain(r.getOnFocusChangeListener(),(v,f)->{if(!f)handler.post(()->{if(filesStack!=null&&!filesStack.hasFocus())closeFilesStack(false);});}));
+        filesStack=new FrameLayout(this);filesStack.setClipChildren(false);
+        FrameLayout.LayoutParams sp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.START);
+        filesStack.addView(col,sp);root.addView(filesStack,new FrameLayout.LayoutParams(-1,-1));
+        filesStack.setTag(anchor);
+        col.measure(View.MeasureSpec.UNSPECIFIED,View.MeasureSpec.UNSPECIFIED);
+        col.setX(loc[0]-rootLoc[0]+anchor.getWidth()/2f-u(30));col.setY(loc[1]-rootLoc[1]-col.getMeasuredHeight()-u(16));
+        if(!preferences.reducedMotion()){for(int i=0;i<rows.size();i++){View r=rows.get(i);r.setAlpha(0f);r.setTranslationY(u(30)+i*u(10));r.animate().alpha(1f).translationY(0).setStartDelay(i*35L).setDuration(220).start();}}
+        rows.get(0).requestFocus();
+    }
+    private void closeFilesStack(boolean refocus){
+        if(filesStack==null)return;FrameLayout s=filesStack;filesStack=null;Object anchor=s.getTag();root.removeView(s);
+        if(refocus&&anchor instanceof View v&&v.isAttachedToWindow())v.requestFocus();
+    }
+    /** Mockup Z5-4: turn Desktop widgets on/off and move them; Home follows as you go. */
+    private void showWidgetEditor(){
+        if(desktopPanel==null)return;
+        DesktopWidgetsEditor.show(this,DesktopWidgets.parse(preferences.desktopWidgets()),items->{preferences.desktopWidgets(DesktopWidgets.format(items));desktopPanel.arrange(items);});
+    }
     private void desktopMenuBar(){
         View first=menuBar.getChildAt(1);LinearLayout.LayoutParams fp=(LinearLayout.LayoutParams)first.getLayoutParams();fp.weight=0;fp.width=u(14);first.setLayoutParams(fp);
         // Compact menu, so it ends well before the island in the middle: a round search button, tighter items.
@@ -457,6 +519,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         // In the exact middle of the screen, whatever the widths of the menu and the status on either side.
         desktopIsland=island;root.addView(island,new FrameLayout.LayoutParams(-2,u(26),Gravity.TOP|Gravity.CENTER_HORIZONTAL));
     }
+    private void deepShadow(View v){if(v instanceof TextView t)t.setShadowLayer(u(8),0,u(1),0xB3000000);else if(v instanceof ViewGroup g)for(int i=0;i<g.getChildCount();i++)deepShadow(g.getChildAt(i));}
     private void shadowText(View v){if(v instanceof TextView t)t.setShadowLayer(u(5),0,u(1),0x73000000);else if(v instanceof ViewGroup g)for(int i=0;i<g.getChildCount();i++)shadowText(g.getChildAt(i));}
     private TextView barText(int color){TextView t=utext("",15,color);t.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);return t;}
     private void updateClockAndPrayer(){
@@ -713,6 +776,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             items.add(new MacDock.Item(app.pkg(),app.name(),art,app.banner(),()->launchFrom(getCurrentFocus(),app.banner()!=null?app.banner():art,()->AppsCatalog.launch(this,app.pkg())),()->appOptions(app)));}
         int separator=items.size();
         items.add(new MacDock.Item(apps.isEmpty()?"__loading":"__all",apps.isEmpty()&&loading?"Memuatkan aplikasi…":"Semua aplikasi ("+apps.size()+")",Icons.glyph("apps",size),null,this::showGrid,null));
+        if(desktop)items.add(new MacDock.Item("__files","Fail & media",Icons.glyph("folder",size),null,()->showFilesStack(getCurrentFocus()),null));
         if(desktop)items.add(new MacDock.Item("__trash","Urus & buang aplikasi",Icons.glyph("storan",size),null,()->{try{startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}catch(RuntimeException e){openTvPage(6);}},null));
         macDock.set(items,separator,tag);
         for(View icon:macDock.icons())icon.setOnFocusChangeListener(chain(icon.getOnFocusChangeListener(),(v,f)->{if(f){lastDockFocus=v;showShelf(v.getTag());}else handler.post(()->{if(macDock==null||!macDock.hasFocus())hideShelf();});}));
@@ -1221,6 +1285,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             r.add(SettingsPanel.Row.segment("Warna aksen",new String[]{"Ikut wallpaper","Lime shelby+"},preferences.accentFollows()?0:1,i->{preferences.accentFollows(i==0);applyAccent(wallpaperKey,Glass.current());refreshSettings();}));
             r.add(SettingsPanel.Row.toggle("Top Shelf (kad besar aplikasi di dok)",preferences.topShelf(),()->{preferences.topShelf(!preferences.topShelf());refreshSettings();}));
             r.add(SettingsPanel.Row.segment("Gaya Home",new String[]{"Apple TV","Desktop"},preferences.desktopHome()?1:0,i->{String v=i==1?"desktop":"tv";if(v.equals(preferences.homeStyle()))return;preferences.homeStyle(v);desktopWallpaper(v);closeSettings();handler.postDelayed(this::recreate,200);}));
+            if(desktop)r.add(SettingsPanel.Row.of("Susun widget","Pilih & alih widget Desktop",()->{closeSettings();showWidgetEditor();}));
             r.add(SettingsPanel.Row.segment("Bunyi klik",new String[]{"Tutup","Perlahan","Biasa"},preferences.uiSound(),i->{preferences.uiSound(i);UiSound.play(UiSound.SELECT);refreshSettings();}));
             r.add(SettingsPanel.Row.toggle("Skrin pembuka bila TV dihidupkan",preferences.bootSplash(),()->{preferences.bootSplash(!preferences.bootSplash());refreshSettings();}));
             {String z=Prayers.zone(this);WeatherInfo.Place wp=WeatherInfo.place(this,z);

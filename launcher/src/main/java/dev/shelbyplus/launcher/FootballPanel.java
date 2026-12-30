@@ -128,8 +128,10 @@ final class FootballPanel {
     private final class TeamCard extends LinearLayout {
         final Crest left=new Crest(),right=new Crest();final TextView leftName,rightName,big,line,accent,table;final FormDots form=new FormDots();
         final boolean compact;
+        /** The small widget keeps names to one word ("Kelantan RW" becomes "Kelantan"), so none is cut off. */
+        private String name(String team){String n=TeamData.shortName(team);if(!compact||n.length()<=9)return n;int sp=n.indexOf(' ');return sp>0?n.substring(0,sp):n;}
         TeamCard(boolean compact){
-            super(activity);this.compact=compact;setOrientation(VERTICAL);setGravity(Gravity.CENTER);if(compact)setPadding(u(6),u(7),u(6),u(6));else setPadding(u(16),u(14),u(16),u(14));setFocusable(true);setFocusableInTouchMode(true);setId(View.generateViewId());
+            super(activity);this.compact=compact;setOrientation(VERTICAL);setGravity(Gravity.CENTER);if(compact)setPadding(u(11),u(7),u(11),u(6));else setPadding(u(16),u(14),u(16),u(14));setFocusable(true);setFocusableInTouchMode(true);setId(View.generateViewId());
             Glass bg=new Glass(this,u(24),Math.max(1,u(1)));setBackground(bg);setOnFocusChangeListener((v,f)->{bg.focused(f);Parallax.focus(this,f,preferences.reducedMotion(),unit);float to=f?1.03f:1f;animate().scaleX(to).scaleY(to).setDuration(150).start();});
             LinearLayout head=new LinearLayout(activity);head.setGravity(Gravity.CENTER_VERTICAL);
             head.addView(new View(activity){final android.graphics.Paint p=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);@Override protected void onDraw(android.graphics.Canvas c){ // football
@@ -152,7 +154,7 @@ final class FootballPanel {
         private TextView side(LinearLayout parent,Crest crest){
             LinearLayout col=new LinearLayout(activity);col.setOrientation(VERTICAL);col.setGravity(Gravity.CENTER_HORIZONTAL);
             col.addView(crest,new LinearLayout.LayoutParams(u(compact?30:56),u(compact?30:56)));TextView name=label(compact?10:15,0xFFE8ECEA,"sans-serif");name.setMaxLines(1);name.setEllipsize(android.text.TextUtils.TruncateAt.END);name.setGravity(Gravity.CENTER_HORIZONTAL);
-            LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2);np.topMargin=u(compact?3:6);col.addView(name,np);parent.addView(col,new LinearLayout.LayoutParams(u(compact?50:96),-2));return name;
+            LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2);np.topMargin=u(compact?3:6);col.addView(name,np);parent.addView(col,new LinearLayout.LayoutParams(u(compact?46:96),-2));return name;
         }
         private TextView label(float px,int color,String family){TextView t=new TextView(activity);t.setTextColor(color);t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,u(px));t.setTypeface(Fonts.of(family,Typeface.NORMAL));t.setIncludeFontPadding(false);t.setFontFeatureSettings("tnum");t.setMaxLines(1);return t;}
         void bind(TeamData.Snapshot s,long now){
@@ -160,12 +162,12 @@ final class FootballPanel {
             changed(table,s.standing()==null?"":"Tempat ke-"+s.standing().rank()+"  ·  "+s.standing().points()+" mata");
             String desc;
             if(f==null){
-                left.set(me,null);changed(leftName,TeamData.shortName(me));right.setVisibility(INVISIBLE);changed(rightName,"");
+                left.set(me,null);changed(leftName,name(me));right.setVisibility(INVISIBLE);changed(rightName,"");
                 changed(big,TeamData.shortName(me));changed(line,s.loading()?"Menyemak perlawanan…":s.error().isEmpty()?"Jadual belum tersedia":"Luar talian");changed(accent,"");
                 desc="Pasukan kegemaran "+me+". "+line.getText()+".";
             }else{
                 right.setVisibility(VISIBLE);
-                left.set(f.home(),logos.get(f.homeLogo()));right.set(f.away(),logos.get(f.awayLogo()));changed(leftName,TeamData.shortName(f.home()));changed(rightName,TeamData.shortName(f.away()));
+                left.set(f.home(),logos.get(f.homeLogo()));right.set(f.away(),logos.get(f.awayLogo()));changed(leftName,name(f.home()));changed(rightName,name(f.away()));
                 if(f==s.next()){
                     changed(big,f.timeConfirmed()?FootballData.time(f.kickoff()):"vs");
                     changed(line,TeamData.when(f.kickoff(),f.timeConfirmed(),now)+"  ·  "+f.competition());

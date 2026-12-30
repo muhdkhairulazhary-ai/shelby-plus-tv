@@ -45,7 +45,7 @@ final class MiniPlayer extends LinearLayout {
         setClipChildren(false);setFocusable(true);setFocusableInTouchMode(true);
         LinearLayout head=new LinearLayout(activity);head.setGravity(Gravity.CENTER_VERTICAL);
         head.addView(art,new LayoutParams(u(38),u(38)));
-        LinearLayout col=new LinearLayout(activity);col.setOrientation(VERTICAL);
+        LinearLayout col=new LinearLayout(activity);col.setOrientation(VERTICAL);info=col;this.head=head;
         title=text(12.5f,0xFFF2F4F3,true);subtitle=text(9.5f,0xFF9FB0BB,false);col.addView(title);LayoutParams sp=new LayoutParams(-1,-2);sp.topMargin=u(3);col.addView(subtitle,sp);
         LayoutParams cp=new LayoutParams(0,-2,1);cp.leftMargin=u(10);head.addView(col,cp);
         addView(head,new LayoutParams(-1,-2));
@@ -56,6 +56,22 @@ final class MiniPlayer extends LinearLayout {
         setVisibility(GONE);
     }
     private int u(float v){return Math.round(v*unit);}
+    private LinearLayout info,head;private boolean wide;
+    /**
+     * Desktop "Sedang main" widget (Mockup Z5-3): one wide row, bigger art, a "SEDANG MAIN" eyebrow and the
+     * ⏮ ⏯ ⏭ buttons always showing on the right. It still appears only while something plays.
+     */
+    void wide(float scale){
+        wide=true;setOrientation(HORIZONTAL);setGravity(Gravity.CENTER_VERTICAL);setPadding(u(10*scale),u(9*scale),u(12*scale),u(9*scale));
+        art.setLayoutParams(new LayoutParams(u(46*scale),u(46*scale)));
+        TextView eyebrow=text(8.5f*scale,0xFFB8C4CE,true);eyebrow.setLetterSpacing(.12f);eyebrow.setText("SEDANG MAIN");
+        LayoutParams ep=new LayoutParams(-1,-2);ep.bottomMargin=u(4*scale);info.addView(eyebrow,0,ep);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(14*scale));subtitle.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(10*scale));
+        removeView(controls);controls.setVisibility(VISIBLE);
+        for(int i=0;i<controls.getChildCount();i++){View b=controls.getChildAt(i);int sz=b==play?u(30*scale):u(26*scale);LayoutParams lp=new LayoutParams(sz,sz);lp.leftMargin=i==0?0:u(8*scale);b.setLayoutParams(lp);}
+        LayoutParams hp=new LayoutParams(0,-2,1);head.setLayoutParams(hp);
+        LayoutParams cl=new LayoutParams(-2,-2);cl.leftMargin=u(8*scale);addView(controls,cl);
+    }
     /** Runs whenever the player appears or goes away (so the dock can relink focus). */
     void onShown(Runnable r){onShown=r;}
     private Runnable toDock;
@@ -88,7 +104,7 @@ final class MiniPlayer extends LinearLayout {
         if(gain){expand(true);setFocusable(false);play.requestFocus();}
     }
     @Override public void clearChildFocus(View child){super.clearChildFocus(child);post(()->{if(!hasFocus()){expand(false);setFocusable(true);}});}
-    private void expand(boolean on){int v=on?VISIBLE:GONE;if(controls.getVisibility()!=v){controls.setVisibility(v);invalidate();}}
+    private void expand(boolean on){if(wide)return;int v=on?VISIBLE:GONE;if(controls.getVisibility()!=v){controls.setVisibility(v);invalidate();}}
 
     private void bind(){
         MediaController c=controller;if(c==null)return;MediaMetadata m=c.getMetadata();PlaybackState s=c.getPlaybackState();

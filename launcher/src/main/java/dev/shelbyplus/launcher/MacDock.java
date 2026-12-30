@@ -35,6 +35,9 @@ final class MacDock extends LinearLayout {
     private final boolean desktop;private final float tileW,tileH,gap;
     static final float ICON=56,ICON_GAP=11;
     private final List<Icon> icons=new ArrayList<>();
+    /** Apps opened from the dock in this session (newest last): they get a dot, like running apps on a Mac. */
+    static final java.util.LinkedHashSet<String> RECENT=new java.util.LinkedHashSet<>();
+    static void opened(String pkg){if(pkg==null||pkg.startsWith("__"))return;RECENT.remove(pkg);RECENT.add(pkg);while(RECENT.size()>4)RECENT.remove(RECENT.iterator().next());}
     private Keys keys;private Icon last;private int separatorAt=-1;
 
     MacDock(Context c,float unit,boolean reducedMotion){this(c,unit,reducedMotion,false);}
@@ -81,7 +84,9 @@ final class MacDock extends LinearLayout {
         private int tint=0;
         Icon(Item item){
             super(MacDock.this.getContext());this.item=item;setId(View.generateViewId());setFocusable(true);setFocusableInTouchMode(true);setContentDescription(item.label());setTag(item.tag());
-            setOnClickListener(v->item.click().run());if(item.longClick()!=null)setOnLongClickListener(v->{item.longClick().run();return true;});
+            setOnClickListener(v->{
+                if(desktop&&item.tag() instanceof String pkg&&!pkg.startsWith("__")){opened(pkg);bounce();postDelayed(item.click(),reducedMotion?0:230);}
+                else item.click().run();});if(item.longClick()!=null)setOnLongClickListener(v->{item.longClick().run();return true;});
             setOnFocusChangeListener((v,f)->{if(f)last=this;
                 if(desktop){post(MacDock.this::magnify);invalidate();return;}
                 Parallax.focus(this,f,reducedMotion,unit);liftTo(f?1:0);if(f)sweepGlare();invalidate();});
@@ -96,6 +101,13 @@ final class MacDock extends LinearLayout {
             setElevation(desktop?0:u(3));if(desktop)setPivotY(0);
             text.setColor(0xFFF2F4F3);text.setTextSize(u(15));text.setTypeface(Fonts.of("sans-serif-medium",Typeface.NORMAL));text.setTextAlign(Paint.Align.CENTER);text.setShadowLayer(u(4),0,u(1),0x99000000);
             if(item.banner()==null&&item.icon()!=null)tint=tileColor(item.icon());
+        }
+        /** Desktop: the icon hops twice as its app opens, like a Mac dock. */
+        private void bounce(){
+            if(reducedMotion)return;float h=getHeight()*.55f;
+            ValueAnimator b=ValueAnimator.ofFloat(0,1);b.setDuration(620);
+            b.addUpdateListener(a->{float t=(float)a.getAnimatedValue();float y=t<.55f?(float)Math.sin(t/.55f*Math.PI):(float)Math.sin((t-.55f)/.45f*Math.PI)*.45f;setTranslationY(-h*y);MacDock.this.invalidate();});
+            b.addListener(new android.animation.AnimatorListenerAdapter(){@Override public void onAnimationEnd(android.animation.Animator a){setTranslationY(0);MacDock.this.invalidate();}});b.start();
         }
         /** Lift: 1.12× and a deeper shadow while focused. */
         private void liftTo(float target){
@@ -123,7 +135,7 @@ final class MacDock extends LinearLayout {
             // gloss on the top half
             Path clip=new Path();clip.addRoundRect(new RectF(0,0,w,h),r,r,Path.Direction.CW);canvas.save();canvas.clipPath(clip);
             paint.setShader(new LinearGradient(0,0,0,h*.5f,0x2EFFFFFF,0x00FFFFFF,Shader.TileMode.CLAMP));canvas.drawRect(0,0,w,h*.5f,paint);paint.setShader(null);canvas.restore();
-            if(item.tag() instanceof String pkg&&MediaWatcher.ACTIVE.contains(pkg)){paint.setColor(0xD9FFFFFF);float k=1/Math.max(.01f,getScaleX());canvas.drawCircle(w/2,h+u(6)*k,u(2.2f)*k,paint);}
+            if(item.tag() instanceof String pkg&&(MediaWatcher.ACTIVE.contains(pkg)||RECENT.contains(pkg))){paint.setColor(MediaWatcher.ACTIVE.contains(pkg)?Accent.color:0xE6FFFFFF);float k=1/Math.max(.01f,getScaleX());canvas.drawCircle(w/2,h-getTranslationY()+u(7)*k,u(2.4f)*k,paint);}
             if(isFocused()){
                 float k=1/Math.max(.01f,getScaleX());canvas.save();canvas.scale(k,k,w/2,0);
                 String label=item.label();text.setShadowLayer(0,0,0,0);text.setColor(0xFF111418);text.setTextSize(u(11));float tw=text.measureText(label),ph=u(22),py=-u(11)-ph;

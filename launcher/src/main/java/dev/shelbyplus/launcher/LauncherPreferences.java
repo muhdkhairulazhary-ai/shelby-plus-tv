@@ -37,6 +37,9 @@ final class LauncherPreferences {
     /** Home style: "tv" (Apple TV, default) or "desktop" (Mac-like widgets and icon dock). */
     String homeStyle(){String v=preferences.getString("homeStyle","tv");return "desktop".equals(v)?v:"tv";}
     void homeStyle(String v){preferences.edit().putString("homeStyle",v).commit();}
+    /** Desktop widgets, order and on/off (see DesktopWidgets). */
+    String desktopWidgets(){return preferences.getString("desktopWidgets",DesktopWidgets.DEFAULT);}
+    void desktopWidgets(String v){preferences.edit().putString("desktopWidgets",v).apply();}
     boolean desktopHome(){return "desktop".equals(homeStyle());}
     boolean bootSplash(){return preferences.getBoolean("bootSplash",true);}
     void bootSplash(boolean on){preferences.edit().putBoolean("bootSplash",on).apply();}
