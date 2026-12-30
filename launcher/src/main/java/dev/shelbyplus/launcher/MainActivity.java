@@ -300,6 +300,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             float w=getWidth(),h=getHeight(),bw=u(17),bh=u(7),x=(w-bw)/2,y1=h/2-bh-u(1.5f),y2=h/2+u(1.5f);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1,u(1.4f)));p.setColor(WHITE);
             c.drawRoundRect(x,y1,x+bw,y1+bh,bh/2,bh/2,p);c.drawRoundRect(x,y2,x+bw,y2+bh,bh/2,bh/2,p);p.setStyle(Paint.Style.FILL);c.drawCircle(x+bh/2,y1+bh/2,bh*.28f,p);c.drawCircle(x+bw-bh/2,y2+bh/2,bh*.28f,p);}},new FrameLayout.LayoutParams(u(34),-1));
         LinearLayout.LayoutParams ccp=lp(u(34),u(26));ccp.leftMargin=u(14);menuBar.addView(cc,ccp);controlButton=cc;
+        if(desktop)desktopMenuBar();
         shadowText(menuBar);
 
         // Hero (next prayer, or Berbuka/Imsak in Ramadan) and the "Hari ini" card.
@@ -324,10 +325,10 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         chips=new PrayerChips(this);chips.setId(View.generateViewId());chips.setFocusable(true);chips.setFocusableInTouchMode(true);chips.setContentDescription("Waktu solat. Tekan OK untuk lihat semua waktu.");chips.setOnClickListener(v->{if(ramadanOn)showRamadanSheet();else showPrayerTimes();});
         LinearLayout.LayoutParams cp=lp(-2,u(40));cp.topMargin=u(18);hero.addView(chips,cp);
         football=new FootballPanel(this,compact,unit);
-        View team=football.teamWidget();LinearLayout.LayoutParams tw=lp(u(330),-1);tw.leftMargin=u(18);heroRow.addView(team,tw);
+        View team=football.teamWidget(desktop);LinearLayout.LayoutParams tw=lp(u(330),-1);tw.leftMargin=u(18);heroRow.addView(team,tw);
         today=buildTodayCard();LinearLayout.LayoutParams wp=lp(u(270),-1);wp.leftMargin=u(18);heroRow.addView(today,wp);
         // Desktop style (Mockup Z1): the same cards and chips, laid out as widgets on the wallpaper.
-        if(desktop){heroRow.setVisibility(View.GONE);desktopPanel=new DesktopPanel(this,unit,chips,team,today);heroWrap.addView(desktopPanel,new FrameLayout.LayoutParams(-1,-2));}
+        if(desktop){heroRow.setVisibility(View.GONE);desktopPanel=new DesktopPanel(this,unit,chips,team);heroWrap.addView(desktopPanel,new FrameLayout.LayoutParams(-1,-2));}
 
         // Expanded Home (after DOWN from the apps): the cards fold into this one line.
         summaryLine=utext("",13,0xD9E6EBEE);summaryLine.setLetterSpacing(.12f);summaryLine.setTypeface(face("sans-serif-medium"));summaryLine.setMaxLines(1);summaryLine.setVisibility(View.GONE);
@@ -397,8 +398,9 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         int top=(int)(vertical*.85f);
         if(home.getPaddingLeft()!=horizontal||home.getPaddingTop()!=top){home.setPadding(horizontal,top,horizontal,(int)(vertical*.7f));
             // The menu bar runs edge to edge (into the overscan margin) but keeps its content inside the safe area.
-            LinearLayout.LayoutParams bp=(LinearLayout.LayoutParams)menuBar.getLayoutParams();bp.leftMargin=-horizontal;bp.rightMargin=-horizontal;bp.topMargin=-top;bp.height=top+u(34);menuBar.setLayoutParams(bp);
-            menuBar.setPadding(horizontal+u(6),top,horizontal+u(6),0);}
+            LinearLayout.LayoutParams bp=(LinearLayout.LayoutParams)menuBar.getLayoutParams();bp.leftMargin=-horizontal;bp.rightMargin=-horizontal;int barTop=desktop?Math.round(top*.4f):top; // Desktop: a thin strip at the very top, like macOS
+            bp.topMargin=-top;bp.height=barTop+u(34);menuBar.setLayoutParams(bp);
+            menuBar.setPadding(horizontal+u(6),barTop,horizontal+u(6),0);}
     }
     private void revealDockCard(View card){
         if(!(card.getParent() instanceof LinearLayout)||!(card.getParent().getParent() instanceof HorizontalScrollView))return;
@@ -434,6 +436,24 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     /** A thin vertical hairline between groups of the status side. */
     private View barSeparator(){View v=new View(this);v.setBackgroundColor(0x40FFFFFF);LinearLayout.LayoutParams p=lp(Math.max(1,u(1)),u(16));p.leftMargin=u(14);p.rightMargin=u(14);v.setLayoutParams(p);return v;}
     /** A soft shadow so menu-bar text stays readable straight on any wallpaper. */
+    /**
+     * Desktop menu bar (Mockup Z4): a thin dark strip across the screen, the menu right after the brand, and the
+     * weather and next prayer in a black island in the middle; date, time and Control Center stay on the right.
+     */
+    private void desktopMenuBar(){
+        menuBar.setBackground(new android.graphics.drawable.ColorDrawable(0x99080B12));
+        View first=menuBar.getChildAt(1);LinearLayout.LayoutParams fp=(LinearLayout.LayoutParams)first.getLayoutParams();fp.weight=0;fp.width=u(14);first.setLayoutParams(fp);
+        LinearLayout island=horizontal();island.setPadding(u(14),0,u(14),0);island.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        android.graphics.drawable.GradientDrawable pill=new android.graphics.drawable.GradientDrawable();pill.setColor(0xF2000000);pill.setCornerRadius(u(13));pill.setStroke(Math.max(1,u(1)),0x26FFFFFF);island.setBackground(pill);
+        View[] parts={barWeather,barTemp,barSep1,barPrayer};int at=menuBar.indexOfChild(barPrayer);
+        for(View v:parts)menuBar.removeView(v);
+        LinearLayout.LayoutParams wp=lp(u(18),u(18));island.addView(barWeather,wp);
+        LinearLayout.LayoutParams tp=lp(-2,-2);tp.leftMargin=u(5);island.addView(barTemp,tp);
+        island.addView(barSep1);barPrayer.setTextColor(0xF2FFFFFF);island.addView(barPrayer);
+        menuBar.addView(island,at,lp(-2,u(26)));
+        View spacer=new View(this);menuBar.addView(spacer,at+1,new LinearLayout.LayoutParams(0,1,1));
+        menuBar.addView(barSeparator(),at+2);
+    }
     private void shadowText(View v){if(v instanceof TextView t)t.setShadowLayer(u(5),0,u(1),0x73000000);else if(v instanceof ViewGroup g)for(int i=0;i<g.getChildCount();i++)shadowText(g.getChildAt(i));}
     private TextView barText(int color){TextView t=utext("",15,color);t.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);return t;}
     private void updateClockAndPrayer(){
@@ -466,9 +486,9 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         else setTextChanged(barPrayer,"");
         chips.snapshot=snapshot;chips.requestLayout();chips.invalidate();
         applyRamadan(ramadan,nowMs);
-        if(desktopPanel!=null)desktopPanel.update(heroEyebrow.getText(),heroTitle.getText(),heroTime.getText(),heroLeft.getText(),heroLeft.getCurrentTextColor(),snapshot==null?"":snapshot.hijriLabel());
+        if(desktopPanel!=null)desktopPanel.update(ramadan.active()||zone.isEmpty()?heroEyebrow.getText():"SOLAT  ·  "+zone,heroTitle.getText(),heroTime.getText(),heroLeft.getText(),heroLeft.getCurrentTextColor(),snapshot==null?"":snapshot.hijriLabel());
         updateToday(zone,ramadan,nowMs);
-        boolean status=barPrayer.length()>0||barWeather.getVisibility()==View.VISIBLE;if(barSep1.getVisibility()!=(status?View.VISIBLE:View.GONE))barSep1.setVisibility(status?View.VISIBLE:View.GONE);
+        boolean status=desktop?barPrayer.length()>0&&barWeather.getVisibility()==View.VISIBLE:barPrayer.length()>0||barWeather.getVisibility()==View.VISIBLE;if(barSep1.getVisibility()!=(status?View.VISIBLE:View.GONE))barSep1.setVisibility(status?View.VISIBLE:View.GONE);
     }
     /** Next prayer (or Berbuka/Imsak in Ramadan): its name big, then its time and a live countdown. */
     private void hero(String eyebrow,String title,long at,long now){
@@ -557,7 +577,8 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             setTextChanged(barTemp,w.temp()+"°");barWeather.set(WeatherInfo.icon(w.code()),w.day());barWeather.setVisibility(View.VISIBLE);
         }else{setTextChanged(weatherTemp,"—");setTextChanged(weatherCond,zone.isEmpty()?"Pilih zon dahulu":"Menunggu data");setTextChanged(weatherSub,zone.isEmpty()?"":"Open-Meteo");weatherIcon.set("cloud",true);setTextChanged(barTemp,"");barWeather.setVisibility(View.GONE);if(android.os.SystemClock.elapsedRealtime()>fxPreviewUntil)weatherFx.set(WeatherFx.Mode.NONE);}
         // Forecast: tomorrow onwards (day name, icon, high).
-        List<int[]> days=zone.isEmpty()?new ArrayList<>():Weather.days(this,zone);forecast.setVisibility(days.isEmpty()?View.GONE:View.VISIBLE);forecastRule.setVisibility(days.isEmpty()?View.GONE:View.VISIBLE);
+        List<int[]> days=zone.isEmpty()?new ArrayList<>():Weather.days(this,zone);
+        if(desktopPanel!=null)desktopPanel.weather(place==null?"":place.name(),w,days,now);forecast.setVisibility(days.isEmpty()?View.GONE:View.VISIBLE);forecastRule.setVisibility(days.isEmpty()?View.GONE:View.VISIBLE);
         String[] names={"Isn","Sel","Rab","Kha","Jum","Sab","Ahd"};int dow=ZonedDateTime.now(PrayerTimes.ZONE).getDayOfWeek().getValue(); // 1=Isnin
         for(int i=0;i<forecast.getChildCount();i++){LinearLayout col=(LinearLayout)forecast.getChildAt(i);col.setVisibility(i<days.size()?View.VISIBLE:View.INVISIBLE);if(i>=days.size())continue;
             setTextChanged((TextView)col.getChildAt(0),names[(dow+i)%7]);((WeatherIcon)col.getChildAt(1)).set(WeatherInfo.icon(days.get(i)[0]),true);setTextChanged((TextView)col.getChildAt(2),days.get(i)[1]+"°");}
