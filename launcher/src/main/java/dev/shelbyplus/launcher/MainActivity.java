@@ -475,7 +475,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             LinearLayout in=horizontal();in.setPadding(u(9),0,u(18),0);android.graphics.drawable.GradientDrawable rowBg=new android.graphics.drawable.GradientDrawable();rowBg.setColor(0xD90B1220);rowBg.setCornerRadius(u(14));rowBg.setStroke(Math.max(1,u(1)),0x33FFFFFF);in.setBackground(rowBg);
             View dot=new View(this){final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);@Override protected void onDraw(Canvas c){p.setColor(color);c.drawRoundRect(0,0,getWidth(),getHeight(),getWidth()*.28f,getWidth()*.28f,p);}};
             in.addView(dot,lp(u(28),u(28)));TextView t=utext(label,15,WHITE);LinearLayout.LayoutParams tp=lp(-2,-2);tp.leftMargin=u(12);in.addView(t,tp);
-            row.addView(in,new FrameLayout.LayoutParams(-2,-1));
+            row.addView(in,new FrameLayout.LayoutParams(-1,-1));
             row.setOnClickListener(v->{closeFilesStack(false);try{startActivity(target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}catch(RuntimeException e){toast("Tidak dapat dibuka di TV ini");}});
             LinearLayout.LayoutParams rp=lp(u(190),u(44));rp.topMargin=u(8);rp.leftMargin=u((names.size()-1-i)*0f+ (i)*7f);col.addView(row,rp);rows.add(0,row);
         }
