@@ -29,6 +29,9 @@ public class AccentSkyTest {
         assertEquals(HomeScene.MASJID,HomeScene.forMode(Wallpapers.AUTO_MY,none,night));
         assertEquals(HomeScene.BUKIT,HomeScene.forMode(Wallpapers.AUTO,none,morning));
         assertEquals(HomeScene.PANTAI,HomeScene.forMode("pantai",none,night));
+        assertEquals(HomeScene.BILIK_SIANG,HomeScene.forMode("bilik",none,morning));
+        assertEquals(HomeScene.BILIK_SENJA,HomeScene.forMode("bilik",none,evening));
+        assertEquals(HomeScene.BILIK,HomeScene.forMode("bilik",none,night));
         assertEquals(HomeScene.GUNUNG,HomeScene.forMode(Wallpapers.CUSTOM,none,night));
         assertTrue(HomeScene.builtIn("bandar"));assertFalse(HomeScene.builtIn("auto-my"));
         for(String m:new String[]{"auto","auto-my","custom","none","bukit","pantai","masjid","hutan","sawah","bandar"})assertTrue(m,HomeScene.validMode(m));

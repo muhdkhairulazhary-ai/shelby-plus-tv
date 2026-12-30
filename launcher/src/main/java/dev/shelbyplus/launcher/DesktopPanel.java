@@ -35,10 +35,7 @@ final class DesktopPanel extends LinearLayout {
     DesktopPanel(Context c,float unit,View chips,View team){
         super(c);this.unit=unit;setOrientation(HORIZONTAL);setClipChildren(false);setClipToPadding(false);
         LinearLayout col=new LinearLayout(c);col.setOrientation(VERTICAL);col.setClipChildren(false);col.setMinimumHeight(px(806)); // keeps the dock at the bottom of the screen
-        LinearLayout top=new LinearLayout(c);top.setClipChildren(false);
-        calendar=new Calendar(c);top.addView(calendar,new LayoutParams(px(250),px(250)));
-        clock=new Clock(c);LayoutParams cl=new LayoutParams(px(250),px(250));cl.leftMargin=px(20);top.addView(clock,cl);
-        col.addView(top,new LayoutParams(-2,-2));
+        calendar=new Calendar(c);clock=new Clock(c);widgets.put("kalendar",calendar);widgets.put("jam",clock);
         android.widget.FrameLayout prayerBox=new android.widget.FrameLayout(c);prayerBox.setClipChildren(false);
         LinearLayout prayer=new LinearLayout(c);prayer.setOrientation(VERTICAL);prayer.setPadding(px(26),px(22),px(26),px(18));
         Glass bg=new Glass(prayer,px(22),Math.max(1,px(1)));prayer.setBackground(bg);
@@ -53,15 +50,35 @@ final class DesktopPanel extends LinearLayout {
         chips.setAlpha(0f);prayerBox.addView(chips,new android.widget.FrameLayout.LayoutParams(-1,-1));
         View.OnFocusChangeListener old=chips.getOnFocusChangeListener();
         chips.setOnFocusChangeListener((v,f)->{if(old!=null)old.onFocusChange(v,f);bg.focused(f);float to=f?1.03f:1f;prayerBox.animate().scaleX(to).scaleY(to).setDuration(150).start();});
-        LayoutParams pl=new LayoutParams(px(520),px(236));pl.topMargin=px(18);col.addView(prayerBox,pl);
-        LinearLayout row=new LinearLayout(c);row.setClipChildren(false);
-        weather=new WeatherCard(c);row.addView(weather,new LayoutParams(px(250),px(124)));
+        widgets.put("solat",prayerBox);
+        weather=new WeatherCard(c);widgets.put("cuaca",weather);
         if(team.getParent() instanceof android.view.ViewGroup g)g.removeView(team);
-        LayoutParams tl=new LayoutParams(px(250),px(124));tl.leftMargin=px(20);row.addView(team,tl);
-        LayoutParams rl=new LayoutParams(-2,-2);rl.topMargin=px(18);col.addView(row,rl);
+        widgets.put("bola",team);
+        this.col=col;arrange(order);
         addView(col,new LayoutParams(-2,-2));
         addView(new View(c),new LayoutParams(0,1,1));
     }
+    private LinearLayout col;private final java.util.Map<String,View> widgets=new java.util.HashMap<>();
+    private java.util.List<DesktopWidgets.Item> order=DesktopWidgets.parse(DesktopWidgets.DEFAULT);
+    /** The "Sedang main" widget (it shows itself only while something plays). */
+    void addPlayer(View player){widgets.put("main",player);arrange(order);}
+    /** Lays the column out in the user's order (Mockup Z5-4): small widgets two to a row, wide ones alone. */
+    void arrange(java.util.List<DesktopWidgets.Item> items){
+        order=items;if(col==null)return;
+        for(View v:widgets.values())if(v.getParent() instanceof android.view.ViewGroup g)g.removeView(v);
+        col.removeAllViews();boolean first=true;
+        for(java.util.List<String> keys:DesktopWidgets.rows(items)){
+            java.util.List<View> views=new java.util.ArrayList<>();for(String k:keys){View v=widgets.get(k);if(v!=null)views.add(v);}
+            if(views.isEmpty())continue;
+            LayoutParams rl=new LayoutParams(-2,-2);if(!first)rl.topMargin=px(18);
+            if(views.size()==1&&!DesktopWidgets.small(keys.get(0))){View v=views.get(0);LayoutParams lp=new LayoutParams(px(520),v instanceof android.widget.FrameLayout?px(236):-2);if(!first)lp.topMargin=px(18);col.addView(v,lp);}
+            else{LinearLayout row=new LinearLayout(getContext());row.setClipChildren(false);
+                for(int i=0;i<views.size();i++){View v=views.get(i);LayoutParams lp=new LayoutParams(px(250),height(v));if(i>0)lp.leftMargin=px(20);row.addView(v,lp);}
+                col.addView(row,rl);}
+            first=false;
+        }
+    }
+    private int height(View v){return v==calendar||v==clock?px(250):px(124);}
     /** Mockup Z4 pixels (1920x1080) to screen pixels. */
     private int px(float v){return Math.round(v*unit/1.5f);}
     private int k(float v){return Math.round(v*unit*.52f);}
