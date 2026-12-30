@@ -363,7 +363,7 @@ class NativeSmoke:
             raise AssertionError("BACK did not stop the azan overlay")
         self.key("KEYCODE_MENU")
         self.settings_row("Kelantangan azan", "azan-volume-row", "Waktu solat & Azan")
-        self.settings_row("Mod jam", "clock-screen-row", "Paparan & Wallpaper")
+        self.settings_row("Mod jam", "clock-screen-row", "Jam & skrin rehat")
         self.close_settings()
         self.report["azan"] = {"testServiceStarted": True, "overlayShown": True, "backStops": True, "volumeAndClockRows": True,
                                "audio": "Wikimedia Commons voice downloaded on first run, else the generated chime"}
@@ -514,7 +514,7 @@ class NativeSmoke:
     def safe_area_checks(self):
         for percent,choice in [(7,"7% — lebih ruang tepi"),(5,"5% — biasa")]:
             self.key("KEYCODE_MENU")
-            self.settings_row("Ruang tepi skrin","safe-area-settings","Paparan & Wallpaper")
+            self.settings_row("Ruang tepi skrin","safe-area-settings","Home & paparan")
             self.key("KEYCODE_DPAD_CENTER")
             root=self.wait_for(choice,"safe-area-options")
             self.tap_node(root,choice)
@@ -655,7 +655,7 @@ class NativeSmoke:
         self.shell("am", "start", "-W", "-n", COMPONENT)
         time.sleep(1.0)
         self.key("KEYCODE_MENU")
-        self.settings_row("Wallpaper", "wall-row", "Paparan & Wallpaper")
+        self.settings_row("Wallpaper", "wall-row", "Wallpaper & cuaca")
         self.key("KEYCODE_DPAD_CENTER")
         root = self.wait_for("Pantai malam", "wall-choose")
         self.tap_node(root, "Pantai malam")
@@ -665,7 +665,7 @@ class NativeSmoke:
             raise AssertionError("Choosing Pantai malam did not stick in Settings")
         self.screenshot("wall-chosen")
         # Back to the default.
-        self.settings_row("Wallpaper", "wall-row-2", "Paparan & Wallpaper")
+        self.settings_row("Wallpaper", "wall-row-2", "Wallpaper & cuaca")
         self.key("KEYCODE_DPAD_CENTER")
         self.wait_for("Pantai malam", "wall-choose-2")
         for _ in range(14):
@@ -875,7 +875,7 @@ class NativeSmoke:
     def rest_screen_checks(self):
         # Preview from Settings (same view as the screensaver); any key closes it.
         self.key("KEYCODE_MENU")
-        self.settings_row("Pratonton skrin rehat", "rest-row", "Paparan & Wallpaper")
+        self.settings_row("Pratonton skrin rehat", "rest-row", "Jam & skrin rehat")
         self.key("KEYCODE_DPAD_CENTER", 1.5)
         root = self.hierarchy("rest-preview")
         if not any(n.get("content-desc", "") == "Skrin rehat Shelby+" for n in root.iter("node")):
@@ -904,7 +904,7 @@ class NativeSmoke:
         self.shell("appops", "set", PACKAGE, "GET_USAGE_STATS", "allow", check=False)
         # Off by default (the row shows real "continue watching" only); turn it on like the owner would.
         self.key("KEYCODE_MENU")
-        self.settings_row("Baru dibuka (bila tiada Teruskan menonton)", "recent-toggle", "Paparan & Wallpaper")
+        self.settings_row("Baru dibuka (bila tiada Teruskan menonton)", "recent-toggle", "Home & paparan")
         self.key("KEYCODE_DPAD_CENTER", 0.8)
         self.close_settings()
         self.shell("am", "start", "-W", "-n", "dev.shelbyplus.dockfixture.dock02/dev.shelbyplus.dockfixture.MainActivity")
@@ -1193,7 +1193,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.36.0", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.36.1", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:

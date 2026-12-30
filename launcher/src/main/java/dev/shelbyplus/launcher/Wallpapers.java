@@ -15,7 +15,7 @@ final class Wallpapers {
     static volatile int version;
     private Wallpapers(){}
     static File customFile(Context c){return new File(c.getFilesDir(),"wallpaper-custom.img");}
-    static String asset(String scene){return "wall-"+scene+".jpg";}
+    static String asset(String scene){return "wall-"+scene+".webp";}
     /** Saves an uploaded picture only if Android can decode it as an image. */
     static void saveCustom(Context c,InputStream in,long max)throws IOException{
         File target=customFile(c),temp=new File(c.getFilesDir(),"wallpaper-custom.tmp");long total=0;

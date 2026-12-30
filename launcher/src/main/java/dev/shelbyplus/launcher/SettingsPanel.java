@@ -107,12 +107,13 @@ final class SettingsPanel extends FrameLayout {
         switch(category){
             case "Waktu solat & Azan":return "Zon JAKIM, azan, peringatan dan Ramadan.";
             case "Bola sepak":return "Pasukan kegemaran, liga dan Pusat Bola.";
-            case "Paparan & Wallpaper":return "Wallpaper, warna aksen, susunan Home dan animasi.";
+            case "Home & paparan":return "Gaya Home, widget, dok, bunyi klik dan gerakan.";
+            case "Wallpaper & cuaca":return "Wallpaper, warna langit, aksen dan kesan cuaca.";
+            case "Jam & skrin rehat":return "Format jam, mod jam dan skrin rehat bila TV tidak disentuh.";
             case "Remote telefon":return "Kawal TV dari telefon dengan kod QR.";
             case "Tetapan TV":return "Wi-Fi, bunyi, paparan dan lain-lain TV ini.";
             case "ADB Tools":return "Alat lanjutan: lumpuhkan aplikasi, kebenaran.";
-            case "Kemas kini":return "Versi baharu Shelby+ terus dari GitHub.";
-            case "Tentang":return "Versi, TV ini dan sumber data.";
+            case "Tentang & kemas kini":return "Versi, kemas kini dari GitHub, TV ini dan sumber data.";
             default:return "";
         }
     }
@@ -205,7 +206,7 @@ final class SettingsPanel extends FrameLayout {
             super(c);setGravity(Gravity.CENTER_VERTICAL);setPadding(u(14),0,u(16),0);setFocusable(true);setFocusableInTouchMode(true);setId(View.generateViewId());setClickable(true);
             if(row.glyph()!=null){ImageView icon=new ImageView(c);icon.setImageBitmap(Icons.darkGlyph(row.glyph(),u(64)));LayoutParams ip=new LayoutParams(u(32),u(32));ip.rightMargin=u(14);addView(icon,ip);}
             title=text(row.title(),18,WHITE,"sans-serif");title.setMaxLines(1);title.setEllipsize(TextUtils.TruncateAt.END);addView(title,new LayoutParams(0,-2,1));
-            value=text(row.value()==null?"":row.value(),16,MUTED,"sans-serif");value.setMaxLines(1);value.setEllipsize(TextUtils.TruncateAt.END);value.setGravity(Gravity.END);value.setMaxWidth(u(420));
+            value=text(row.value()==null?"":row.value(),16,MUTED,"sans-serif");value.setMaxLines(1);value.setEllipsize(TextUtils.TruncateAt.END);value.setGravity(Gravity.END);value.setMaxWidth(u(300)); // the title (what the row is) wins over a long value
             LayoutParams vp=new LayoutParams(-2,-2);vp.leftMargin=u(16);addView(value,vp);
             if(row.control()!=null){
                 control=new ControlView(c,row.control());toggle=null;chevron=null;
