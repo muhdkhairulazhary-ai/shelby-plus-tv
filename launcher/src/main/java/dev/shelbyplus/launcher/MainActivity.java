@@ -472,7 +472,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         for(int i=names.size()-1;i>=0;i--){ // the first entry sits nearest the folder
             final Intent target=intents.get(i);final int color=colors.get(i);final String label=names.get(i);
             Tile row=new Tile(this,u(14));row.setContentDescription(label);
-            LinearLayout in=horizontal();in.setPadding(u(9),0,u(18),0);
+            LinearLayout in=horizontal();in.setPadding(u(9),0,u(18),0);android.graphics.drawable.GradientDrawable rowBg=new android.graphics.drawable.GradientDrawable();rowBg.setColor(0xD90B1220);rowBg.setCornerRadius(u(14));rowBg.setStroke(Math.max(1,u(1)),0x33FFFFFF);in.setBackground(rowBg);
             View dot=new View(this){final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);@Override protected void onDraw(Canvas c){p.setColor(color);c.drawRoundRect(0,0,getWidth(),getHeight(),getWidth()*.28f,getWidth()*.28f,p);}};
             in.addView(dot,lp(u(28),u(28)));TextView t=utext(label,15,WHITE);LinearLayout.LayoutParams tp=lp(-2,-2);tp.leftMargin=u(12);in.addView(t,tp);
             row.addView(in,new FrameLayout.LayoutParams(-2,-1));
