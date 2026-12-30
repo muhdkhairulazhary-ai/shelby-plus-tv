@@ -131,14 +131,14 @@ final class FootballPanel {
         /** The small widget keeps names to one word ("Kelantan RW" becomes "Kelantan"), so none is cut off. */
         private String name(String team){String n=TeamData.shortName(team);if(!compact||n.length()<=9)return n;int sp=n.indexOf(' ');return sp>0?n.substring(0,sp):n;}
         TeamCard(boolean compact){
-            super(activity);this.compact=compact;setOrientation(VERTICAL);setGravity(Gravity.CENTER);if(compact)setPadding(u(14),u(12),u(14),u(10));else setPadding(u(16),u(14),u(16),u(14));setFocusable(true);setFocusableInTouchMode(true);setId(View.generateViewId());
+            super(activity);this.compact=compact;setOrientation(VERTICAL);setGravity(Gravity.CENTER);if(compact)setPadding(u(10),u(12),u(10),u(10));else setPadding(u(16),u(14),u(16),u(14));setFocusable(true);setFocusableInTouchMode(true);setId(View.generateViewId());
             Glass bg=new Glass(this,u(24),Math.max(1,u(1)));setBackground(bg);setOnFocusChangeListener((v,f)->{bg.focused(f);Parallax.focus(this,f,preferences.reducedMotion(),unit);float to=f?1.03f:1f;animate().scaleX(to).scaleY(to).setDuration(150).start();});
             LinearLayout head=new LinearLayout(activity);head.setGravity(Gravity.CENTER_VERTICAL);
             head.addView(new View(activity){final android.graphics.Paint p=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);@Override protected void onDraw(android.graphics.Canvas c){ // football
                 float w=getWidth(),h=getHeight(),cx=w/2,cy=h/2,r=Math.min(w,h)/2-u(1);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.4f,u(1.5f)));p.setColor(0xD9E6EBEE);c.drawCircle(cx,cy,r,p);
                 android.graphics.Path pent=new android.graphics.Path();for(int i=0;i<5;i++){double a=-Math.PI/2+i*2*Math.PI/5;float x=cx+(float)Math.cos(a)*r*.38f,y=cy+(float)Math.sin(a)*r*.38f;if(i==0)pent.moveTo(x,y);else pent.lineTo(x,y);
                     c.drawLine(x,y,cx+(float)Math.cos(a)*r,cy+(float)Math.sin(a)*r,p);}pent.close();p.setStyle(android.graphics.Paint.Style.FILL);c.drawPath(pent,p);}},new LinearLayout.LayoutParams(u(compact?13:18),u(compact?13:18)));
-            line=label(compact?11:14,0xD9E6EBEE,"sans-serif-medium");line.setLetterSpacing(.04f);line.setMaxLines(1);LinearLayout.LayoutParams lnp=new LinearLayout.LayoutParams(-2,-2);lnp.leftMargin=u(compact?6:10);head.addView(line,lnp);addView(head,new LinearLayout.LayoutParams(-2,-2));
+            line=label(compact?10:14,0xD9E6EBEE,"sans-serif-medium");line.setLetterSpacing(.04f);line.setMaxLines(1);LinearLayout.LayoutParams lnp=new LinearLayout.LayoutParams(-2,-2);lnp.leftMargin=u(compact?6:10);head.addView(line,lnp);addView(head,new LinearLayout.LayoutParams(-2,-2));
             LinearLayout match=new LinearLayout(activity);match.setGravity(Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-1,-2);mp.topMargin=u(compact?8:12);addView(match,mp);
             leftName=side(match,left);
             big=label(compact?24:34,WHITE,"sans-serif-medium");big.setMaxLines(1);big.setGravity(Gravity.CENTER);match.addView(big,new LinearLayout.LayoutParams(0,-2,1));
@@ -154,7 +154,7 @@ final class FootballPanel {
         private TextView side(LinearLayout parent,Crest crest){
             LinearLayout col=new LinearLayout(activity);col.setOrientation(VERTICAL);col.setGravity(Gravity.CENTER_HORIZONTAL);
             col.addView(crest,new LinearLayout.LayoutParams(u(compact?40:56),u(compact?40:56)));TextView name=label(compact?12.5f:15,0xFFE8ECEA,"sans-serif");name.setMaxLines(1);name.setEllipsize(android.text.TextUtils.TruncateAt.END);name.setGravity(Gravity.CENTER_HORIZONTAL);
-            LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2);np.topMargin=u(compact?5:6);col.addView(name,np);parent.addView(col,new LinearLayout.LayoutParams(u(compact?54:96),-2));return name;
+            LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2);np.topMargin=u(compact?5:6);col.addView(name,np);parent.addView(col,new LinearLayout.LayoutParams(u(compact?48:96),-2));return name;
         }
         private TextView label(float px,int color,String family){TextView t=new TextView(activity);t.setTextColor(color);t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,u(px));t.setTypeface(Fonts.of(family,Typeface.NORMAL));t.setIncludeFontPadding(false);t.setFontFeatureSettings("tnum");t.setMaxLines(1);return t;}
         void bind(TeamData.Snapshot s,long now){

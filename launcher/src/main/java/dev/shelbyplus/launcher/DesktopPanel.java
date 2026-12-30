@@ -46,7 +46,8 @@ final class DesktopPanel extends LinearLayout {
         prayer.addView(new View(c),new LayoutParams(1,0,1));times=new Times(c);prayer.addView(times,new LayoutParams(-1,px(66)));
         prayerBox.addView(prayer,new android.widget.FrameLayout.LayoutParams(-1,-1));
         // Z7: a small analog clock in the corner of the prayer widget (the big clock widget is optional now).
-        mini=new MiniClock(c);android.widget.FrameLayout.LayoutParams mcp=new android.widget.FrameLayout.LayoutParams(px(140),px(140),Gravity.TOP|Gravity.END);mcp.topMargin=px(30);mcp.rightMargin=px(30);prayerBox.addView(mini,mcp);
+        mini=new MiniClock(c);mini.setOutlineProvider(null);mini.setElevation(px(40)); // above the glass, which lifts its host
+        android.widget.FrameLayout.LayoutParams mcp=new android.widget.FrameLayout.LayoutParams(px(140),px(140),Gravity.TOP|Gravity.END);mcp.topMargin=px(30);mcp.rightMargin=px(30);prayerBox.addView(mini,mcp);
         // The chips keep their focus, keys and click (all prayer times); here they are invisible and the widget shows the focus.
         if(chips.getParent() instanceof android.view.ViewGroup g)g.removeView(chips);
         chips.setAlpha(0f);prayerBox.addView(chips,new android.widget.FrameLayout.LayoutParams(-1,-1));
