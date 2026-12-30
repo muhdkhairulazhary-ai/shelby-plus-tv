@@ -683,7 +683,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         boolean restore=azanOverlay==null&&clockSaver==null&&appGrid==null&&settingsPanel==null&&(previous==null||inDock);
         Object tag=inDock?previous.getTag():lastDockFocus==null?null:lastDockFocus.getTag();
         dockApps=AppsCatalog.dock(apps,preferences.pins(),preferences.hasPins());
-        List<MacDock.Item> items=new ArrayList<>();int size=u(desktop?124:84);
+        List<MacDock.Item> items=new ArrayList<>();int size=u(84);
         for(int i=0;i<Math.min(DOCK_APPS,dockApps.size());i++){AppsCatalog.App app=dockApps.get(i);
             Bitmap art=Icons.app(app.pkg(),app.icon(),size);
             items.add(new MacDock.Item(app.pkg(),app.name(),art,app.banner(),()->launchFrom(getCurrentFocus(),app.banner()!=null?app.banner():art,()->AppsCatalog.launch(this,app.pkg())),()->appOptions(app)));}

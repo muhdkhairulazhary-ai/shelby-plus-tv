@@ -33,7 +33,7 @@ final class MacDock extends LinearLayout {
     private final float unit;private final boolean reducedMotion;
     /** Desktop style (Mockup Z3): app icons on a light glass dock that magnify around the focused one, like a Mac. */
     private final boolean desktop;private final float tileW,tileH,gap;
-    static final float ICON=84,ICON_GAP=16;
+    static final float ICON=56,ICON_GAP=11;
     private final List<Icon> icons=new ArrayList<>();
     private Keys keys;private Icon last;private int separatorAt=-1;
 
@@ -41,10 +41,10 @@ final class MacDock extends LinearLayout {
     MacDock(Context c,float unit,boolean reducedMotion,boolean desktop){
         super(c);this.unit=unit;this.reducedMotion=reducedMotion;this.desktop=desktop;setOrientation(HORIZONTAL);setGravity(desktop?Gravity.BOTTOM:Gravity.TOP);setClipChildren(false);setClipToPadding(false);
         tileW=desktop?ICON:TILE_W;tileH=desktop?ICON:TILE_H;gap=desktop?ICON_GAP:GAP;
-        if(desktop){setWillNotDraw(false);setPadding(u(40),u(10),u(40),u(26));}else setPadding(u(18),u(14),u(18),0);
+        if(desktop){setWillNotDraw(false);setPadding(u(27),u(7),u(27),u(17));}else setPadding(u(18),u(14),u(18),0);
     }
     /** Height of the desktop dock row, in units (the magnified icon and its name rise above it). */
-    static float desktopHeight(){return ICON+36;}
+    static float desktopHeight(){return ICON+26;}
     private int u(float v){return Math.round(v*unit);}
     /** Height the row needs (tiles, lift and the name underneath), in units. */
     static float height(){return TILE_H+14+LABEL;}
@@ -123,12 +123,12 @@ final class MacDock extends LinearLayout {
             // gloss on the top half
             Path clip=new Path();clip.addRoundRect(new RectF(0,0,w,h),r,r,Path.Direction.CW);canvas.save();canvas.clipPath(clip);
             paint.setShader(new LinearGradient(0,0,0,h*.5f,0x2EFFFFFF,0x00FFFFFF,Shader.TileMode.CLAMP));canvas.drawRect(0,0,w,h*.5f,paint);paint.setShader(null);canvas.restore();
-            if(item.tag() instanceof String pkg&&MediaWatcher.ACTIVE.contains(pkg)){paint.setColor(0xD9FFFFFF);float k=1/Math.max(.01f,getScaleX());canvas.drawCircle(w/2,h+u(9)*k,u(3.2f)*k,paint);}
+            if(item.tag() instanceof String pkg&&MediaWatcher.ACTIVE.contains(pkg)){paint.setColor(0xD9FFFFFF);float k=1/Math.max(.01f,getScaleX());canvas.drawCircle(w/2,h+u(6)*k,u(2.2f)*k,paint);}
             if(isFocused()){
                 float k=1/Math.max(.01f,getScaleX());canvas.save();canvas.scale(k,k,w/2,0);
-                String label=item.label();text.setShadowLayer(0,0,0,0);text.setColor(0xFF111418);text.setTextSize(u(15));float tw=text.measureText(label),ph=u(32),py=-u(16)-ph;
-                paint.setColor(0xF2F0F2F7);canvas.drawRoundRect(w/2-tw/2-u(14),py,w/2+tw/2+u(14),py+ph,u(10),u(10),paint);
-                canvas.drawText(label,w/2,py+ph/2+u(5.5f),text);canvas.restore();text.setColor(0xFFF2F4F3);text.setShadowLayer(u(4),0,u(1),0x99000000);
+                String label=item.label();text.setShadowLayer(0,0,0,0);text.setColor(0xFF111418);text.setTextSize(u(11));float tw=text.measureText(label),ph=u(22),py=-u(11)-ph;
+                paint.setColor(0xF2F0F2F7);canvas.drawRoundRect(w/2-tw/2-u(10),py,w/2+tw/2+u(10),py+ph,u(7),u(7),paint);
+                canvas.drawText(label,w/2,py+ph/2+u(4f),text);canvas.restore();text.setColor(0xFFF2F4F3);text.setShadowLayer(u(4),0,u(1),0x99000000);
             }
         }
         @Override protected void onDraw(Canvas canvas){
@@ -187,7 +187,7 @@ final class MacDock extends LinearLayout {
         super.onDraw(canvas);if(!desktop||icons.isEmpty())return;
         float left=Float.MAX_VALUE,right=-Float.MAX_VALUE,bottom=0;
         for(Icon v:icons){float w=v.getWidth()*v.getScaleX();float cx=v.getLeft()+v.getWidth()/2f+v.getTranslationX();left=Math.min(left,cx-w/2);right=Math.max(right,cx+w/2);bottom=Math.max(bottom,v.getBottom());}
-        float h=icons.get(0).getHeight();RectF r=new RectF(left-u(18),bottom-h-u(14),right+u(18),bottom+u(18));float rad=u(30);
+        float h=icons.get(0).getHeight();RectF r=new RectF(left-u(12),bottom-h-u(9),right+u(12),bottom+u(12));float rad=u(20);
         Glass.paint(canvas,this,r,rad,0x52DCE2EE,0,0);
         dockPaint.setShader(new LinearGradient(0,r.top,0,r.bottom,0x33FFFFFF,0x0FFFFFFF,Shader.TileMode.CLAMP));canvas.drawRoundRect(r,rad,rad,dockPaint);dockPaint.setShader(null);
         dockPaint.setStyle(Paint.Style.STROKE);dockPaint.setStrokeWidth(Math.max(1,u(1.5f)));dockPaint.setColor(0x8CFFFFFF);canvas.drawRoundRect(r.left+.5f,r.top+.5f,r.right-.5f,r.bottom-.5f,rad,rad,dockPaint);dockPaint.setStyle(Paint.Style.FILL);
