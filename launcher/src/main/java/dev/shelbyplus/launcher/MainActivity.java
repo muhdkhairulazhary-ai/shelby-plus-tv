@@ -398,8 +398,9 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         int top=(int)(vertical*.85f);
         if(home.getPaddingLeft()!=horizontal||home.getPaddingTop()!=top){home.setPadding(horizontal,top,horizontal,(int)(vertical*.7f));
             // The menu bar runs edge to edge (into the overscan margin) but keeps its content inside the safe area.
-            LinearLayout.LayoutParams bp=(LinearLayout.LayoutParams)menuBar.getLayoutParams();bp.leftMargin=-horizontal;bp.rightMargin=-horizontal;bp.topMargin=-top;bp.height=top+u(34);menuBar.setLayoutParams(bp);
-            menuBar.setPadding(horizontal+u(6),top,horizontal+u(6),0);}
+            LinearLayout.LayoutParams bp=(LinearLayout.LayoutParams)menuBar.getLayoutParams();bp.leftMargin=-horizontal;bp.rightMargin=-horizontal;int barTop=desktop?Math.round(top*.4f):top; // Desktop: a thin strip at the very top, like macOS
+            bp.topMargin=-top;bp.height=barTop+u(34);menuBar.setLayoutParams(bp);
+            menuBar.setPadding(horizontal+u(6),barTop,horizontal+u(6),0);}
     }
     private void revealDockCard(View card){
         if(!(card.getParent() instanceof LinearLayout)||!(card.getParent().getParent() instanceof HorizontalScrollView))return;
