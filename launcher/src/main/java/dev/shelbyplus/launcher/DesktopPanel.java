@@ -34,7 +34,7 @@ final class DesktopPanel extends LinearLayout {
 
     DesktopPanel(Context c,float unit,View chips,View team){
         super(c);this.unit=unit;setOrientation(HORIZONTAL);setClipChildren(false);setClipToPadding(false);
-        LinearLayout col=new LinearLayout(c);col.setOrientation(VERTICAL);col.setClipChildren(false);
+        LinearLayout col=new LinearLayout(c);col.setOrientation(VERTICAL);col.setClipChildren(false);col.setMinimumHeight(px(806)); // keeps the dock at the bottom of the screen
         LinearLayout top=new LinearLayout(c);top.setClipChildren(false);
         calendar=new Calendar(c);top.addView(calendar,new LayoutParams(px(250),px(250)));
         clock=new Clock(c);LayoutParams cl=new LayoutParams(px(250),px(250));cl.leftMargin=px(20);top.addView(clock,cl);

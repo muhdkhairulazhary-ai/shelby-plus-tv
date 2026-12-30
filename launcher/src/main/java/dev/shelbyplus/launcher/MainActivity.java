@@ -443,6 +443,10 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
      */
     private void desktopMenuBar(){
         View first=menuBar.getChildAt(1);LinearLayout.LayoutParams fp=(LinearLayout.LayoutParams)first.getLayoutParams();fp.weight=0;fp.width=u(14);first.setLayoutParams(fp);
+        // Compact menu, so it ends well before the island in the middle: a round search button, tighter items.
+        if(searchButton instanceof ViewGroup sb&&sb.getChildAt(0) instanceof LinearLayout row){row.setPadding(u(7),0,u(7),0);if(row.getChildCount()>1)row.getChildAt(1).setVisibility(View.GONE);}
+        for(View item:new View[]{allAppsButton,inputsButton,remoteButton,radioButton,settingsButton})
+            if(item instanceof ViewGroup g&&g.getChildAt(0) instanceof TextView t){t.setPadding(u(9),0,u(9),0);t.setTextSize(TypedValue.COMPLEX_UNIT_PX,u(14));LinearLayout.LayoutParams ip=(LinearLayout.LayoutParams)item.getLayoutParams();ip.leftMargin=u(3);item.setLayoutParams(ip);}
         LinearLayout island=horizontal();island.setPadding(u(14),0,u(14),0);island.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         android.graphics.drawable.GradientDrawable pill=new android.graphics.drawable.GradientDrawable();pill.setColor(0xF2000000);pill.setCornerRadius(u(13));pill.setStroke(Math.max(1,u(1)),0x26FFFFFF);island.setBackground(pill);
         View[] parts={barWeather,barTemp,barSep1,barPrayer};int at=menuBar.indexOfChild(barPrayer);
