@@ -24,45 +24,54 @@ import java.time.LocalTime;
 import java.time.ZonedDateTime;
 
 /**
- * Desktop-style Home (Mockup Z1): widgets on the wallpaper, like a Mac desktop. On the left a calendar (with the
- * Hijri date), an analog clock, the prayer widget (it takes the prayer chips, so the remote works as on the
- * Apple TV-style Home) and a photo from the gallery; on the right the football and weather cards.
+ * Desktop-style Home (Mockup Z4): a single column of widgets on the left of the wallpaper, like a Mac desktop, with
+ * the right side left free. Calendar and analog clock side by side, the weather widget, then the prayer widget (the
+ * prayer chips sit invisibly over it, so the remote works as on the Apple TV-style Home) beside a compact football
+ * widget, and a photo from the gallery at the bottom. Sizes are given in 1920x1080 pixels (see {@link #px}).
  */
 final class DesktopPanel extends LinearLayout {
     private static final int WHITE=0xFFF2F4F3,MUTED=0xB3E6EBEE;
-    private final float unit;private final Calendar calendar;private final Clock clock;private final Photo photo;
+    private final float unit;private final Calendar calendar;private final Clock clock;private final Photo photo;private final WeatherCard weather;
     private final TextView eyebrow,title,time,left;private String hijri="";
     private final Handler main=new Handler(Looper.getMainLooper());
 
-    DesktopPanel(Context c,float unit,View chips,View team,View today){
+    DesktopPanel(Context c,float unit,View chips,View team){
         super(c);this.unit=unit;setOrientation(HORIZONTAL);setClipChildren(false);setClipToPadding(false);
         LinearLayout col=new LinearLayout(c);col.setOrientation(VERTICAL);col.setClipChildren(false);
         LinearLayout top=new LinearLayout(c);top.setClipChildren(false);
-        calendar=new Calendar(c);top.addView(calendar,new LayoutParams(k(330),k(280)));
-        clock=new Clock(c);LayoutParams cl=new LayoutParams(k(280),k(280));cl.leftMargin=k(20);top.addView(clock,cl);
+        calendar=new Calendar(c);top.addView(calendar,new LayoutParams(px(250),px(250)));
+        clock=new Clock(c);LayoutParams cl=new LayoutParams(px(250),px(250));cl.leftMargin=px(20);top.addView(clock,cl);
         col.addView(top,new LayoutParams(-2,-2));
-        LinearLayout prayer=new LinearLayout(c);prayer.setOrientation(VERTICAL);prayer.setClipChildren(false);prayer.setPadding(k(26),k(18),k(26),k(16));
-        prayer.setBackground(new Glass(prayer,k(26),Math.max(1,k(1))));
-        eyebrow=text(18,0xD9E6EBEE,"sans-serif-medium");eyebrow.setLetterSpacing(.14f);prayer.addView(eyebrow);
-        title=text(68,WHITE,"sans-serif-light");title.setMaxLines(1);title.setEllipsize(TextUtils.TruncateAt.END);LayoutParams tp=new LayoutParams(-1,-2);tp.topMargin=k(2);prayer.addView(title,tp);
-        LinearLayout meta=new LinearLayout(c);time=text(30,0xFFE8ECEE,"sans-serif-light");meta.addView(time);left=text(30,Accent.color,"sans-serif");LayoutParams ll=new LayoutParams(-2,-2);ll.leftMargin=k(12);meta.addView(left,ll);prayer.addView(meta);
+        weather=new WeatherCard(c);LayoutParams wl=new LayoutParams(px(520),px(228));wl.topMargin=px(18);col.addView(weather,wl);
+        LinearLayout row=new LinearLayout(c);row.setClipChildren(false);
+        android.widget.FrameLayout prayerBox=new android.widget.FrameLayout(c);prayerBox.setClipChildren(false);
+        LinearLayout prayer=new LinearLayout(c);prayer.setOrientation(VERTICAL);prayer.setGravity(Gravity.CENTER_VERTICAL);prayer.setPadding(px(20),px(12),px(16),px(12));
+        Glass bg=new Glass(prayer,px(22),Math.max(1,px(1)));prayer.setBackground(bg);
+        eyebrow=text(13,0xD9E6EBEE,"sans-serif-medium");eyebrow.setLetterSpacing(.12f);eyebrow.setMaxLines(1);eyebrow.setEllipsize(TextUtils.TruncateAt.END);prayer.addView(eyebrow);
+        title=text(30,WHITE,"sans-serif-medium");title.setMaxLines(1);title.setEllipsize(TextUtils.TruncateAt.END);LayoutParams tp=new LayoutParams(-1,-2);tp.topMargin=px(6);prayer.addView(title,tp);
+        LinearLayout meta=new LinearLayout(c);time=text(15,0xFFE8ECEE,"sans-serif");meta.addView(time);left=text(15,Accent.color,"sans-serif");left.setMaxLines(1);LayoutParams ll=new LayoutParams(-2,-2);ll.leftMargin=px(8);meta.addView(left,ll);
+        LayoutParams mp=new LayoutParams(-1,-2);mp.topMargin=px(6);prayer.addView(meta,mp);
+        prayerBox.addView(prayer,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        // The chips keep their focus, keys and click (all prayer times); here they are invisible and the widget shows the focus.
         if(chips.getParent() instanceof android.view.ViewGroup g)g.removeView(chips);
-        LayoutParams chp=new LayoutParams(-2,u(40));chp.topMargin=k(14);prayer.addView(chips,chp);
-        LayoutParams pp=new LayoutParams(k(630),-2);pp.topMargin=k(18);col.addView(prayer,pp);
-        photo=new Photo(c);LayoutParams php=new LayoutParams(k(630),k(165));php.topMargin=k(18);col.addView(photo,php);
+        chips.setAlpha(0f);prayerBox.addView(chips,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        View.OnFocusChangeListener old=chips.getOnFocusChangeListener();
+        chips.setOnFocusChangeListener((v,f)->{if(old!=null)old.onFocusChange(v,f);bg.focused(f);float to=f?1.04f:1f;prayerBox.animate().scaleX(to).scaleY(to).setDuration(150).start();});
+        row.addView(prayerBox,new LayoutParams(px(250),px(124)));
+        if(team.getParent() instanceof android.view.ViewGroup g)g.removeView(team);
+        LayoutParams tl=new LayoutParams(px(250),px(124));tl.leftMargin=px(20);row.addView(team,tl);
+        LayoutParams rl=new LayoutParams(-2,-2);rl.topMargin=px(18);col.addView(row,rl);
+        photo=new Photo(c);LayoutParams php=new LayoutParams(px(520),px(150));php.topMargin=px(18);col.addView(photo,php);
         addView(col,new LayoutParams(-2,-2));
         addView(new View(c),new LayoutParams(0,1,1));
-        LinearLayout right=new LinearLayout(c);right.setOrientation(VERTICAL);right.setClipChildren(false);
-        if(team.getParent() instanceof android.view.ViewGroup g)g.removeView(team);
-        if(today.getParent() instanceof android.view.ViewGroup g)g.removeView(today);
-        right.addView(team,new LayoutParams(u(320),u(222)));
-        LayoutParams wp=new LayoutParams(u(320),u(222));wp.topMargin=u(12);right.addView(today,wp);
-        addView(right,new LayoutParams(-2,-2));
     }
-    /** Widget geometry: two-thirds of the Home units, so six widgets fit on a 16:9 screen. */
-    private int k(float v){return Math.round(v*unit*.667f);}
-    private int u(float v){return Math.round(v*unit);}
-    private TextView text(float size,int color,String face){TextView t=new TextView(getContext());t.setTextColor(color);t.setTextSize(TypedValue.COMPLEX_UNIT_PX,k(size));t.setTypeface(Fonts.of(face,Typeface.NORMAL));t.setIncludeFontPadding(false);t.setShadowLayer(k(4),0,k(1),0x59000000);return t;}
+    /** Mockup Z4 pixels (1920x1080) to screen pixels. */
+    private int px(float v){return Math.round(v*unit/1.5f);}
+    private int k(float v){return Math.round(v*unit*.52f);}
+    private TextView text(float size,int color,String face){TextView t=new TextView(getContext());t.setTextColor(color);t.setTextSize(TypedValue.COMPLEX_UNIT_PX,px(size));t.setTypeface(Fonts.of(face,Typeface.NORMAL));t.setIncludeFontPadding(false);t.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);return t;}
+
+    /** Weather widget: place, temperature, condition, high/low and the coming days. */
+    void weather(String place,Weather.Now now,java.util.List<int[]> days,long at){weather.set(place,now!=null&&now.fresh(at)?now:null,days);}
 
     /** Mirrors the prayer card of the Apple TV-style Home (next prayer, or Berbuka in Ramadan). */
     void update(CharSequence eyebrow,CharSequence title,CharSequence time,CharSequence left,int leftColor,String hijri){
@@ -111,6 +120,49 @@ final class DesktopPanel extends LinearLayout {
         }
         private void hand(Canvas c,float cx,float cy,float deg,float len,float width,int color){double a=Math.toRadians(deg);p.setStrokeWidth(width);p.setColor(color);c.drawLine(cx,cy,cx+(float)Math.sin(a)*len,cy-(float)Math.cos(a)*len,p);}
     }
+    /** macOS-style weather widget, drawn: blue sky gradient, place and temperature, then five coming days. */
+    private final class WeatherCard extends View {
+        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);private String place="";private Weather.Now now;private java.util.List<int[]> days=new java.util.ArrayList<>();
+        WeatherCard(Context c){super(c);}
+        void set(String place,Weather.Now now,java.util.List<int[]> days){
+            String pl=place==null?"":place;boolean same=pl.equals(this.place)&&java.util.Objects.equals(now,this.now)&&days.size()==this.days.size();
+            if(same)for(int i=0;i<days.size();i++)if(!java.util.Arrays.equals(days.get(i),this.days.get(i)))same=false;
+            if(same)return;this.place=pl;this.now=now;this.days=days;
+            setContentDescription(now==null?"Cuaca: menunggu data":"Cuaca "+pl+", "+now.temp()+" darjah, "+WeatherInfo.describe(now.code()));invalidate();}
+        @Override protected void onDraw(Canvas c){
+            float w=getWidth(),h=getHeight(),r=px(26);boolean day=now==null||now.day();
+            p.setShader(new LinearGradient(0,0,0,h,day?0xF2468BE0:0xF21E2A4A,day?0xF2245BB0:0xF20E1426,Shader.TileMode.CLAMP));c.drawRoundRect(0,0,w,h,r,r,p);p.setShader(null);
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1,px(1)));p.setColor(0x33FFFFFF);c.drawRoundRect(.5f,.5f,w-.5f,h-.5f,r,r,p);p.setStyle(Paint.Style.FILL);
+            float x=px(26);p.setTextAlign(Paint.Align.LEFT);p.setColor(WHITE);
+            p.setTypeface(Fonts.of("sans-serif-medium",Typeface.BOLD));p.setTextSize(px(20));c.drawText((place.isEmpty()?"Cuaca":place)+"  ➤",x,px(40),p);
+            p.setTypeface(Fonts.of("sans-serif-light",Typeface.NORMAL));p.setTextSize(px(58));c.drawText(now==null?"—":now.temp()+"°",x-px(2),px(100),p);
+            p.setTextAlign(Paint.Align.RIGHT);
+            if(now!=null)icon(c,WeatherInfo.icon(now.code()),now.day(),w-px(48),px(44),px(22));
+            p.setColor(WHITE);p.setTypeface(Fonts.of("sans-serif-medium",Typeface.NORMAL));p.setTextSize(px(16));
+            c.drawText(now==null?"Menunggu data":WeatherInfo.describe(now.code()),w-px(26),px(84),p);
+            p.setColor(0xD9FFFFFF);p.setTypeface(Fonts.of("sans-serif",Typeface.NORMAL));
+            c.drawText(now==null?"":"T:"+now.max()+"°"+(now.min()>-100?"  R:"+now.min()+"°":""),w-px(26),px(106),p);
+            p.setColor(0x40FFFFFF);c.drawRect(x,px(124),w-x,px(124)+Math.max(1,px(1)),p);
+            String[] names={"Isn","Sel","Rab","Kha","Jum","Sab","Ahd"};int dow=ZonedDateTime.now(PrayerTimes.ZONE).getDayOfWeek().getValue();
+            int n=Math.min(5,days.size());float cw=(w-x*2)/5;p.setTextAlign(Paint.Align.CENTER);
+            for(int i=0;i<n;i++){float cx=x+cw*i+cw/2;p.setColor(0xD9FFFFFF);p.setTypeface(Fonts.of("sans-serif-medium",Typeface.NORMAL));p.setTextSize(px(14));c.drawText(names[(dow+i)%7],cx,px(152),p);
+                icon(c,WeatherInfo.icon(days.get(i)[0]),true,cx,px(176),px(12));
+                p.setColor(WHITE);p.setTextSize(px(16));c.drawText(days.get(i)[1]+"°",cx,px(212),p);}
+            if(n==0){p.setColor(0xB3FFFFFF);p.setTextSize(px(14));c.drawText("Ramalan akan muncul selepas data cuaca dimuat",w/2,px(176),p);}
+        }
+        /** Small sun / cloud / rain glyphs. */
+        private void icon(Canvas c,String kind,boolean day,float cx,float cy,float s){
+            int old=p.getColor();Paint.Align al=p.getTextAlign();
+            boolean sun=kind.equals("sun")||kind.equals("partly"),cloud=!kind.equals("sun");
+            if(sun){float sx=cloud?cx-s*.35f:cx,sy=cloud?cy-s*.3f:cy;p.setColor(day?0xFFFFD45A:0xFFE8ECF5);c.drawCircle(sx,sy,s*.55f,p);
+                if(day&&!cloud){p.setStrokeWidth(Math.max(1,s*.12f));p.setStrokeCap(Paint.Cap.ROUND);for(int i=0;i<8;i++){double a=i*Math.PI/4;c.drawLine(sx+(float)Math.cos(a)*s*.75f,sy+(float)Math.sin(a)*s*.75f,sx+(float)Math.cos(a)*s,sy+(float)Math.sin(a)*s,p);}}}
+            if(cloud){p.setColor(kind.equals("storm")||kind.equals("rain")?0xFFD9DEE8:0xFFF4F6FA);float y=cy+s*.15f;
+                c.drawCircle(cx-s*.35f,y,s*.38f,p);c.drawCircle(cx+s*.05f,y-s*.22f,s*.5f,p);c.drawCircle(cx+s*.45f,y,s*.36f,p);c.drawRect(cx-s*.35f,y,cx+s*.45f,y+s*.36f,p);
+                if(kind.equals("rain")||kind.equals("storm")){p.setColor(0xFF9FD0FF);p.setStrokeWidth(Math.max(1,s*.12f));p.setStrokeCap(Paint.Cap.ROUND);for(int i=0;i<3;i++){float rx=cx-s*.3f+i*s*.35f;c.drawLine(rx,y+s*.55f,rx-s*.12f,y+s*.85f,p);}}
+                if(kind.equals("storm")){p.setColor(0xFFFFD45A);Path b=new Path();b.moveTo(cx+s*.1f,y+s*.4f);b.lineTo(cx-s*.1f,y+s*.75f);b.lineTo(cx+s*.05f,y+s*.75f);b.lineTo(cx-s*.08f,y+s*1.05f);b.lineTo(cx+s*.25f,y+s*.6f);b.lineTo(cx+s*.08f,y+s*.6f);b.close();c.drawPath(b,p);}}
+            p.setColor(old);p.setTextAlign(al);
+        }
+    }
     /** "Galeri": Shelby+'s own pictures, a new one every few minutes. */
     private final class Photo extends View {
         private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);private Bitmap bitmap;private int at=-1;private long since;
@@ -127,7 +179,7 @@ final class DesktopPanel extends LinearLayout {
             if(bitmap!=null){float s=Math.max(w/bitmap.getWidth(),h/bitmap.getHeight());float dw=bitmap.getWidth()*s,dh=bitmap.getHeight()*s;c.drawBitmap(bitmap,null,new RectF((w-dw)/2,(h-dh)/2,(w+dw)/2,(h+dh)/2),p);}
             else{p.setColor(0xFF1F2937);c.drawRect(0,0,w,h,p);}
             p.setShader(new LinearGradient(0,h*.55f,0,h,0x00000000,0x99000000,Shader.TileMode.CLAMP));c.drawRect(0,0,w,h,p);p.setShader(null);c.restore();
-            p.setColor(WHITE);p.setTextSize(k(22));p.setTypeface(Fonts.of("sans-serif-medium",Typeface.NORMAL));p.setTextAlign(Paint.Align.LEFT);c.drawText("Galeri  ·  "+(at>=0?names[at]:""),k(28),h-k(24),p);
+            p.setColor(WHITE);p.setTextSize(px(17));p.setTypeface(Fonts.of("sans-serif-medium",Typeface.NORMAL));p.setTextAlign(Paint.Align.LEFT);c.drawText("Galeri  ·  "+(at>=0?names[at]:""),k(28),h-k(24),p);
             p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1,k(1)));p.setColor(0x33FFFFFF);c.drawRoundRect(.5f,.5f,w-.5f,h-.5f,r,r,p);p.setStyle(Paint.Style.FILL);
         }
     }

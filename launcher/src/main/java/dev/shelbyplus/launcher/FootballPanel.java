@@ -44,7 +44,9 @@ final class FootballPanel {
         render();return pills;
     }
     /** The favourite-team card, shown as a Home widget (between the prayer and weather widgets). */
-    View teamWidget(){if(teamCard==null)teamCard=new TeamCard();return teamCard;}
+    View teamWidget(){return teamWidget(false);}
+    /** compact: the small Desktop widget (crests, kickoff, no table). */
+    View teamWidget(boolean compact){if(teamCard==null)teamCard=new TeamCard(compact);return teamCard;}
     View first(){return pills.isEmpty()?null:pills.get(0);}
     View firstPill(){return pills.isEmpty()?null:pills.get(0);}
     void refresh(){repository.refresh(false,this::render);team.refresh(false,this::render);render();}
@@ -125,31 +127,32 @@ final class FootballPanel {
     /** Favourite team as a Home widget: competition and day on top, crests either side of the kickoff (or the latest score), then the countdown, table and form. */
     private final class TeamCard extends LinearLayout {
         final Crest left=new Crest(),right=new Crest();final TextView leftName,rightName,big,line,accent,table;final FormDots form=new FormDots();
-        TeamCard(){
-            super(activity);setOrientation(VERTICAL);setGravity(Gravity.CENTER);setPadding(u(16),u(14),u(16),u(14));setFocusable(true);setFocusableInTouchMode(true);setId(View.generateViewId());
+        final boolean compact;
+        TeamCard(boolean compact){
+            super(activity);this.compact=compact;setOrientation(VERTICAL);setGravity(Gravity.CENTER);if(compact)setPadding(u(8),u(7),u(8),u(6));else setPadding(u(16),u(14),u(16),u(14));setFocusable(true);setFocusableInTouchMode(true);setId(View.generateViewId());
             Glass bg=new Glass(this,u(24),Math.max(1,u(1)));setBackground(bg);setOnFocusChangeListener((v,f)->{bg.focused(f);Parallax.focus(this,f,preferences.reducedMotion(),unit);float to=f?1.03f:1f;animate().scaleX(to).scaleY(to).setDuration(150).start();});
             LinearLayout head=new LinearLayout(activity);head.setGravity(Gravity.CENTER_VERTICAL);
             head.addView(new View(activity){final android.graphics.Paint p=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);@Override protected void onDraw(android.graphics.Canvas c){ // football
                 float w=getWidth(),h=getHeight(),cx=w/2,cy=h/2,r=Math.min(w,h)/2-u(1);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.4f,u(1.5f)));p.setColor(0xD9E6EBEE);c.drawCircle(cx,cy,r,p);
                 android.graphics.Path pent=new android.graphics.Path();for(int i=0;i<5;i++){double a=-Math.PI/2+i*2*Math.PI/5;float x=cx+(float)Math.cos(a)*r*.38f,y=cy+(float)Math.sin(a)*r*.38f;if(i==0)pent.moveTo(x,y);else pent.lineTo(x,y);
-                    c.drawLine(x,y,cx+(float)Math.cos(a)*r,cy+(float)Math.sin(a)*r,p);}pent.close();p.setStyle(android.graphics.Paint.Style.FILL);c.drawPath(pent,p);}},new LinearLayout.LayoutParams(u(18),u(18)));
-            line=label(14,0xD9E6EBEE,"sans-serif-medium");line.setLetterSpacing(.04f);LinearLayout.LayoutParams lnp=new LinearLayout.LayoutParams(-2,-2);lnp.leftMargin=u(10);head.addView(line,lnp);addView(head,new LinearLayout.LayoutParams(-2,-2));
-            LinearLayout match=new LinearLayout(activity);match.setGravity(Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-1,-2);mp.topMargin=u(12);addView(match,mp);
+                    c.drawLine(x,y,cx+(float)Math.cos(a)*r,cy+(float)Math.sin(a)*r,p);}pent.close();p.setStyle(android.graphics.Paint.Style.FILL);c.drawPath(pent,p);}},new LinearLayout.LayoutParams(u(compact?11:18),u(compact?11:18)));
+            line=label(compact?10:14,0xD9E6EBEE,"sans-serif-medium");line.setLetterSpacing(.04f);line.setMaxLines(1);LinearLayout.LayoutParams lnp=new LinearLayout.LayoutParams(-2,-2);lnp.leftMargin=u(compact?6:10);head.addView(line,lnp);addView(head,new LinearLayout.LayoutParams(-2,-2));
+            LinearLayout match=new LinearLayout(activity);match.setGravity(Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-1,-2);mp.topMargin=u(compact?4:12);addView(match,mp);
             leftName=side(match,left);
-            big=label(34,WHITE,"sans-serif-medium");big.setGravity(Gravity.CENTER);match.addView(big,new LinearLayout.LayoutParams(0,-2,1));
+            big=label(compact?20:34,WHITE,"sans-serif-medium");big.setMaxLines(1);big.setGravity(Gravity.CENTER);match.addView(big,new LinearLayout.LayoutParams(0,-2,1));
             rightName=side(match,right);
-            accent=Accent.tint(label(13,Accent.color,"sans-serif"));accent.setGravity(Gravity.CENTER_HORIZONTAL);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,-2);ap.topMargin=u(12);addView(accent,ap);
+            accent=Accent.tint(label(13,Accent.color,"sans-serif"));accent.setGravity(Gravity.CENTER_HORIZONTAL);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,-2);ap.topMargin=u(12);addView(accent,ap);if(compact)accent.setVisibility(GONE);
             LinearLayout bottom=new LinearLayout(activity);bottom.setGravity(Gravity.CENTER_VERTICAL);table=label(12,MUTED,"sans-serif");bottom.addView(table);
             LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(u(66),u(8));fp.leftMargin=u(8);bottom.addView(form,fp);
-            LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.topMargin=u(8);addView(bottom,bp);
+            LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.topMargin=u(8);addView(bottom,bp);if(compact)bottom.setVisibility(GONE);
             // Around kickoff (30 min before to 2.5 h after) OK opens the chosen watching app; otherwise, and on long-press, the team details.
             setOnClickListener(v->{if(!watchMatch())openCenter(FootballCenterData.League.MALAYSIA,this);});
             setOnLongClickListener(v->{showTeam();return true;});
         }
         private TextView side(LinearLayout parent,Crest crest){
             LinearLayout col=new LinearLayout(activity);col.setOrientation(VERTICAL);col.setGravity(Gravity.CENTER_HORIZONTAL);
-            col.addView(crest,new LinearLayout.LayoutParams(u(56),u(56)));TextView name=label(15,0xFFE8ECEA,"sans-serif");name.setMaxLines(1);name.setEllipsize(android.text.TextUtils.TruncateAt.END);name.setGravity(Gravity.CENTER_HORIZONTAL);
-            LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2);np.topMargin=u(6);col.addView(name,np);parent.addView(col,new LinearLayout.LayoutParams(u(96),-2));return name;
+            col.addView(crest,new LinearLayout.LayoutParams(u(compact?30:56),u(compact?30:56)));TextView name=label(compact?10:15,0xFFE8ECEA,"sans-serif");name.setMaxLines(1);name.setEllipsize(android.text.TextUtils.TruncateAt.END);name.setGravity(Gravity.CENTER_HORIZONTAL);
+            LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2);np.topMargin=u(compact?3:6);col.addView(name,np);parent.addView(col,new LinearLayout.LayoutParams(u(compact?52:96),-2));return name;
         }
         private TextView label(float px,int color,String family){TextView t=new TextView(activity);t.setTextColor(color);t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,u(px));t.setTypeface(Fonts.of(family,Typeface.NORMAL));t.setIncludeFontPadding(false);t.setFontFeatureSettings("tnum");t.setMaxLines(1);return t;}
         void bind(TeamData.Snapshot s,long now){
