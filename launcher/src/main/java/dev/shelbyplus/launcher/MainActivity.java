@@ -1277,24 +1277,39 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             r.add(new SettingsPanel.Row("Liga di Home","EPL  ·  Liga Super Malaysia",null,null,"bola"));
             r.add(new SettingsPanel.Row("Kemas kini skor","Semak ESPN & TheSportsDB sekarang",null,()->{football.refresh();toast("Menyemak skor terkini…");},"segar"));
             return r;}));
-        out.add(new SettingsPanel.Category("Paparan & Wallpaper","paparan",()->{
-            List<SettingsPanel.Row> r=new ArrayList<>();String wmode=preferences.wallpaperMode();
-            r.add(SettingsPanel.Row.of("Wallpaper",wmode.equals(Wallpapers.AUTO)?"Ikut waktu solat · Klasik":wmode.equals(Wallpapers.AUTO_MY)?"Ikut waktu solat · Malaysia":wmode.equals(Wallpapers.CUSTOM)?"Gambar sendiri":wmode.equals(Wallpapers.NONE)?"Latar gelap biasa":Character.toUpperCase(wmode.charAt(0))+wmode.substring(1),this::chooseWallpaper));
-            r.add(SettingsPanel.Row.of("Ruang tepi skrin",preferences.screenMargin()+"%  ·  tambah jika paparan terpotong",()->new Sheet.Builder(this).setTitle("Ruang tepi skrin").setSingleChoiceItems(new String[]{"3% — lebih luas","5% — biasa","7% — lebih ruang tepi"},preferences.screenMargin()==3?0:preferences.screenMargin()==5?1:2,(choice,which)->{preferences.screenMargin(new int[]{3,5,7}[which]);applySafeArea(root.getWidth(),root.getHeight());choice.dismiss();}).setNegativeButton("Batal",null).show()));
-            r.add(SettingsPanel.Row.toggle("Langit ikut matahari (warna Subuh, senja, malam)",preferences.skyTint(),()->{preferences.skyTint(!preferences.skyTint());updateSky();refreshSettings();}));
-            r.add(SettingsPanel.Row.segment("Warna aksen",new String[]{"Ikut wallpaper","Lime shelby+"},preferences.accentFollows()?0:1,i->{preferences.accentFollows(i==0);applyAccent(wallpaperKey,Glass.current());refreshSettings();}));
-            r.add(SettingsPanel.Row.toggle("Top Shelf (kad besar aplikasi di dok)",preferences.topShelf(),()->{preferences.topShelf(!preferences.topShelf());refreshSettings();}));
+        out.add(new SettingsPanel.Category("Home & paparan","tv",()->{
+            List<SettingsPanel.Row> r=new ArrayList<>();
             r.add(SettingsPanel.Row.segment("Gaya Home",new String[]{"Apple TV","Desktop"},preferences.desktopHome()?1:0,i->{String v=i==1?"desktop":"tv";if(v.equals(preferences.homeStyle()))return;preferences.homeStyle(v);desktopWallpaper(v);closeSettings();handler.postDelayed(this::recreate,200);}));
             if(desktop)r.add(SettingsPanel.Row.of("Susun widget","Pilih & alih widget Desktop",()->{closeSettings();showWidgetEditor();}));
+            r.add(SettingsPanel.Row.toggle("Top Shelf (kad besar aplikasi di dok)",preferences.topShelf(),()->{preferences.topShelf(!preferences.topShelf());refreshSettings();}));
+            boolean wn=preferences.watchNext();
+            r.add(SettingsPanel.Row.toggle("Teruskan menonton di Home",wn,()->{
+                preferences.watchNext(!wn);if(!wn&&AdbTools.get(this).connected())TvControl.get(this).grantSelf();
+                handler.postDelayed(()->{watchSignature="";refreshWatch();refreshSettings();},wn?0:1500);}));
+            boolean rf=preferences.recentFallback();
+            r.add(SettingsPanel.Row.toggle("Baru dibuka (bila tiada Teruskan menonton)",rf,()->{preferences.recentFallback(!rf);watchSignature="";refreshWatch();refreshSettings();}));
+            r.add(SettingsPanel.Row.caption("Paparan"));
             r.add(SettingsPanel.Row.segment("Bunyi klik",new String[]{"Tutup","Perlahan","Biasa"},preferences.uiSound(),i->{preferences.uiSound(i);UiSound.play(UiSound.SELECT);refreshSettings();}));
-            r.add(SettingsPanel.Row.toggle("Skrin pembuka bila TV dihidupkan",preferences.bootSplash(),()->{preferences.bootSplash(!preferences.bootSplash());refreshSettings();}));
+            r.add(SettingsPanel.Row.toggle("Gerakan ringkas",preferences.reducedMotion(),()->{preferences.toggle("reducedMotion");refreshSettings();}));
+            r.add(SettingsPanel.Row.of("Ruang tepi skrin",preferences.screenMargin()+"%  ·  tambah jika paparan terpotong",()->new Sheet.Builder(this).setTitle("Ruang tepi skrin").setSingleChoiceItems(new String[]{"3% — lebih luas","5% — biasa","7% — lebih ruang tepi"},preferences.screenMargin()==3?0:preferences.screenMargin()==5?1:2,(choice,which)->{preferences.screenMargin(new int[]{3,5,7}[which]);applySafeArea(root.getWidth(),root.getHeight());choice.dismiss();}).setNegativeButton("Batal",null).show()));
+            if(preferences.settingsAdvanced())r.add(SettingsPanel.Row.of("Semak Teruskan menonton","Dari mana kad Teruskan menonton datang",this::watchDiagnostics));
+            return r;}));
+        out.add(new SettingsPanel.Category("Wallpaper & cuaca","gambar",()->{
+            List<SettingsPanel.Row> r=new ArrayList<>();String wmode=preferences.wallpaperMode();
+            r.add(SettingsPanel.Row.of("Wallpaper",wmode.equals(Wallpapers.AUTO)?"Ikut waktu solat · Klasik":wmode.equals(Wallpapers.AUTO_MY)?"Ikut waktu solat · Malaysia":wmode.equals(Wallpapers.CUSTOM)?"Gambar sendiri":wmode.equals(Wallpapers.NONE)?"Latar gelap biasa":Character.toUpperCase(wmode.charAt(0))+wmode.substring(1),this::chooseWallpaper));
+            r.add(SettingsPanel.Row.toggle("Langit ikut matahari (warna Subuh, senja, malam)",preferences.skyTint(),()->{preferences.skyTint(!preferences.skyTint());updateSky();refreshSettings();}));
+            r.add(SettingsPanel.Row.segment("Warna aksen",new String[]{"Ikut wallpaper","Lime shelby+"},preferences.accentFollows()?0:1,i->{preferences.accentFollows(i==0);applyAccent(wallpaperKey,Glass.current());refreshSettings();}));
+            r.add(SettingsPanel.Row.caption("Cuaca"));
             {String z=Prayers.zone(this);WeatherInfo.Place wp=WeatherInfo.place(this,z);
             r.add(SettingsPanel.Row.of("Bandar cuaca",z.isEmpty()?"Pilih zon waktu solat dahulu":(wp==null?"—":wp.name())+"  ·  dalam zon "+z,this::chooseWeatherTown));}
             r.add(SettingsPanel.Row.toggle("Kesan cuaca (hujan, bintang malam)",preferences.weatherFx(),()->{preferences.weatherFx(!preferences.weatherFx());updateClockAndPrayer();refreshSettings();}));
-            r.add(SettingsPanel.Row.of("Semak Teruskan menonton","Dari mana kad Teruskan menonton datang",this::watchDiagnostics));
+            return r;}));
+        out.add(new SettingsPanel.Category("Jam & skrin rehat","jam",()->{
+            List<SettingsPanel.Row> r=new ArrayList<>();
             r.add(SettingsPanel.Row.toggle("Jam 24 jam",preferences.clock24(),()->{preferences.toggle("clock24");updateClockAndPrayer();refreshSettings();}));
             r.add(SettingsPanel.Row.of("Mod jam",preferences.clockSaver()==0?"Mati":"Selepas "+preferences.clockSaver()+" minit tanpa remote",()->{int[] options={0,5,10,30};int at=2;for(int i=0;i<options.length;i++)if(options[i]==preferences.clockSaver())at=i;
                 new Sheet.Builder(this).setTitle("Mod jam").setSingleChoiceItems(new String[]{"Mati","5 minit","10 minit","30 minit"},at,(d,which)->{preferences.clockSaver(options[which]);lastInput=android.os.SystemClock.elapsedRealtime();d.dismiss();}).setNegativeButton("Batal",null).show();}));
+            r.add(SettingsPanel.Row.toggle("Skrin pembuka bila TV dihidupkan",preferences.bootSplash(),()->{preferences.bootSplash(!preferences.bootSplash());refreshSettings();}));
             TvControl tvc=TvControl.get(this);boolean rest=tvc.restScreen();
             r.add(SettingsPanel.Row.caption("Skrin rehat"));
             r.add(SettingsPanel.Row.toggle("Skrin rehat Shelby+ (ganti penyelamat skrin)",rest,()->tvc.restScreen(!rest,e->report(e,rest?"Penyelamat skrin asal dipulihkan.":"Skrin rehat Shelby+ dihidupkan."))));
@@ -1303,14 +1318,6 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             r.add(SettingsPanel.Row.of("Mula selepas",off>=24*60?"Tidak pernah":off+" minit tanpa remote",()->{
                 int[] mins={5,15,30,60};String[] labels={"5 minit","15 minit","30 minit","1 jam"};int sel=-1;for(int i=0;i<mins.length;i++)if(mins[i]==off)sel=i;
                 new Sheet.Builder(this).setTitle("Mula selepas").setSingleChoiceItems(labels,sel,(d,w)->{d.dismiss();tvc.put("system","screen_off_timeout",String.valueOf(mins[w]*60_000),e->report(e,null));}).setNegativeButton("Batal",null).show();}));
-            r.add(SettingsPanel.Row.caption("Home"));
-            boolean rf=preferences.recentFallback();
-            r.add(SettingsPanel.Row.toggle("Baru dibuka (bila tiada Teruskan menonton)",rf,()->{preferences.recentFallback(!rf);watchSignature="";refreshWatch();refreshSettings();}));
-            boolean wn=preferences.watchNext();
-            r.add(SettingsPanel.Row.toggle("Teruskan menonton di Home",wn,()->{
-                preferences.watchNext(!wn);if(!wn&&AdbTools.get(this).connected())TvControl.get(this).grantSelf();
-                handler.postDelayed(()->{watchSignature="";refreshWatch();refreshSettings();},wn?0:1500);}));
-            r.add(SettingsPanel.Row.toggle("Gerakan ringkas",preferences.reducedMotion(),()->{preferences.toggle("reducedMotion");refreshSettings();}));
             return r;}));
         out.add(new SettingsPanel.Category("Remote telefon","remote",()->{
             List<SettingsPanel.Row> r=new ArrayList<>();RemoteServer remote=RemoteServer.get(this);
@@ -1329,11 +1336,10 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             return r;}));
         // Simple mode (Mockup G): ADB Tools only with Tunjuk lanjutan on (Tentang).
         if(preferences.settingsAdvanced())out.add(new SettingsPanel.Category("ADB Tools","dev",this::adbRows));
-        out.add(new SettingsPanel.Category("Kemas kini","kemas",()->{
-            List<SettingsPanel.Row> r=new ArrayList<>();r.add(SettingsPanel.Row.of("Kemas kini Shelby+",updateSummary(),this::runUpdate));return r;}));
-        out.add(new SettingsPanel.Category("Tentang","tentang",()->{
+        out.add(new SettingsPanel.Category("Tentang & kemas kini","tentang",()->{
             List<SettingsPanel.Row> r=new ArrayList<>();
             r.add(SettingsPanel.Row.of("Versi","Shelby+ "+versionName(),null));
+            r.add(SettingsPanel.Row.of("Kemas kini Shelby+",updateSummary(),this::runUpdate));
             r.add(SettingsPanel.Row.of("TV",TvHub.about(),null));
             r.add(SettingsPanel.Row.of("Sumber data","JAKIM e-Solat · Open-Meteo · ESPN · TheSportsDB",null));
             r.add(SettingsPanel.Row.of("Kod sumber","github.com/muhdkhairulazhary-ai/shelby-plus-tv",null));

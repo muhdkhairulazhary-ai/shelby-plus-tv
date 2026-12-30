@@ -107,12 +107,13 @@ final class SettingsPanel extends FrameLayout {
         switch(category){
             case "Waktu solat & Azan":return "Zon JAKIM, azan, peringatan dan Ramadan.";
             case "Bola sepak":return "Pasukan kegemaran, liga dan Pusat Bola.";
-            case "Paparan & Wallpaper":return "Wallpaper, warna aksen, susunan Home dan animasi.";
+            case "Home & paparan":return "Gaya Home, widget, dok, bunyi klik dan gerakan.";
+            case "Wallpaper & cuaca":return "Wallpaper, warna langit, aksen dan kesan cuaca.";
+            case "Jam & skrin rehat":return "Format jam, mod jam dan skrin rehat bila TV tidak disentuh.";
             case "Remote telefon":return "Kawal TV dari telefon dengan kod QR.";
             case "Tetapan TV":return "Wi-Fi, bunyi, paparan dan lain-lain TV ini.";
             case "ADB Tools":return "Alat lanjutan: lumpuhkan aplikasi, kebenaran.";
-            case "Kemas kini":return "Versi baharu Shelby+ terus dari GitHub.";
-            case "Tentang":return "Versi, TV ini dan sumber data.";
+            case "Tentang & kemas kini":return "Versi, kemas kini dari GitHub, TV ini dan sumber data.";
             default:return "";
         }
     }

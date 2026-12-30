@@ -7,8 +7,8 @@ android {
         applicationId 'dev.shelbyplus.launcher'
         minSdk 26
         targetSdk 34
-        versionCode 57
-        versionName '0.36.0'
+        versionCode 58
+        versionName '0.36.1'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -27,11 +27,13 @@ android {
     // Optional azan recordings for your own build only: launcher/local-azan/azan.mp3 and
     // azan-subuh.mp3 (see docs/AZAN-FILES-MS.md). Git-ignored; nothing is bundled unless you add files.
     sourceSets { main { assets.srcDirs += ['local-azan'] } }
-    // BouncyCastle jars repeat a few metadata files.
-    packaging { resources { excludes += ['META-INF/versions/9/OSGI-INF/MANIFEST.MF', 'META-INF/versions/**/OSGI-INF/MANIFEST.MF'] } }
+        // BouncyCastle jars repeat a few metadata files; the Picnic post-quantum tables (1 MB) are never used by ADB pairing.
+    packaging { resources { excludes += ['META-INF/versions/9/OSGI-INF/MANIFEST.MF', 'META-INF/versions/**/OSGI-INF/MANIFEST.MF', 'org/bouncycastle/pqc/crypto/picnic/*.properties'] } }
     buildTypes {
         release {
             minifyEnabled false
+            // TVs and TV boxes are ARM: the x86 copies of Conscrypt (4.7 MB) only serve the CI emulator (debug build).
+            ndk { abiFilters 'armeabi-v7a', 'arm64-v8a' }
             if (System.getenv('SHELBY_LAUNCHER_KEYSTORE')) signingConfig signingConfigs.persistentRelease
         }
     }
