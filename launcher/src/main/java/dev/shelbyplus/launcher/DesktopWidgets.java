@@ -10,7 +10,10 @@ import java.util.List;
 final class DesktopWidgets {
     static final String[] KEYS={"kalendar","jam","solat","cuaca","bola","main"};
     static final String[] NAMES={"Kalendar","Jam analog","Solat","Cuaca","Bola","Sedang main"};
-    static final String DEFAULT="kalendar,jam,solat,cuaca,bola,main";
+    /** Mockup Z7: big Solat (with its own small clock), Cuaca + Bola, Sedang main; the full calendar and clock are optional. */
+    static final String DEFAULT="solat,cuaca,bola,main,-kalendar,-jam";
+    /** The 0.36 default: treated as "never customised", so those users get the Z7 layout too. */
+    static final String OLD_DEFAULT="kalendar,jam,solat,cuaca,bola,main";
     record Item(String key,boolean on){}
     private DesktopWidgets(){}
 
@@ -21,8 +24,9 @@ final class DesktopWidgets {
 
     /** Unknown or repeated names are dropped; widgets missing from the string are added at the end, shown. */
     static List<Item> parse(String s){
+        if(s==null||s.isBlank()||s.equals(OLD_DEFAULT))s=DEFAULT;
         List<Item> out=new ArrayList<>();List<String> seen=new ArrayList<>();
-        if(s!=null)for(String raw:s.split(",")){
+        for(String raw:s.split(",")){
             String t=raw.trim();boolean on=!t.startsWith("-");if(!on)t=t.substring(1).trim();
             if(known(t)&&!seen.contains(t)){seen.add(t);out.add(new Item(t,on));}
         }

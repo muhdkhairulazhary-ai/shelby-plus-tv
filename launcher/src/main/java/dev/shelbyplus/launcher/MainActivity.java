@@ -367,7 +367,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         Hint hint=new Hint(this);hint.setVisibility(View.GONE);hintView=hint;
         bottom.addView(hint,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER_HORIZONTAL|Gravity.TOP));
         miniPlayer=new MiniPlayer(this,unit);miniPlayer.toDock(()->{if(macDock!=null&&macDock.first()!=null)macDock.first().requestFocus();});
-        if(desktop&&desktopPanel!=null){miniPlayer.wide(1f);desktopPanel.addPlayer(miniPlayer);}else{FrameLayout.LayoutParams mpp=new FrameLayout.LayoutParams(u(250),-2,Gravity.START|Gravity.TOP);bottom.addView(miniPlayer,mpp);}
+        if(desktop&&desktopPanel!=null){miniPlayer.wide(1.3f);desktopPanel.addPlayer(miniPlayer);}else{FrameLayout.LayoutParams mpp=new FrameLayout.LayoutParams(u(250),-2,Gravity.START|Gravity.TOP);bottom.addView(miniPlayer,mpp);}
         spacerBottom=new View(this);home.addView(spacerBottom,new LinearLayout.LayoutParams(1,0,0));
         drawDock();updateClockAndPrayer();
     }

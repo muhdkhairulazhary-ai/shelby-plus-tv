@@ -33,7 +33,7 @@ final class MacDock extends LinearLayout {
     private final float unit;private final boolean reducedMotion;
     /** Desktop style (Mockup Z3): app icons on a light glass dock that magnify around the focused one, like a Mac. */
     private final boolean desktop;private final float tileW,tileH,gap;
-    static final float ICON=56,ICON_GAP=11;
+    static final float ICON=62,ICON_GAP=13; // Z7: bigger, TV-sized icons
     private final List<Icon> icons=new ArrayList<>();
     /** Apps opened from the dock in this session (newest last): they get a dot, like running apps on a Mac. */
     static final java.util.LinkedHashSet<String> RECENT=new java.util.LinkedHashSet<>();
@@ -200,9 +200,9 @@ final class MacDock extends LinearLayout {
         float left=Float.MAX_VALUE,right=-Float.MAX_VALUE,bottom=0;
         for(Icon v:icons){float w=v.getWidth()*v.getScaleX();float cx=v.getLeft()+v.getWidth()/2f+v.getTranslationX();left=Math.min(left,cx-w/2);right=Math.max(right,cx+w/2);bottom=Math.max(bottom,v.getBottom());}
         float h=icons.get(0).getHeight();RectF r=new RectF(left-u(12),bottom-h-u(9),right+u(12),bottom+u(12));float rad=u(20);
-        Glass.paint(canvas,this,r,rad,0x52DCE2EE,0,0);
-        dockPaint.setShader(new LinearGradient(0,r.top,0,r.bottom,0x33FFFFFF,0x0FFFFFFF,Shader.TileMode.CLAMP));canvas.drawRoundRect(r,rad,rad,dockPaint);dockPaint.setShader(null);
-        dockPaint.setStyle(Paint.Style.STROKE);dockPaint.setStrokeWidth(Math.max(1,u(1.5f)));dockPaint.setColor(0x8CFFFFFF);canvas.drawRoundRect(r.left+.5f,r.top+.5f,r.right-.5f,r.bottom-.5f,rad,rad,dockPaint);dockPaint.setStyle(Paint.Style.FILL);
+        Glass.paint(canvas,this,r,rad,0x8C141A28,0,0); // Z7: dark glass, like the Apple TV cards
+        dockPaint.setShader(new LinearGradient(0,r.top,0,r.bottom,0x1FFFFFFF,0x05FFFFFF,Shader.TileMode.CLAMP));canvas.drawRoundRect(r,rad,rad,dockPaint);dockPaint.setShader(null);
+        dockPaint.setStyle(Paint.Style.STROKE);dockPaint.setStrokeWidth(Math.max(1,u(1.5f)));dockPaint.setColor(0x40FFFFFF);canvas.drawRoundRect(r.left+.5f,r.top+.5f,r.right-.5f,r.bottom-.5f,rad,rad,dockPaint);dockPaint.setStyle(Paint.Style.FILL);
     }
     /** A rich, dark-enough tile colour from an icon: the average of its saturated pixels. */
     static int tileColor(Bitmap icon){

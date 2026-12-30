@@ -10,7 +10,8 @@ public class DesktopWidgetsTest {
     @Test public void defaultLayoutMatchesTheDesktop(){
         List<DesktopWidgets.Item> items=DesktopWidgets.parse(DesktopWidgets.DEFAULT);
         assertEquals(6,items.size());
-        assertEquals("[[kalendar, jam], [solat], [cuaca, bola], [main]]",DesktopWidgets.rows(items).toString());
+        assertEquals("[[solat], [cuaca, bola], [main]]",DesktopWidgets.rows(items).toString());
+        assertEquals(DesktopWidgets.DEFAULT,DesktopWidgets.format(DesktopWidgets.parse(DesktopWidgets.OLD_DEFAULT)));
         assertEquals(DesktopWidgets.DEFAULT,DesktopWidgets.format(items));
     }
     @Test public void hiddenUnknownAndMissingWidgets(){
@@ -24,7 +25,7 @@ public class DesktopWidgetsTest {
         List<DesktopWidgets.Item> items=DesktopWidgets.parse(DesktopWidgets.DEFAULT);
         assertEquals(0,DesktopWidgets.move(items,0,-1));
         assertEquals(1,DesktopWidgets.move(items,2,-1));
-        assertEquals("kalendar,solat,jam,cuaca,bola,main",DesktopWidgets.format(items));
+        assertEquals("solat,bola,cuaca,main,-kalendar,-jam",DesktopWidgets.format(items));
         assertEquals(5,DesktopWidgets.move(items,5,1));
     }
 }
