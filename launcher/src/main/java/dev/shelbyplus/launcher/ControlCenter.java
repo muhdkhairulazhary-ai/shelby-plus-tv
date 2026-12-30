@@ -22,7 +22,9 @@ import java.util.Locale;
 
 /** macOS-style Control Center: a glass panel under the menu bar with quick toggles and sliders. */
 final class ControlCenter extends FrameLayout {
-    interface Host { void inputs(); void remote(); void tvPage(int page); void close(); }
+    interface Host { void inputs(); void remote(); void tvPage(int page); void close();
+        /** Shortcuts in the fuller panel (Mockup Z2). */
+        void clockSaver(); void search(); void prayers(); void football(); void radio(); void wallpaper(); void apps(); void update(); void settings(); }
     private static final int WHITE=0xFFF2F4F3,MUTED=0xFF9AA5A7,BLUE=0xFF3D8BFF;
     private final Activity activity;private final float unit;private final Host host;private final LauncherPreferences preferences;
     private final LinearLayout panel;private final List<Runnable> refreshers=new ArrayList<>();
@@ -33,7 +35,7 @@ final class ControlCenter extends FrameLayout {
         setBackgroundColor(0x40000000);setClickable(true);setOnClickListener(v->host.close());
         panel=new LinearLayout(activity);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(u(14),u(14),u(14),u(14));panel.setClickable(true);
         panel.setBackground(new Glass(panel,u(24),Math.max(1,u(1))).tint(0x8C1C2224));
-        LayoutParams lp=new LayoutParams(u(380),-2,Gravity.TOP|Gravity.END);lp.rightMargin=right;lp.topMargin=top;addView(panel,lp);
+        LayoutParams lp=new LayoutParams(u(470),-2,Gravity.TOP|Gravity.END);lp.rightMargin=right;lp.topMargin=top;addView(panel,lp);
         TvControl tv=TvControl.get(activity);
         nowPlaying=new NowPlaying(activity,unit);LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2);np.bottomMargin=u(10);panel.addView(nowPlaying,np);
         nowPlaying.onVisibilityChanged(()->{if(panel.findFocus()==null&&first!=null)first.requestFocus();});
@@ -42,6 +44,10 @@ final class ControlCenter extends FrameLayout {
         Cell wifi=wide("wifi","Wi-Fi",()->{TvParse.WifiStatus w=tv.wifi();String net=TvHub.network(activity);return new Object[]{!net.startsWith("Tidak"),w!=null&&w.enabled()&&w.ssid()!=null&&!w.ssid().isEmpty()?w.ssid():net.startsWith("Tidak")?net:"Bersambung"};},()->host.tvPage(0));
         Cell bt=wide("bluetooth","Bluetooth",()->{Boolean on=tv.bluetoothOn();List<String[]> p=tv.paired();return new Object[]{on!=null&&on,on==null?"Tidak tersedia":!on?"Mati":p!=null&&!p.isEmpty()?p.get(0)[0]:"Hidup"};},()->host.tvPage(2));
         big.addView(wifi,weighted(0));big.addView(bt,weighted(u(10)));panel.addView(big,new LinearLayout.LayoutParams(-1,u(62)));first=wifi;
+        LinearLayout big2=row();
+        Cell saver=wide("jam","Mod jam",()->new Object[]{false,"Jam besar & waktu solat"},host::clockSaver);
+        Cell clicks=wide("loceng","Bunyi klik",()->{int v=preferences.uiSound();return new Object[]{v>0,v==0?"Mati":v==1?"Perlahan":"Biasa"};},()->{int v=(preferences.uiSound()+1)%3;preferences.uiSound(v);UiSound.play(UiSound.SELECT);refresh();});
+        big2.addView(saver,weighted(0));big2.addView(clicks,weighted(u(10)));LinearLayout.LayoutParams b2=new LinearLayout.LayoutParams(-1,u(62));b2.topMargin=u(10);panel.addView(big2,b2);
 
         LinearLayout four=row();
         four.addView(square("perisai","Sekat iklan",()->tv.adBlock()>0,()->{int s=tv.adBlock();if(s==-2){toast("Sekat iklan perlukan Android 9 ke atas.");return;}
@@ -50,6 +56,19 @@ final class ControlCenter extends FrameLayout {
         four.addView(square("input","Input",()->false,host::inputs),weighted(u(10)));
         four.addView(square("telefon","Remote",()->false,host::remote),weighted(u(10)));
         LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,u(80));fp.topMargin=u(10);panel.addView(four,fp);
+        // Twelve quick tiles in all (Mockup Z2): the apps and pages people open most.
+        LinearLayout four2=row();
+        four2.addView(square("papan","Cari",()->false,host::search),weighted(0));
+        four2.addView(square("azan","Solat",()->false,host::prayers),weighted(u(10)));
+        four2.addView(square("bola","Bola",()->false,host::football),weighted(u(10)));
+        four2.addView(square("bunyi","Radio",RadioService::playing,host::radio),weighted(u(10)));
+        LinearLayout.LayoutParams fp2=new LinearLayout.LayoutParams(-1,u(80));fp2.topMargin=u(10);panel.addView(four2,fp2);
+        LinearLayout four3=row();
+        four3.addView(square("gambar","Wallpaper",()->false,host::wallpaper),weighted(0));
+        four3.addView(square("apps","Aplikasi",()->false,host::apps),weighted(u(10)));
+        four3.addView(square("kemas","Kemas kini",()->false,host::update),weighted(u(10)));
+        four3.addView(square("tetapan","Tetapan",()->false,host::settings),weighted(u(10)));
+        LinearLayout.LayoutParams fp3=new LinearLayout.LayoutParams(-1,u(80));fp3.topMargin=u(10);panel.addView(four3,fp3);
 
         panel.addView(new Slider("Kelantangan",()->new int[]{tv.volume(),tv.maxVolume()},d->{tv.volume(tv.volume()+d);}),block());
         panel.addView(new Slider("Azan",()->new int[]{preferences.azanVolume()/10,10},d->{int v=Math.max(2,Math.min(10,preferences.azanVolume()/10+d));preferences.azanVolume(v*10);}),block());

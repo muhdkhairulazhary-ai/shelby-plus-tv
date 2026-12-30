@@ -31,13 +31,20 @@ final class MacDock extends LinearLayout {
     /** Tile size in units: 5:3, like Apple TV app tiles. Shrinks to fit when the row is wider than the screen. */
     static final float TILE_W=128,TILE_H=77,GAP=18,LABEL=40;
     private final float unit;private final boolean reducedMotion;
+    /** Desktop style (Mockup Z3): app icons on a light glass dock that magnify around the focused one, like a Mac. */
+    private final boolean desktop;private final float tileW,tileH,gap;
+    static final float ICON=84,ICON_GAP=16;
     private final List<Icon> icons=new ArrayList<>();
     private Keys keys;private Icon last;private int separatorAt=-1;
 
-    MacDock(Context c,float unit,boolean reducedMotion){
-        super(c);this.unit=unit;this.reducedMotion=reducedMotion;setOrientation(HORIZONTAL);setGravity(Gravity.TOP);setClipChildren(false);setClipToPadding(false);
-        setPadding(u(18),u(14),u(18),0);
+    MacDock(Context c,float unit,boolean reducedMotion){this(c,unit,reducedMotion,false);}
+    MacDock(Context c,float unit,boolean reducedMotion,boolean desktop){
+        super(c);this.unit=unit;this.reducedMotion=reducedMotion;this.desktop=desktop;setOrientation(HORIZONTAL);setGravity(desktop?Gravity.BOTTOM:Gravity.TOP);setClipChildren(false);setClipToPadding(false);
+        tileW=desktop?ICON:TILE_W;tileH=desktop?ICON:TILE_H;gap=desktop?ICON_GAP:GAP;
+        if(desktop){setWillNotDraw(false);setPadding(u(40),u(10),u(40),u(26));}else setPadding(u(18),u(14),u(18),0);
     }
+    /** Height of the desktop dock row, in units (the magnified icon and its name rise above it). */
+    static float desktopHeight(){return ICON+36;}
     private int u(float v){return Math.round(v*unit);}
     /** Height the row needs (tiles, lift and the name underneath), in units. */
     static float height(){return TILE_H+14+LABEL;}
@@ -50,8 +57,8 @@ final class MacDock extends LinearLayout {
     void set(List<Item> items,int separatorBefore,Object focusTag){
         removeAllViews();icons.clear();last=null;separatorAt=separatorBefore;
         for(int i=0;i<items.size();i++){
-            if(i==separatorBefore&&i>0){View sep=new View(getContext());sep.setBackgroundColor(0x40FFFFFF);LayoutParams sp=new LayoutParams(Math.max(1,u(1.5f)),u(TILE_H*.5f));sp.leftMargin=u(GAP*.75f);sp.topMargin=u(TILE_H*.25f);addView(sep,sp);}
-            Icon icon=new Icon(items.get(i));LayoutParams p=new LayoutParams(u(TILE_W),u(TILE_H));if(i>0)p.leftMargin=u(i==separatorBefore?GAP*.75f:GAP);addView(icon,p);icons.add(icon);
+            if(i==separatorBefore&&i>0){View sep=new View(getContext());sep.setBackgroundColor(0x40FFFFFF);LayoutParams sp=new LayoutParams(Math.max(1,u(1.5f)),u(tileH*.5f));sp.leftMargin=u(gap*.75f);sp.topMargin=u(tileH*.25f);addView(sep,sp);}
+            Icon icon=new Icon(items.get(i));LayoutParams p=new LayoutParams(u(tileW),u(tileH));if(i>0)p.leftMargin=u(i==separatorBefore?gap*.75f:gap);addView(icon,p);icons.add(icon);
         }
         for(int i=0;i<icons.size();i++){Icon v=icons.get(i);v.setNextFocusLeftId(icons.get(Math.max(0,i-1)).getId());v.setNextFocusRightId(icons.get(Math.min(icons.size()-1,i+1)).getId());}
         if(focusTag!=null)for(Icon v:icons)if(focusTag.equals(v.item.tag())){last=v;break;}
@@ -60,9 +67,9 @@ final class MacDock extends LinearLayout {
     @Override protected void onMeasure(int widthSpec,int heightSpec){
         int avail=MeasureSpec.getSize(widthSpec);
         if(MeasureSpec.getMode(widthSpec)!=MeasureSpec.UNSPECIFIED&&!icons.isEmpty()){
-            float gaps=0;for(int i=1;i<icons.size();i++)gaps+=i==separatorAt?GAP*1.5f+1.5f:GAP;
-            float room=avail-getPaddingLeft()-getPaddingRight()-u(gaps);
-            float w=Math.min(u(TILE_W),room/icons.size()),h=w*TILE_H/TILE_W;
+            float gaps=0;for(int i=1;i<icons.size();i++)gaps+=i==separatorAt?gap*1.5f+1.5f:gap;
+            float room=avail-getPaddingLeft()-getPaddingRight()-u(gaps)-(desktop?u(ICON*1.2f):0); // desktop: room to magnify
+            float w=Math.min(u(tileW),room/icons.size()),h=w*tileH/tileW;
             for(Icon i:icons){LayoutParams p=(LayoutParams)i.getLayoutParams();if(p.width!=Math.round(w)){p.width=Math.round(w);p.height=Math.round(h);}}
         }
         super.onMeasure(widthSpec,heightSpec);
@@ -75,7 +82,9 @@ final class MacDock extends LinearLayout {
         Icon(Item item){
             super(MacDock.this.getContext());this.item=item;setId(View.generateViewId());setFocusable(true);setFocusableInTouchMode(true);setContentDescription(item.label());setTag(item.tag());
             setOnClickListener(v->item.click().run());if(item.longClick()!=null)setOnLongClickListener(v->{item.longClick().run();return true;});
-            setOnFocusChangeListener((v,f)->{if(f)last=this;Parallax.focus(this,f,reducedMotion,unit);liftTo(f?1:0);if(f)sweepGlare();invalidate();});
+            setOnFocusChangeListener((v,f)->{if(f)last=this;
+                if(desktop){post(MacDock.this::magnify);invalidate();return;}
+                Parallax.focus(this,f,reducedMotion,unit);liftTo(f?1:0);if(f)sweepGlare();invalidate();});
             setOnKeyListener((v,key,e)->{
                 if(e.getAction()!=KeyEvent.ACTION_DOWN||keys==null)return false;
                 if(key==KeyEvent.KEYCODE_DPAD_UP)return keys.up();
@@ -84,7 +93,7 @@ final class MacDock extends LinearLayout {
             });
             // Real, soft shadow from the system (elevation on a rounded outline), deeper when lifted.
             setOutlineProvider(new android.view.ViewOutlineProvider(){@Override public void getOutline(View v,android.graphics.Outline o){o.setRoundRect(0,0,v.getWidth(),v.getHeight(),v.getHeight()*.14f);}});
-            setElevation(u(3));
+            setElevation(desktop?0:u(3));if(desktop)setPivotY(0);
             text.setColor(0xFFF2F4F3);text.setTextSize(u(15));text.setTypeface(Fonts.of("sans-serif-medium",Typeface.NORMAL));text.setTextAlign(Paint.Align.CENTER);text.setShadowLayer(u(4),0,u(1),0x99000000);
             if(item.banner()==null&&item.icon()!=null)tint=tileColor(item.icon());
         }
@@ -104,7 +113,26 @@ final class MacDock extends LinearLayout {
             sweep=ValueAnimator.ofFloat(0,1);sweep.setDuration(520);sweep.setInterpolator(new DecelerateInterpolator(1.4f));
             sweep.addUpdateListener(a->{glare=start+(end-start)*(float)a.getAnimatedValue();invalidate();});sweep.start();
         }
+        /** Desktop: the app's squircle icon with a soft gloss, a dot when it is playing, its name above when focused. */
+        private void drawDesktop(Canvas canvas){
+            float w=getWidth(),h=getHeight(),r=w*.225f;paint.setShader(null);paint.setColor(0xFF000000);
+            boolean special=item.tag() instanceof String t&&t.startsWith("__");
+            if(special){Glass.paint(canvas,this,new RectF(0,0,w,h),r,0x66FFFFFF,0,0);Glass.liquid(canvas,new RectF(0,0,w,h),r,Math.max(1,u(1)),false);
+                if(item.icon()!=null){float s=h*.56f;canvas.drawBitmap(item.icon(),null,new RectF((w-s)/2,(h-s)/2,(w+s)/2,(h+s)/2),paint);}}
+            else if(item.icon()!=null)canvas.drawBitmap(item.icon(),null,new RectF(0,0,w,h),paint);
+            // gloss on the top half
+            Path clip=new Path();clip.addRoundRect(new RectF(0,0,w,h),r,r,Path.Direction.CW);canvas.save();canvas.clipPath(clip);
+            paint.setShader(new LinearGradient(0,0,0,h*.5f,0x2EFFFFFF,0x00FFFFFF,Shader.TileMode.CLAMP));canvas.drawRect(0,0,w,h*.5f,paint);paint.setShader(null);canvas.restore();
+            if(item.tag() instanceof String pkg&&MediaWatcher.ACTIVE.contains(pkg)){paint.setColor(0xD9FFFFFF);float k=1/Math.max(.01f,getScaleX());canvas.drawCircle(w/2,h+u(9)*k,u(3.2f)*k,paint);}
+            if(isFocused()){
+                float k=1/Math.max(.01f,getScaleX());canvas.save();canvas.scale(k,k,w/2,0);
+                String label=item.label();text.setShadowLayer(0,0,0,0);text.setColor(0xFF111418);text.setTextSize(u(15));float tw=text.measureText(label),ph=u(32),py=-u(16)-ph;
+                paint.setColor(0xF2F0F2F7);canvas.drawRoundRect(w/2-tw/2-u(14),py,w/2+tw/2+u(14),py+ph,u(10),u(10),paint);
+                canvas.drawText(label,w/2,py+ph/2+u(5.5f),text);canvas.restore();text.setColor(0xFFF2F4F3);text.setShadowLayer(u(4),0,u(1),0x99000000);
+            }
+        }
         @Override protected void onDraw(Canvas canvas){
+            if(desktop){drawDesktop(canvas);return;}
             float w=getWidth(),h=getHeight(),r=h*.14f;
             paint.setShader(null);
             Path clip=new Path();clip.addRoundRect(new RectF(0,0,w,h),r,r,Path.Direction.CW);canvas.save();canvas.clipPath(clip);
@@ -136,6 +164,33 @@ final class MacDock extends LinearLayout {
             // Name under the focused tile (outside our bounds; the row does not clip).
             if(isFocused()){String label=item.label();float ty=h+u(26);canvas.save();float k=1/Math.max(.01f,getScaleX());canvas.scale(k,k,w/2,h);canvas.drawText(label,w/2,ty,text);canvas.restore();}
         }
+    }
+    // ---------- Desktop dock (Mockup Z3) ----------
+    private float magnifyOf(int distance){return distance==0?1.45f:distance==1?1.2f:distance==2?1.07f:1f;}
+    /** Grow the focused icon and its neighbours, spreading the others so nothing overlaps (pivot at the bottom). */
+    void magnify(){
+        if(!desktop)return;int at=-1;for(int i=0;i<icons.size();i++)if(icons.get(i).isFocused()){at=i;break;}
+        float w=icons.isEmpty()?0:icons.get(0).getWidth();float[] scale=new float[icons.size()];
+        for(int i=0;i<icons.size();i++)scale[i]=at<0?1f:magnifyOf(Math.abs(i-at));
+        for(int i=0;i<icons.size();i++){
+            float shift=0;
+            if(at>=0&&i!=at){int dir=i>at?1:-1;shift+=(scale[at]-1)*w/2;for(int k=at+dir;k!=i;k+=dir)shift+=(scale[k]-1)*w;shift+=(scale[i]-1)*w/2;shift*=dir;}
+            Icon v=icons.get(i);v.setPivotX(v.getWidth()/2f);v.setPivotY(v.getHeight());
+            if(reducedMotion){v.setScaleX(scale[i]);v.setScaleY(scale[i]);v.setTranslationX(shift);continue;}
+            v.animate().scaleX(scale[i]).scaleY(scale[i]).translationX(shift).setDuration(180).setInterpolator(new DecelerateInterpolator()).setUpdateListener(a->invalidate()).start();
+        }
+        invalidate();
+    }
+    private final Paint dockPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** The light frosted dock behind the icons, wide enough for the magnified ones. */
+    @Override protected void onDraw(Canvas canvas){
+        super.onDraw(canvas);if(!desktop||icons.isEmpty())return;
+        float left=Float.MAX_VALUE,right=-Float.MAX_VALUE,bottom=0;
+        for(Icon v:icons){float w=v.getWidth()*v.getScaleX();float cx=v.getLeft()+v.getWidth()/2f+v.getTranslationX();left=Math.min(left,cx-w/2);right=Math.max(right,cx+w/2);bottom=Math.max(bottom,v.getBottom());}
+        float h=icons.get(0).getHeight();RectF r=new RectF(left-u(18),bottom-h-u(14),right+u(18),bottom+u(18));float rad=u(30);
+        Glass.paint(canvas,this,r,rad,0x52DCE2EE,0,0);
+        dockPaint.setShader(new LinearGradient(0,r.top,0,r.bottom,0x33FFFFFF,0x0FFFFFFF,Shader.TileMode.CLAMP));canvas.drawRoundRect(r,rad,rad,dockPaint);dockPaint.setShader(null);
+        dockPaint.setStyle(Paint.Style.STROKE);dockPaint.setStrokeWidth(Math.max(1,u(1.5f)));dockPaint.setColor(0x8CFFFFFF);canvas.drawRoundRect(r.left+.5f,r.top+.5f,r.right-.5f,r.bottom-.5f,rad,rad,dockPaint);dockPaint.setStyle(Paint.Style.FILL);
     }
     /** A rich, dark-enough tile colour from an icon: the average of its saturated pixels. */
     static int tileColor(Bitmap icon){
