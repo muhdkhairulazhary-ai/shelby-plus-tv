@@ -176,7 +176,7 @@ public final class MainActivity extends Activity {
         if(intent!=null&&intent.hasExtra("ramadandemo")){Prayers.demoUntil=intent.getBooleanExtra("ramadandemo",false)?System.currentTimeMillis()+15*60_000L:0;handler.post(this::updateClockAndPrayer);}
         if(intent!=null&&intent.getBooleanExtra("berbukademo",false))handler.post(()->{if(azanOverlay==null)showAzanOverlay(new AzanService.Playing("maghrib-demo","Maghrib",System.currentTimeMillis(),Prayers.snapshot(this).zone()));});
         if(intent!=null&&intent.getBooleanExtra("setup",false))handler.post(this::showSetup);
-        if(intent!=null&&intent.hasExtra("homestyle")){String v="desktop".equals(intent.getStringExtra("homestyle"))?"desktop":"tv";if(!v.equals(preferences.homeStyle())){preferences.homeStyle(v);handler.post(this::recreate);}}
+        if(intent!=null&&intent.hasExtra("homestyle")){String v="desktop".equals(intent.getStringExtra("homestyle"))?"desktop":"tv";if(!v.equals(preferences.homeStyle())){preferences.homeStyle(v);desktopWallpaper(v);handler.post(this::recreate);}}
         if(intent!=null&&intent.hasExtra("settingsadvanced"))preferences.settingsAdvanced(intent.getBooleanExtra("settingsadvanced",true));
         if(intent!=null&&Intent.ACTION_MAIN.equals(intent.getAction())&&intent.hasCategory(Intent.CATEGORY_HOME)&&setup!=null&&setup.showing())setup.homePressed();
         String wall=intent==null?null:intent.getStringExtra("wallpaper");
@@ -1216,7 +1216,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             r.add(SettingsPanel.Row.toggle("Langit ikut matahari (warna Subuh, senja, malam)",preferences.skyTint(),()->{preferences.skyTint(!preferences.skyTint());updateSky();refreshSettings();}));
             r.add(SettingsPanel.Row.segment("Warna aksen",new String[]{"Ikut wallpaper","Lime shelby+"},preferences.accentFollows()?0:1,i->{preferences.accentFollows(i==0);applyAccent(wallpaperKey,Glass.current());refreshSettings();}));
             r.add(SettingsPanel.Row.toggle("Top Shelf (kad besar aplikasi di dok)",preferences.topShelf(),()->{preferences.topShelf(!preferences.topShelf());refreshSettings();}));
-            r.add(SettingsPanel.Row.segment("Gaya Home",new String[]{"Apple TV","Desktop"},preferences.desktopHome()?1:0,i->{String v=i==1?"desktop":"tv";if(v.equals(preferences.homeStyle()))return;preferences.homeStyle(v);closeSettings();handler.postDelayed(this::recreate,200);}));
+            r.add(SettingsPanel.Row.segment("Gaya Home",new String[]{"Apple TV","Desktop"},preferences.desktopHome()?1:0,i->{String v=i==1?"desktop":"tv";if(v.equals(preferences.homeStyle()))return;preferences.homeStyle(v);desktopWallpaper(v);closeSettings();handler.postDelayed(this::recreate,200);}));
             r.add(SettingsPanel.Row.segment("Bunyi klik",new String[]{"Tutup","Perlahan","Biasa"},preferences.uiSound(),i->{preferences.uiSound(i);UiSound.play(UiSound.SELECT);refreshSettings();}));
             r.add(SettingsPanel.Row.toggle("Skrin pembuka bila TV dihidupkan",preferences.bootSplash(),()->{preferences.bootSplash(!preferences.bootSplash());refreshSettings();}));
             {String z=Prayers.zone(this);WeatherInfo.Place wp=WeatherInfo.place(this,z);
@@ -1712,10 +1712,16 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
                 else{b.append("App yang dikesan:\n");for(java.util.Map.Entry<String,String> e:seen.entrySet()){String n=e.getKey();for(AppsCatalog.App a:apps)if(a.pkg().equals(n))n=a.name();b.append("• ").append(n).append("\n   ").append(e.getValue()).append("\n");}}
                 new Sheet.Builder(this).setTitle("Semak Teruskan menonton").setMessage(b.toString()).setPositiveButton("OK",null).show();});});
     }
+    /** Desktop comes with its own picture (Bilik Shelby+), unless the wallpaper was changed from the default; back to Gunung when leaving. */
+    private void desktopWallpaper(String style){
+        String mode=preferences.wallpaperMode();
+        if("desktop".equals(style)&&HomeScene.GUNUNG.equals(mode)){preferences.wallpaperMode(HomeScene.BILIK);Wallpapers.version++;}
+        else if(!"desktop".equals(style)&&HomeScene.BILIK.equals(mode)){preferences.wallpaperMode(HomeScene.GUNUNG);Wallpapers.version++;}
+    }
     private void chooseWallpaper(){
         String mode=preferences.wallpaperMode();
-        String[] labels={"Ikut waktu solat · Klasik","Ikut waktu solat · Malaysia","Bukit (pagi)","Gurun (petang)","Gunung & tasik (malam)","Hutan hujan berkabus","Sawah senja","Masjid senja","Pantai malam","Bandar malam","Gambar sendiri…","Latar gelap biasa"};
-        String[] modes={Wallpapers.AUTO,Wallpapers.AUTO_MY,HomeScene.BUKIT,HomeScene.GURUN,HomeScene.GUNUNG,HomeScene.HUTAN,HomeScene.SAWAH,HomeScene.MASJID,HomeScene.PANTAI,HomeScene.BANDAR,Wallpapers.CUSTOM,Wallpapers.NONE};
+        String[] labels={"Ikut waktu solat · Klasik","Ikut waktu solat · Malaysia","Bukit (pagi)","Gurun (petang)","Gunung & tasik (malam)","Hutan hujan berkabus","Sawah senja","Masjid senja","Pantai malam","Bandar malam","Bilik Shelby+ (malam hujan)","Gambar sendiri…","Latar gelap biasa"};
+        String[] modes={Wallpapers.AUTO,Wallpapers.AUTO_MY,HomeScene.BUKIT,HomeScene.GURUN,HomeScene.GUNUNG,HomeScene.HUTAN,HomeScene.SAWAH,HomeScene.MASJID,HomeScene.PANTAI,HomeScene.BANDAR,HomeScene.BILIK,Wallpapers.CUSTOM,Wallpapers.NONE};
         int at=java.util.Arrays.asList(modes).indexOf(mode);
         new Sheet.Builder(this).setTitle("Wallpaper").setSingleChoiceItems(labels,at,(d,which)->{d.dismiss();
             if(modes[which].equals(Wallpapers.CUSTOM)&&!Wallpapers.customFile(this).isFile()&&preferences.wallpaperUri().isEmpty()){pickWallpaper();return;}

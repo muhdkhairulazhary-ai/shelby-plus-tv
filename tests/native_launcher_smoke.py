@@ -779,6 +779,9 @@ class NativeSmoke:
         self.wait_for("Semua aplikasi", "desktop-home", timeout=20)
         time.sleep(1.5)
         self.screenshot("desktop-home")
+        self.shell("am", "start", "-W", "-n", COMPONENT, "--es", "wallpaper", "bilik")
+        time.sleep(2.0)
+        self.screenshot("desktop-bilik")
         for _ in range(3):
             self.key("KEYCODE_DPAD_RIGHT", 0.5)
         time.sleep(0.8)
