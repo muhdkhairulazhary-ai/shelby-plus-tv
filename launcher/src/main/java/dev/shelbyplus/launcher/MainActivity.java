@@ -90,6 +90,7 @@ public final class MainActivity extends Activity {
     private MiniPlayer miniPlayer;
     private String wallpaperKey="";private int wallpaperVersion=-1;private int moonDay;
     private FootballPanel football;private SetupWizard setup;
+    private DesktopPanel desktopPanel;private boolean desktop;
     private PrayerChips chips;private MosqueArt heroArt;private RamadanBar ramadanProgress;private LinearLayout ramadanRow;private final TextView[] ramadanTimes=new TextView[4];private boolean ramadanOn;
     static final int GOLD=0xFFFCD34D;
     private final List<AppsCatalog.App> apps=new ArrayList<>();
@@ -175,6 +176,7 @@ public final class MainActivity extends Activity {
         if(intent!=null&&intent.hasExtra("ramadandemo")){Prayers.demoUntil=intent.getBooleanExtra("ramadandemo",false)?System.currentTimeMillis()+15*60_000L:0;handler.post(this::updateClockAndPrayer);}
         if(intent!=null&&intent.getBooleanExtra("berbukademo",false))handler.post(()->{if(azanOverlay==null)showAzanOverlay(new AzanService.Playing("maghrib-demo","Maghrib",System.currentTimeMillis(),Prayers.snapshot(this).zone()));});
         if(intent!=null&&intent.getBooleanExtra("setup",false))handler.post(this::showSetup);
+        if(intent!=null&&intent.hasExtra("homestyle")){String v="desktop".equals(intent.getStringExtra("homestyle"))?"desktop":"tv";if(!v.equals(preferences.homeStyle())){preferences.homeStyle(v);handler.post(this::recreate);}}
         if(intent!=null&&intent.hasExtra("settingsadvanced"))preferences.settingsAdvanced(intent.getBooleanExtra("settingsadvanced",true));
         if(intent!=null&&Intent.ACTION_MAIN.equals(intent.getAction())&&intent.hasCategory(Intent.CATEGORY_HOME)&&setup!=null&&setup.showing())setup.homePressed();
         String wall=intent==null?null:intent.getStringExtra("wallpaper");
@@ -252,7 +254,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     private Object shelfFor;private long lastDockMove;
     /** Only once you move along the dock: arriving on Home (focus lands in the dock) keeps the widgets. */
     private void showShelf(Object tag){
-        if(shelf==null||heroRow==null)return;
+        if(shelf==null||heroRow==null||desktop)return;
         if(shelfFor==null&&android.os.SystemClock.uptimeMillis()-lastDockMove>600)return;
         AppsCatalog.App app=null;if(tag instanceof String pkg&&!pkg.startsWith("__"))for(AppsCatalog.App a:apps)if(a.pkg().equals(pkg)){app=a;break;}
         if(app==null||!preferences.topShelf()||settingsPanel!=null||appGrid!=null){hideShelf();return;}
@@ -269,6 +271,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         Motion.run(shelf,0,220,new android.view.animation.DecelerateInterpolator(),t->{if(shelfFor!=null)return;shelf.setAlpha(1-t);heroRow.setAlpha(t);},()->{if(shelfFor==null){shelf.setVisibility(View.GONE);heroRow.setAlpha(1);}});
     }
     private void buildHome(){
+        desktop=preferences.desktopHome();
         backdrop=new Backdrop(this);root=backdrop;setContentView(root);
         weatherFx=new WeatherFx(this,unit);root.addView(weatherFx,new FrameLayout.LayoutParams(-1,-1)); // over the wallpaper, under everything else
         home=vertical();home.setClipChildren(false);home.setClipToPadding(false);root.addView(home,new FrameLayout.LayoutParams(-1,-1));
@@ -323,6 +326,8 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         football=new FootballPanel(this,compact,unit);
         View team=football.teamWidget();LinearLayout.LayoutParams tw=lp(u(330),-1);tw.leftMargin=u(18);heroRow.addView(team,tw);
         today=buildTodayCard();LinearLayout.LayoutParams wp=lp(u(270),-1);wp.leftMargin=u(18);heroRow.addView(today,wp);
+        // Desktop style (Mockup Z1): the same cards and chips, laid out as widgets on the wallpaper.
+        if(desktop){heroRow.setVisibility(View.GONE);desktopPanel=new DesktopPanel(this,unit,chips,team,today);heroWrap.addView(desktopPanel,new FrameLayout.LayoutParams(-1,-2));}
 
         // Expanded Home (after DOWN from the apps): the cards fold into this one line.
         summaryLine=utext("",13,0xD9E6EBEE);summaryLine.setLetterSpacing(.12f);summaryLine.setTypeface(face("sans-serif-medium"));summaryLine.setMaxLines(1);summaryLine.setVisibility(View.GONE);
@@ -335,8 +340,8 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         football.pills(footballRow,this::linkRows);footballScroll=fs;applyFootballRow();
 
         // Apple TV-style app row: six favourite apps, then all apps after a divider (Input TV lives in the menu bar).
-        FrameLayout dockWrap=new FrameLayout(this);dockWrap.setClipChildren(false);dockWrap.setClipToPadding(false);LinearLayout.LayoutParams dw=lp(-1,u(MacDock.height()));dw.topMargin=u(20);home.addView(dockWrap,dw);
-        macDock=new MacDock(this,unit,preferences.reducedMotion());
+        FrameLayout dockWrap=new FrameLayout(this);dockWrap.setClipChildren(false);dockWrap.setClipToPadding(false);LinearLayout.LayoutParams dw=lp(-1,u(desktop?MacDock.desktopHeight():MacDock.height()));dw.topMargin=u(20);home.addView(dockWrap,dw);
+        macDock=new MacDock(this,unit,preferences.reducedMotion(),desktop);
         MediaWatcher.onActive=()->handler.post(()->{if(macDock!=null)macDock.refreshDots();});
         macDock.keys(new MacDock.Keys(){
             @Override public boolean up(){hideShelf();if(homeExpanded){expandHome(false);return true;}View target=aboveDock();if(target==null)return false;target.requestFocus();revealDockCard(target);return true;}
@@ -461,6 +466,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         else setTextChanged(barPrayer,"");
         chips.snapshot=snapshot;chips.requestLayout();chips.invalidate();
         applyRamadan(ramadan,nowMs);
+        if(desktopPanel!=null)desktopPanel.update(heroEyebrow.getText(),heroTitle.getText(),heroTime.getText(),heroLeft.getText(),heroLeft.getCurrentTextColor(),snapshot==null?"":snapshot.hijriLabel());
         updateToday(zone,ramadan,nowMs);
         boolean status=barPrayer.length()>0||barWeather.getVisibility()==View.VISIBLE;if(barSep1.getVisibility()!=(status?View.VISIBLE:View.GONE))barSep1.setVisibility(status?View.VISIBLE:View.GONE);
     }
@@ -623,7 +629,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     }
     /** The league row is off unless the owner turns it on (Pusat Bola opens from the team card). */
     private void applyFootballRow(){
-        if(footballTitle==null||footballScroll==null)return;int v=!homeCompact&&preferences.footballRow()?View.VISIBLE:View.GONE;
+        if(footballTitle==null||footballScroll==null)return;int v=!homeCompact&&!desktop&&preferences.footballRow()?View.VISIBLE:View.GONE;
         footballTitle.setVisibility(v);footballScroll.setVisibility(v);linkRows();
     }
     private void watchCard(WatchNext.Item item){
@@ -683,6 +689,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             items.add(new MacDock.Item(app.pkg(),app.name(),art,app.banner(),()->launchFrom(getCurrentFocus(),app.banner()!=null?app.banner():art,()->AppsCatalog.launch(this,app.pkg())),()->appOptions(app)));}
         int separator=items.size();
         items.add(new MacDock.Item(apps.isEmpty()?"__loading":"__all",apps.isEmpty()&&loading?"Memuatkan aplikasi…":"Semua aplikasi ("+apps.size()+")",Icons.glyph("apps",size),null,this::showGrid,null));
+        if(desktop)items.add(new MacDock.Item("__trash","Urus & buang aplikasi",Icons.glyph("storan",size),null,()->{try{startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}catch(RuntimeException e){openTvPage(6);}},null));
         macDock.set(items,separator,tag);
         for(View icon:macDock.icons())icon.setOnFocusChangeListener(chain(icon.getOnFocusChangeListener(),(v,f)->{if(f){lastDockFocus=v;showShelf(v.getTag());}else handler.post(()->{if(macDock==null||!macDock.hasFocus())hideShelf();});}));
         lastDockFocus=macDock.focusedOrFirst();
@@ -1125,6 +1132,15 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             @Override public void remote(){closeControl();showRemote();}
             @Override public void tvPage(int page){closeControl();openTvPage(page);}
             @Override public void close(){closeControl();}
+            @Override public void clockSaver(){closeControl();showClockSaver();}
+            @Override public void search(){closeControl();showSpotlight();}
+            @Override public void prayers(){closeControl();if(ramadanOn)showRamadanSheet();else showPrayerTimes();}
+            @Override public void football(){closeControl();football.openTeam();}
+            @Override public void radio(){closeControl();showRadio();}
+            @Override public void wallpaper(){closeControl();chooseWallpaper();}
+            @Override public void apps(){closeControl();showGrid();}
+            @Override public void update(){closeControl();runUpdate();}
+            @Override public void settings(){closeControl();showSettings();}
         });
         root.addView(controlCenter,new FrameLayout.LayoutParams(-1,-1));controlCenter.focusFirst();
         if(!preferences.reducedMotion()){ControlCenter cc=controlCenter;Motion.run(cc,0,200,new android.view.animation.DecelerateInterpolator(),t->{cc.setAlpha(t);cc.setTranslationY(-u(14)*(1-t));},null);}
@@ -1180,6 +1196,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             r.add(SettingsPanel.Row.toggle("Langit ikut matahari (warna Subuh, senja, malam)",preferences.skyTint(),()->{preferences.skyTint(!preferences.skyTint());updateSky();refreshSettings();}));
             r.add(SettingsPanel.Row.segment("Warna aksen",new String[]{"Ikut wallpaper","Lime shelby+"},preferences.accentFollows()?0:1,i->{preferences.accentFollows(i==0);applyAccent(wallpaperKey,Glass.current());refreshSettings();}));
             r.add(SettingsPanel.Row.toggle("Top Shelf (kad besar aplikasi di dok)",preferences.topShelf(),()->{preferences.topShelf(!preferences.topShelf());refreshSettings();}));
+            r.add(SettingsPanel.Row.segment("Gaya Home",new String[]{"Apple TV","Desktop"},preferences.desktopHome()?1:0,i->{String v=i==1?"desktop":"tv";if(v.equals(preferences.homeStyle()))return;preferences.homeStyle(v);closeSettings();handler.postDelayed(this::recreate,200);}));
             r.add(SettingsPanel.Row.segment("Bunyi klik",new String[]{"Tutup","Perlahan","Biasa"},preferences.uiSound(),i->{preferences.uiSound(i);UiSound.play(UiSound.SELECT);refreshSettings();}));
             r.add(SettingsPanel.Row.toggle("Skrin pembuka bila TV dihidupkan",preferences.bootSplash(),()->{preferences.bootSplash(!preferences.bootSplash());refreshSettings();}));
             {String z=Prayers.zone(this);WeatherInfo.Place wp=WeatherInfo.place(this,z);

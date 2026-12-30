@@ -308,7 +308,7 @@ class NativeSmoke:
         else:
             raise AssertionError(f"Settings category not reachable with D-pad: {category}")
         self.key("KEYCODE_DPAD_RIGHT", 0.4)
-        for _ in range(16):
+        for _ in range(24):
             root = self.hierarchy(name)
             label = self.focus(root, name)
             if label == value or label.startswith(value + ","):
@@ -772,6 +772,22 @@ class NativeSmoke:
         self.key("KEYCODE_DPAD_CENTER", 1.5)  # Mula guna Shelby+
         self.report["setup"] = {"completed": True}
 
+    def desktop_checks(self):
+        # Gaya Home: Desktop (Mockups Z1, Z3): widgets on the wallpaper and the Mac-like icon dock.
+        self.shell("am", "start", "-n", COMPONENT, "--es", "homestyle", "desktop")
+        time.sleep(4.0)
+        self.wait_for("Semua aplikasi", "desktop-home", timeout=20)
+        time.sleep(1.5)
+        self.screenshot("desktop-home")
+        for _ in range(3):
+            self.key("KEYCODE_DPAD_RIGHT", 0.5)
+        time.sleep(0.8)
+        self.screenshot("desktop-dock")
+        self.shell("am", "start", "-n", COMPONENT, "--es", "homestyle", "tv")
+        time.sleep(4.0)
+        self.wait_for("Semua aplikasi", "desktop-back", timeout=20)
+        self.report["desktop"] = True
+
     def ramadan_checks(self):
         # Ramadan mode preview: Home as on day 12 (real JAKIM times where known), then the berbuka screen.
         self.shell("am", "start", "-n", COMPONENT, "--ez", "ramadandemo", "true")
@@ -1114,6 +1130,7 @@ class NativeSmoke:
             self.configure_prayer()
         self.radio_checks()
         self.ramadan_checks()
+        self.desktop_checks()
         self.rest_screen_checks()
         self.resumed()
         if self.shell("pidof", PACKAGE) != initial_pid:
@@ -1142,7 +1159,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.34.1", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.35.0", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:

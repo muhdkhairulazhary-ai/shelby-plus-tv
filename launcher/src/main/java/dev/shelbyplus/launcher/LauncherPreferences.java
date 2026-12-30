@@ -34,6 +34,10 @@ final class LauncherPreferences {
     /** Tetapan shows everything (ADB Tools too); new installs start in the simple mode. */
     boolean settingsAdvanced(){return preferences.getBoolean("settingsAdvanced",true);}
     void settingsAdvanced(boolean on){preferences.edit().putBoolean("settingsAdvanced",on).commit();}
+    /** Home style: "tv" (Apple TV, default) or "desktop" (Mac-like widgets and icon dock). */
+    String homeStyle(){String v=preferences.getString("homeStyle","tv");return "desktop".equals(v)?v:"tv";}
+    void homeStyle(String v){preferences.edit().putString("homeStyle",v).commit();}
+    boolean desktopHome(){return "desktop".equals(homeStyle());}
     boolean bootSplash(){return preferences.getBoolean("bootSplash",true);}
     void bootSplash(boolean on){preferences.edit().putBoolean("bootSplash",on).apply();}
     boolean footballRow(){return preferences.getBoolean("footballRow",false);}
