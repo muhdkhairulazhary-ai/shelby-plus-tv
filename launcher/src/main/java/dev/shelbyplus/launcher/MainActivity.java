@@ -90,7 +90,7 @@ public final class MainActivity extends Activity {
     private MiniPlayer miniPlayer;
     private String wallpaperKey="";private int wallpaperVersion=-1;private int moonDay;
     private FootballPanel football;private SetupWizard setup;
-    private DesktopPanel desktopPanel;private boolean desktop;
+    private DesktopPanel desktopPanel;private LinearLayout desktopIsland;private boolean desktop;
     private PrayerChips chips;private MosqueArt heroArt;private RamadanBar ramadanProgress;private LinearLayout ramadanRow;private final TextView[] ramadanTimes=new TextView[4];private boolean ramadanOn;
     static final int GOLD=0xFFFCD34D;
     private final List<AppsCatalog.App> apps=new ArrayList<>();
@@ -400,7 +400,8 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             // The menu bar runs edge to edge (into the overscan margin) but keeps its content inside the safe area.
             LinearLayout.LayoutParams bp=(LinearLayout.LayoutParams)menuBar.getLayoutParams();bp.leftMargin=-horizontal;bp.rightMargin=-horizontal;int barTop=desktop?Math.round(top*.4f):top; // Desktop: a thin strip at the very top, like macOS
             bp.topMargin=-top;bp.height=barTop+u(34);menuBar.setLayoutParams(bp);
-            menuBar.setPadding(horizontal+u(6),barTop,horizontal+u(6),0);}
+            menuBar.setPadding(horizontal+u(6),barTop,horizontal+u(6),0);
+            if(desktopIsland!=null){FrameLayout.LayoutParams ip=(FrameLayout.LayoutParams)desktopIsland.getLayoutParams();ip.topMargin=barTop+(u(34)-u(26))/2;desktopIsland.setLayoutParams(ip);}}
     }
     private void revealDockCard(View card){
         if(!(card.getParent() instanceof LinearLayout)||!(card.getParent().getParent() instanceof HorizontalScrollView))return;
@@ -437,11 +438,10 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
     private View barSeparator(){View v=new View(this);v.setBackgroundColor(0x40FFFFFF);LinearLayout.LayoutParams p=lp(Math.max(1,u(1)),u(16));p.leftMargin=u(14);p.rightMargin=u(14);v.setLayoutParams(p);return v;}
     /** A soft shadow so menu-bar text stays readable straight on any wallpaper. */
     /**
-     * Desktop menu bar (Mockup Z4): a thin dark strip across the screen, the menu right after the brand, and the
+     * Desktop menu bar (Mockup Z4, see-through since 0.35.2): the menu right after the brand, and the
      * weather and next prayer in a black island in the middle; date, time and Control Center stay on the right.
      */
     private void desktopMenuBar(){
-        menuBar.setBackground(new android.graphics.drawable.ColorDrawable(0x99080B12));
         View first=menuBar.getChildAt(1);LinearLayout.LayoutParams fp=(LinearLayout.LayoutParams)first.getLayoutParams();fp.weight=0;fp.width=u(14);first.setLayoutParams(fp);
         LinearLayout island=horizontal();island.setPadding(u(14),0,u(14),0);island.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         android.graphics.drawable.GradientDrawable pill=new android.graphics.drawable.GradientDrawable();pill.setColor(0xF2000000);pill.setCornerRadius(u(13));pill.setStroke(Math.max(1,u(1)),0x26FFFFFF);island.setBackground(pill);
@@ -450,9 +450,8 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         LinearLayout.LayoutParams wp=lp(u(18),u(18));island.addView(barWeather,wp);
         LinearLayout.LayoutParams tp=lp(-2,-2);tp.leftMargin=u(5);island.addView(barTemp,tp);
         island.addView(barSep1);barPrayer.setTextColor(0xF2FFFFFF);island.addView(barPrayer);
-        menuBar.addView(island,at,lp(-2,u(26)));
-        View spacer=new View(this);menuBar.addView(spacer,at+1,new LinearLayout.LayoutParams(0,1,1));
-        menuBar.addView(barSeparator(),at+2);
+        // In the exact middle of the screen, whatever the widths of the menu and the status on either side.
+        desktopIsland=island;root.addView(island,new FrameLayout.LayoutParams(-2,u(26),Gravity.TOP|Gravity.CENTER_HORIZONTAL));
     }
     private void shadowText(View v){if(v instanceof TextView t)t.setShadowLayer(u(5),0,u(1),0x73000000);else if(v instanceof ViewGroup g)for(int i=0;i<g.getChildCount();i++)shadowText(g.getChildAt(i));}
     private TextView barText(int color){TextView t=utext("",15,color);t.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);return t;}
@@ -486,7 +485,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         else setTextChanged(barPrayer,"");
         chips.snapshot=snapshot;chips.requestLayout();chips.invalidate();
         applyRamadan(ramadan,nowMs);
-        if(desktopPanel!=null)desktopPanel.update(ramadan.active()||zone.isEmpty()?heroEyebrow.getText():"SOLAT  ·  "+zone,heroTitle.getText(),heroTime.getText(),heroLeft.getText(),heroLeft.getCurrentTextColor(),snapshot==null?"":snapshot.hijriLabel());
+        if(desktopPanel!=null)desktopPanel.update(ramadan.active()||zone.isEmpty()?heroEyebrow.getText():"SOLAT  ·  "+zone,heroTitle.getText(),heroTime.getText(),heroLeft.getText(),heroLeft.getCurrentTextColor(),snapshot==null?"":snapshot.hijriLabel(),snapshot==null?null:snapshot.times(),snapshot==null?0:snapshot.nextEpochMillis(),preferences.clock24());
         updateToday(zone,ramadan,nowMs);
         boolean status=desktop?barPrayer.length()>0&&barWeather.getVisibility()==View.VISIBLE:barPrayer.length()>0||barWeather.getVisibility()==View.VISIBLE;if(barSep1.getVisibility()!=(status?View.VISIBLE:View.GONE))barSep1.setVisibility(status?View.VISIBLE:View.GONE);
     }
