@@ -38,8 +38,8 @@ final class DesktopPanel extends LinearLayout {
         super(c);this.unit=unit;setOrientation(HORIZONTAL);setClipChildren(false);setClipToPadding(false);
         LinearLayout col=new LinearLayout(c);col.setOrientation(VERTICAL);col.setClipChildren(false);
         LinearLayout top=new LinearLayout(c);top.setClipChildren(false);
-        calendar=new Calendar(c);top.addView(calendar,new LayoutParams(k(330),k(250)));
-        clock=new Clock(c);LayoutParams cl=new LayoutParams(k(250),k(250));cl.leftMargin=k(20);top.addView(clock,cl);
+        calendar=new Calendar(c);top.addView(calendar,new LayoutParams(k(330),k(280)));
+        clock=new Clock(c);LayoutParams cl=new LayoutParams(k(280),k(280));cl.leftMargin=k(20);top.addView(clock,cl);
         col.addView(top,new LayoutParams(-2,-2));
         LinearLayout prayer=new LinearLayout(c);prayer.setOrientation(VERTICAL);prayer.setClipChildren(false);prayer.setPadding(k(26),k(18),k(26),k(16));
         prayer.setBackground(new Glass(prayer,k(26),Math.max(1,k(1))));
@@ -48,15 +48,15 @@ final class DesktopPanel extends LinearLayout {
         LinearLayout meta=new LinearLayout(c);time=text(30,0xFFE8ECEE,"sans-serif-light");meta.addView(time);left=text(30,Accent.color,"sans-serif");LayoutParams ll=new LayoutParams(-2,-2);ll.leftMargin=k(12);meta.addView(left,ll);prayer.addView(meta);
         if(chips.getParent() instanceof android.view.ViewGroup g)g.removeView(chips);
         LayoutParams chp=new LayoutParams(-2,u(40));chp.topMargin=k(14);prayer.addView(chips,chp);
-        LayoutParams pp=new LayoutParams(k(600),-2);pp.topMargin=k(18);col.addView(prayer,pp);
-        photo=new Photo(c);LayoutParams php=new LayoutParams(k(600),k(190));php.topMargin=k(18);col.addView(photo,php);
+        LayoutParams pp=new LayoutParams(k(630),-2);pp.topMargin=k(18);col.addView(prayer,pp);
+        photo=new Photo(c);LayoutParams php=new LayoutParams(k(630),k(165));php.topMargin=k(18);col.addView(photo,php);
         addView(col,new LayoutParams(-2,-2));
         addView(new View(c),new LayoutParams(0,1,1));
         LinearLayout right=new LinearLayout(c);right.setOrientation(VERTICAL);right.setClipChildren(false);
         if(team.getParent() instanceof android.view.ViewGroup g)g.removeView(team);
         if(today.getParent() instanceof android.view.ViewGroup g)g.removeView(today);
-        right.addView(team,new LayoutParams(u(270),u(222)));
-        LayoutParams wp=new LayoutParams(u(270),u(222));wp.topMargin=u(12);right.addView(today,wp);
+        right.addView(team,new LayoutParams(u(320),u(222)));
+        LayoutParams wp=new LayoutParams(u(320),u(222));wp.topMargin=u(12);right.addView(today,wp);
         addView(right,new LayoutParams(-2,-2));
     }
     /** Widget geometry: two-thirds of the Home units, so six widgets fit on a 16:9 screen. */
@@ -82,12 +82,12 @@ final class DesktopPanel extends LinearLayout {
             float w=getWidth(),h=getHeight(),r=k(26);p.setColor(0xF5FAFAFC);c.drawRoundRect(0,0,w,h,r,r,p);
             LocalDate today=LocalDate.now(PrayerTimes.ZONE);day=today.getDayOfMonth();
             String[] months={"JANUARI","FEBRUARI","MAC","APRIL","MEI","JUN","JULAI","OGOS","SEPTEMBER","OKTOBER","NOVEMBER","DISEMBER"};
-            float x0=k(30),y=k(50);p.setTypeface(Fonts.of("sans-serif-medium",Typeface.BOLD));p.setTextSize(k(24));p.setColor(0xFFE5484D);p.setTextAlign(Paint.Align.LEFT);c.drawText(months[today.getMonthValue()-1]+" "+today.getYear(),x0,y,p);
-            p.setTypeface(Fonts.of("sans-serif",Typeface.NORMAL));p.setTextSize(k(18));p.setColor(0xFF6B7280);c.drawText(hijri==null?"":hijri,x0,y+k(28),p);
-            String[] wd={"I","S","R","K","J","S","A"};float cw=(w-x0*2)/7,gy=y+k(62);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(k(16));p.setColor(0xFF9CA3AF);
+            float x0=k(28),y=k(42);p.setTypeface(Fonts.of("sans-serif-medium",Typeface.BOLD));p.setTextSize(k(24));p.setColor(0xFFE5484D);p.setTextAlign(Paint.Align.LEFT);c.drawText(months[today.getMonthValue()-1]+" "+today.getYear(),x0,y,p);
+            p.setTypeface(Fonts.of("sans-serif",Typeface.NORMAL));p.setTextSize(k(18));p.setColor(0xFF6B7280);c.drawText(hijri==null?"":hijri,x0,y+k(24),p);
+            String[] wd={"I","S","R","K","J","S","A"};float cw=(w-x0*2)/7,gy=y+k(56);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(k(16));p.setColor(0xFF9CA3AF);
             for(int i=0;i<7;i++)c.drawText(wd[i],x0+cw*i+cw/2,gy,p);
-            LocalDate first=today.withDayOfMonth(1);int lead=first.getDayOfWeek().getValue()-1,len=today.lengthOfMonth();float rh=(h-gy-k(14))/6;
-            p.setTextSize(k(20));
+            LocalDate first=today.withDayOfMonth(1);int lead=first.getDayOfWeek().getValue()-1,len=today.lengthOfMonth();float rh=(h-gy-k(6))/6;
+            p.setTextSize(k(19));
             for(int d=1;d<=len;d++){int cell=lead+d-1;float cx=x0+cw*(cell%7)+cw/2,cy=gy+rh*(cell/7)+rh*.78f;
                 if(d==day){p.setColor(0xFFE5484D);c.drawCircle(cx,cy-k(5),Math.min(cw,rh)*.46f,p);p.setColor(0xFFFFFFFF);p.setTypeface(Fonts.of("sans-serif-medium",Typeface.BOLD));}
                 else{p.setColor(0xFF1F2937);p.setTypeface(Fonts.of("sans-serif",Typeface.NORMAL));}
