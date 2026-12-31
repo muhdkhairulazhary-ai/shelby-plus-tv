@@ -77,7 +77,8 @@ public final class MainActivity extends Activity {
     private LinearLayout home;
     private MacDock macDock;
     private SettingsPanel settingsPanel,tvPanel;
-    private static final int DOCK_APPS=6;
+    private static final int DOCK_APPS=6,DESKTOP_DOCK_APPS=9;
+    private int dockLimit(){return desktop?DESKTOP_DOCK_APPS:DOCK_APPS;}
     private TextView clock,date,heroEyebrow,heroTitle,heroTime,heroLeft,footballSub,weatherLabel,weatherTemp,weatherCond,weatherSub,ramadanLabel,ramadanValue,ramadanNote;
     private LinearLayout heroMeta,today,footballRow,menuBar;private TextView barPrayer,barTemp;private WeatherIcon barWeather;private View barSep1;private WeatherIcon heroGlyph;private View heroRule,forecastRule;
     private WeatherFx weatherFx;private long fxPreviewUntil;private WeatherIcon weatherIcon;private ProgressLine ramadanBar;private LinearLayout forecast;private boolean ramadanSoon;
@@ -178,6 +179,7 @@ public final class MainActivity extends Activity {
         if(intent!=null&&intent.hasExtra("ramadandemo")){Prayers.demoUntil=intent.getBooleanExtra("ramadandemo",false)?System.currentTimeMillis()+15*60_000L:0;handler.post(this::updateClockAndPrayer);}
         if(intent!=null&&intent.getBooleanExtra("berbukademo",false))handler.post(()->{if(azanOverlay==null)showAzanOverlay(new AzanService.Playing("maghrib-demo","Maghrib",System.currentTimeMillis(),Prayers.snapshot(this).zone()));});
         if(intent!=null&&intent.getBooleanExtra("setup",false))handler.post(this::showSetup);
+        if(intent!=null&&intent.hasExtra("dockstyle")){boolean on=!"gelap".equals(intent.getStringExtra("dockstyle"));preferences.dockLight(on);if(macDock!=null)macDock.light(on);}
         if(intent!=null&&intent.hasExtra("homestyle")){String v="desktop".equals(intent.getStringExtra("homestyle"))?"desktop":"tv";if(!v.equals(preferences.homeStyle())){preferences.homeStyle(v);desktopWallpaper(v);handler.post(this::recreate);}}
         if(intent!=null&&intent.hasExtra("settingsadvanced"))preferences.settingsAdvanced(intent.getBooleanExtra("settingsadvanced",true));
         if(intent!=null&&Intent.ACTION_MAIN.equals(intent.getAction())&&intent.hasCategory(Intent.CATEGORY_HOME)&&setup!=null&&setup.showing())setup.homePressed();
@@ -771,14 +773,14 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         Object tag=inDock?previous.getTag():lastDockFocus==null?null:lastDockFocus.getTag();
         dockApps=AppsCatalog.dock(apps,preferences.pins(),preferences.hasPins());
         List<MacDock.Item> items=new ArrayList<>();int size=u(84);
-        for(int i=0;i<Math.min(DOCK_APPS,dockApps.size());i++){AppsCatalog.App app=dockApps.get(i);
+        for(int i=0;i<Math.min(dockLimit(),dockApps.size());i++){AppsCatalog.App app=dockApps.get(i);
             Bitmap art=Icons.app(app.pkg(),app.icon(),size);
             items.add(new MacDock.Item(app.pkg(),app.name(),art,app.banner(),()->launchFrom(getCurrentFocus(),app.banner()!=null?app.banner():art,()->AppsCatalog.launch(this,app.pkg())),()->appOptions(app)));}
         int separator=items.size();
         items.add(new MacDock.Item(apps.isEmpty()?"__loading":"__all",apps.isEmpty()&&loading?"Memuatkan aplikasi…":"Semua aplikasi ("+apps.size()+")",Icons.glyph("apps",size),null,this::showGrid,null));
         if(desktop)items.add(new MacDock.Item("__files","Fail & media",Icons.glyph("folder",size),null,()->showFilesStack(getCurrentFocus()),null));
         if(desktop)items.add(new MacDock.Item("__trash","Urus & buang aplikasi",Icons.glyph("storan",size),null,()->{try{startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}catch(RuntimeException e){openTvPage(6);}},null));
-        macDock.set(items,separator,tag);
+        macDock.light(preferences.dockLight());macDock.set(items,separator,tag);
         for(View icon:macDock.icons())icon.setOnFocusChangeListener(chain(icon.getOnFocusChangeListener(),(v,f)->{if(f){lastDockFocus=v;showShelf(v.getTag());}else handler.post(()->{if(macDock==null||!macDock.hasFocus())hideShelf();});}));
         lastDockFocus=macDock.focusedOrFirst();
         if(restore&&lastDockFocus!=null)lastDockFocus.requestFocus();
@@ -933,7 +935,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             String choice=options.get(which);
             if(choice.equals("Pindah ke folder…")){chooseFolder(app);return;}
             if(choice.equals("Maklumat aplikasi")){safeIntent(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+app.pkg())),"Maklumat aplikasi tidak tersedia");return;}
-            if(choice.equals("Pin ke dok")){if(!preferences.hasPins())for(int i=0;i<Math.min(DOCK_APPS,dockApps.size());i++)if(!pins.contains(dockApps.get(i).pkg()))pins.add(dockApps.get(i).pkg());if(!pins.contains(app.pkg()))pins.add(0,app.pkg());}
+            if(choice.equals("Pin ke dok")){if(!preferences.hasPins())for(int i=0;i<Math.min(dockLimit(),dockApps.size());i++)if(!pins.contains(dockApps.get(i).pkg()))pins.add(dockApps.get(i).pkg());if(!pins.contains(app.pkg()))pins.add(0,app.pkg());}
             else if(choice.equals("Buang dari dok"))pins.remove(app.pkg());
             else{int at=pins.indexOf(app.pkg());int to=choice.equals("Alih ke kiri")?Math.max(0,at-1):Math.min(pins.size()-1,at+1);java.util.Collections.swap(pins,at,to);}
             preferences.pins(pins);drawDock();
@@ -1280,6 +1282,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
         out.add(new SettingsPanel.Category("Home & paparan","tv",()->{
             List<SettingsPanel.Row> r=new ArrayList<>();
             r.add(SettingsPanel.Row.segment("Gaya Home",new String[]{"Apple TV","Desktop"},preferences.desktopHome()?1:0,i->{String v=i==1?"desktop":"tv";if(v.equals(preferences.homeStyle()))return;preferences.homeStyle(v);desktopWallpaper(v);closeSettings();handler.postDelayed(this::recreate,200);}));
+            if(preferences.desktopHome())r.add(SettingsPanel.Row.segment("Warna dok",new String[]{"Cerah","Gelap"},preferences.dockLight()?0:1,i->{preferences.dockLight(i==0);if(macDock!=null)macDock.light(i==0);}));
             if(desktop)r.add(SettingsPanel.Row.of("Susun widget","Pilih & alih widget Desktop",()->{closeSettings();showWidgetEditor();}));
             r.add(SettingsPanel.Row.toggle("Top Shelf (kad besar aplikasi di dok)",preferences.topShelf(),()->{preferences.topShelf(!preferences.topShelf());refreshSettings();}));
             boolean wn=preferences.watchNext();
