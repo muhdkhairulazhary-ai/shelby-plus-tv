@@ -41,7 +41,7 @@ final class DesktopPanel extends LinearLayout {
         Glass bg=new Glass(prayer,px(34),Math.max(1,px(1)));prayer.setBackground(bg);
         eyebrow=text(20,0xD9E6EBEE,"sans-serif-medium");eyebrow.setLetterSpacing(.1f);eyebrow.setMaxLines(1);eyebrow.setEllipsize(TextUtils.TruncateAt.END);prayer.addView(eyebrow);
         title=text(96,WHITE,"sans-serif-light");title.setMaxLines(1);title.setEllipsize(TextUtils.TruncateAt.END);LayoutParams tp=new LayoutParams(-1,-2);tp.topMargin=px(14);tp.rightMargin=px(150);prayer.addView(title,tp);
-        LinearLayout meta=new LinearLayout(c);time=text(30,0xFFE8ECEE,"sans-serif");meta.addView(time);left=text(30,Accent.color,"sans-serif");left.setMaxLines(1);LayoutParams ll=new LayoutParams(-2,-2);ll.leftMargin=px(12);meta.addView(left,ll);
+        LinearLayout meta=new LinearLayout(c);time=text(30,0xFFE8ECEE,"sans-serif");time.setMaxLines(1);time.setEllipsize(TextUtils.TruncateAt.END);meta.addView(time);left=text(30,Accent.color,"sans-serif");left.setMaxLines(1);LayoutParams ll=new LayoutParams(-2,-2);ll.leftMargin=px(12);meta.addView(left,ll);
         LayoutParams mp=new LayoutParams(-1,-2);mp.topMargin=px(14);prayer.addView(meta,mp);
         prayer.addView(new View(c),new LayoutParams(1,0,1));times=new Times(c);prayer.addView(times,new LayoutParams(-1,px(66)));
         prayerBox.addView(prayer,new android.widget.FrameLayout.LayoutParams(-1,-1));
