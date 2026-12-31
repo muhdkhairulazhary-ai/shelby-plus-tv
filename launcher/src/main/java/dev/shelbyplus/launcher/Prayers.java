@@ -59,7 +59,10 @@ public final class Prayers {
     public static void ensureFresh(Context c,Runnable complete){
         Cache saved=load(c);if(saved.zone().isEmpty())return;
         long now=System.currentTimeMillis();
-        if(PrayerTimes.today(saved.days(),now)!=null&&PrayerTimes.localDate(saved.fetchedAt()).equals(PrayerTimes.localDate(now)))return;
+        // Fresh today, and (near the end of the month) tomorrow is there too: e-Solat's "month" stops on the last day,
+        // so after Isyak on the 31st there was no next prayer until the new month was fetched.
+        boolean tomorrowOk=!nearMonthEnd(now)||PrayerTimes.today(saved.days(),now+86_400_000L)!=null;
+        if(PrayerTimes.today(saved.days(),now)!=null&&tomorrowOk&&PrayerTimes.localDate(saved.fetchedAt()).equals(PrayerTimes.localDate(now)))return;
         synchronized(LOCK){if(fetching||now-lastAttempt<15*60_000L)return;}
         fetch(c,saved.zone(),complete);
     }
@@ -76,6 +79,7 @@ public final class Prayers {
                 try(InputStream in=connection.getInputStream()){byte[] buffer=new byte[4096];int count;while((count=in.read(buffer))!=-1){bytes.write(buffer,0,count);if(bytes.size()>256*1024)throw new IOException("Jawapan jadual terlalu besar");}}
                 JSONObject json=new JSONObject(bytes.toString(StandardCharsets.UTF_8.name()));
                 if(!zone.equals(json.optString("zone")))throw new IOException("e-Solat tidak memberikan zon yang diminta");
+                if(nearMonthEnd(System.currentTimeMillis()))json=withNextMonth(json,zone);
                 List<PrayerTimes.Day> days=parse(json);
                 if(PrayerTimes.today(days,System.currentTimeMillis())==null)throw new IOException("Jadual hari ini belum tersedia daripada e-Solat");
                 long now=System.currentTimeMillis();
@@ -85,6 +89,41 @@ public final class Prayers {
             }catch(Exception e){fail(app,e.getMessage()==null?"Tidak dapat memuatkan jadual JAKIM. Cuba semula apabila internet tersedia.":e.getMessage());}
             finally{if(connection!=null)connection.disconnect();synchronized(LOCK){fetching=false;}done(complete);}
         });
+    }
+    /** The last week of the month, when the next month's timetable is needed soon. */
+    static boolean nearMonthEnd(long now){LocalDate d=PrayerTimes.localDate(now);return d.lengthOfMonth()-d.getDayOfMonth()<7;}
+    /**
+     * Adds next month's days (e-Solat "duration" request) to this month's. If that request fails the month alone is
+     * kept, exactly as before; the next try comes with the 15-minute retry once the new month is close.
+     */
+    private static JSONObject withNextMonth(JSONObject month,String zone){
+        HttpsURLConnection connection=null;
+        try{
+            LocalDate first=PrayerTimes.localDate(System.currentTimeMillis()).withDayOfMonth(1).plusMonths(1),last=first.withDayOfMonth(first.lengthOfMonth());
+            connection=(HttpsURLConnection)new URL("https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat&period=duration&zone="+zone).openConnection();
+            connection.setConnectTimeout(10_000);connection.setReadTimeout(10_000);connection.setRequestProperty("User-Agent","ShelbyPlusLauncher/0.4 (JAKIM timetable)");
+            connection.setRequestMethod("POST");connection.setDoOutput(true);connection.setRequestProperty("Content-Type","application/x-www-form-urlencoded");
+            byte[] body=("datestart="+first+"&dateend="+last).getBytes(StandardCharsets.UTF_8);
+            try(java.io.OutputStream out=connection.getOutputStream()){out.write(body);}
+            if(connection.getResponseCode()!=200)return month;
+            ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+            try(InputStream in=connection.getInputStream()){byte[] buffer=new byte[4096];int count;while((count=in.read(buffer))!=-1){bytes.write(buffer,0,count);if(bytes.size()>256*1024)return month;}}
+            JSONObject next=new JSONObject(bytes.toString(StandardCharsets.UTF_8.name()));
+            return merge(month,next,zone);
+        }catch(Exception e){return month;}
+        finally{if(connection!=null)connection.disconnect();}
+    }
+    /** This month's rows plus the other's rows for dates not already present; checked like any timetable. */
+    static JSONObject merge(JSONObject month,JSONObject next,String zone){
+        try{
+            if(!zone.equals(next.optString("zone")))return month;
+            JSONArray a=month.optJSONArray("prayerTime"),b=next.optJSONArray("prayerTime");if(a==null||b==null||b.length()==0)return month;
+            Set<String> seen=new HashSet<>();JSONArray out=new JSONArray();
+            for(int i=0;i<a.length();i++){JSONObject r=a.getJSONObject(i);seen.add(r.optString("date"));out.put(r);}
+            for(int i=0;i<b.length();i++){JSONObject r=b.getJSONObject(i);if(seen.add(r.optString("date")))out.put(r);}
+            JSONObject merged=new JSONObject(month.toString());merged.put("prayerTime",out);
+            parse(merged);return merged; // a bad next month never spoils this month
+        }catch(Exception e){return month;}
     }
     private static void fail(Context c,String error){synchronized(LOCK){Cache old=load(c);cache=new Cache(old.zone(),old.days(),old.fetchedAt(),error);}}
     private static void done(Runnable callback){if(callback!=null)MAIN.post(callback);}

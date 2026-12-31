@@ -546,7 +546,7 @@ super.onNewIntent(intent);if(failed)return;lastInput=android.os.SystemClock.elap
             boolean hasToday=snapshot.times()!=null&&!snapshot.times().isEmpty();
             setTextChanged(heroEyebrow,zone.isEmpty()?"WAKTU SOLAT":"SOLAT SETERUSNYA  ·  "+zone);
             setTextChanged(heroTitle,zone.isEmpty()?"Assalamualaikum":hasToday?"Esok":"Jadual belum tersedia");
-            setTextChanged(heroTime,zone.isEmpty()?"Pilih zon untuk waktu solat & azan":heroLong);setTextChanged(heroLeft,"");
+            setTextChanged(heroTime,zone.isEmpty()?"Pilih zon untuk waktu solat & azan":hasToday?"Menunggu jadual esok…":heroLong);setTextChanged(heroLeft,"");
             if(summaryLine!=null)setTextChanged(summaryLine,heroLong.toUpperCase(MALAY));
         }
         if(ready&&!(ramadan.active()&&ramadan.berbuka()>nowMs))setTextChanged(barPrayer,"● "+snapshot.nextLabel()+" "+Instant.ofEpochMilli(snapshot.nextEpochMillis()).atZone(PrayerTimes.ZONE).format(DateTimeFormatter.ofPattern(preferences.clock24()?"HH:mm":"h:mm",Locale.ENGLISH)));
