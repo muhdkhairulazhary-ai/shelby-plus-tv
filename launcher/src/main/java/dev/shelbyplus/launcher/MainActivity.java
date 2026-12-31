@@ -77,7 +77,7 @@ public final class MainActivity extends Activity {
     private LinearLayout home;
     private MacDock macDock;
     private SettingsPanel settingsPanel,tvPanel;
-    private static final int DOCK_APPS=6,DESKTOP_DOCK_APPS=9;
+    private static final int DOCK_APPS=6,DESKTOP_DOCK_APPS=6; // 0.38.2: back to 6, nine felt crowded
     private int dockLimit(){return desktop?DESKTOP_DOCK_APPS:DOCK_APPS;}
     private TextView clock,date,heroEyebrow,heroTitle,heroTime,heroLeft,footballSub,weatherLabel,weatherTemp,weatherCond,weatherSub,ramadanLabel,ramadanValue,ramadanNote;
     private LinearLayout heroMeta,today,footballRow,menuBar;private TextView barPrayer,barTemp;private WeatherIcon barWeather;private View barSep1;private WeatherIcon heroGlyph;private View heroRule,forecastRule;
