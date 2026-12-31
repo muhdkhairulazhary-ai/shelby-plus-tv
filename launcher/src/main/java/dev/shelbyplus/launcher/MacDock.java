@@ -33,7 +33,7 @@ final class MacDock extends LinearLayout {
     private final float unit;private final boolean reducedMotion;
     /** Desktop style (Mockup Z3): app icons on a light glass dock that magnify around the focused one, like a Mac. */
     private final boolean desktop;private final float tileW,tileH,gap;
-    static final float ICON=56,ICON_GAP=12; // Z9: up to 9 apps fit comfortably
+    static final float ICON=62,ICON_GAP=13; // six apps: big, TV-sized icons (as 0.37)
     private final List<Icon> icons=new ArrayList<>();
     /** Apps opened from the dock in this session (newest last): they get a dot, like running apps on a Mac. */
     static final java.util.LinkedHashSet<String> RECENT=new java.util.LinkedHashSet<>();
