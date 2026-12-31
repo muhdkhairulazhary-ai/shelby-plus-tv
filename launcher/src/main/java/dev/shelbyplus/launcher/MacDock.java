@@ -33,12 +33,15 @@ final class MacDock extends LinearLayout {
     private final float unit;private final boolean reducedMotion;
     /** Desktop style (Mockup Z3): app icons on a light glass dock that magnify around the focused one, like a Mac. */
     private final boolean desktop;private final float tileW,tileH,gap;
-    static final float ICON=62,ICON_GAP=13; // Z7: bigger, TV-sized icons
+    static final float ICON=56,ICON_GAP=12; // Z9: up to 9 apps fit comfortably
     private final List<Icon> icons=new ArrayList<>();
     /** Apps opened from the dock in this session (newest last): they get a dot, like running apps on a Mac. */
     static final java.util.LinkedHashSet<String> RECENT=new java.util.LinkedHashSet<>();
     static void opened(String pkg){if(pkg==null||pkg.startsWith("__"))return;RECENT.remove(pkg);RECENT.add(pkg);while(RECENT.size()>4)RECENT.remove(RECENT.iterator().next());}
     private Keys keys;private Icon last;private int separatorAt=-1;
+    /** Desktop dock colour (Mockup Z9-E / Z9-F): light frosted glass or dark glass, the user's choice. */
+    private boolean light=true;
+    void light(boolean on){if(light==on)return;light=on;for(int i=0;i<getChildCount();i++)if(!(getChildAt(i) instanceof Icon))getChildAt(i).setBackgroundColor(on?0x4D283040:0x40FFFFFF);invalidate();}
 
     MacDock(Context c,float unit,boolean reducedMotion){this(c,unit,reducedMotion,false);}
     MacDock(Context c,float unit,boolean reducedMotion,boolean desktop){
@@ -60,7 +63,7 @@ final class MacDock extends LinearLayout {
     void set(List<Item> items,int separatorBefore,Object focusTag){
         removeAllViews();icons.clear();last=null;separatorAt=separatorBefore;
         for(int i=0;i<items.size();i++){
-            if(i==separatorBefore&&i>0){View sep=new View(getContext());sep.setBackgroundColor(0x40FFFFFF);LayoutParams sp=new LayoutParams(Math.max(1,u(1.5f)),u(tileH*.5f));sp.leftMargin=u(gap*.75f);sp.topMargin=u(tileH*.25f);addView(sep,sp);}
+            if(i==separatorBefore&&i>0){View sep=new View(getContext());sep.setBackgroundColor(desktop&&light?0x4D283040:0x40FFFFFF);LayoutParams sp=new LayoutParams(Math.max(1,u(1.5f)),u(tileH*.5f));sp.leftMargin=u(gap*.75f);sp.topMargin=u(tileH*.25f);addView(sep,sp);}
             Icon icon=new Icon(items.get(i));LayoutParams p=new LayoutParams(u(tileW),u(tileH));if(i>0)p.leftMargin=u(i==separatorBefore?gap*.75f:gap);addView(icon,p);icons.add(icon);
         }
         for(int i=0;i<icons.size();i++){Icon v=icons.get(i);v.setNextFocusLeftId(icons.get(Math.max(0,i-1)).getId());v.setNextFocusRightId(icons.get(Math.min(icons.size()-1,i+1)).getId());}
@@ -71,7 +74,7 @@ final class MacDock extends LinearLayout {
         int avail=MeasureSpec.getSize(widthSpec);
         if(MeasureSpec.getMode(widthSpec)!=MeasureSpec.UNSPECIFIED&&!icons.isEmpty()){
             float gaps=0;for(int i=1;i<icons.size();i++)gaps+=i==separatorAt?gap*1.5f+1.5f:gap;
-            float room=avail-getPaddingLeft()-getPaddingRight()-u(gaps)-(desktop?u(ICON*1.2f):0); // desktop: room to magnify
+            float room=avail-getPaddingLeft()-getPaddingRight()-u(gaps)-(desktop?u(ICON*.45f):0); // desktop: room to magnify
             float w=Math.min(u(tileW),room/icons.size()),h=w*tileH/tileW;
             for(Icon i:icons){LayoutParams p=(LayoutParams)i.getLayoutParams();if(p.width!=Math.round(w)){p.width=Math.round(w);p.height=Math.round(h);}}
         }
@@ -129,7 +132,7 @@ final class MacDock extends LinearLayout {
         private void drawDesktop(Canvas canvas){
             float w=getWidth(),h=getHeight(),r=w*.225f;paint.setShader(null);paint.setColor(0xFF000000);
             boolean special=item.tag() instanceof String t&&t.startsWith("__");
-            if(special){Glass.paint(canvas,this,new RectF(0,0,w,h),r,0x66FFFFFF,0,0);Glass.liquid(canvas,new RectF(0,0,w,h),r,Math.max(1,u(1)),false);
+            if(special){boolean folder="__files".equals(item.tag());paint.setShader(new LinearGradient(0,0,0,h,folder?0xFF5AAAFA:0xFF969CA8,folder?0xFF3C82E6:0xFF767C88,Shader.TileMode.CLAMP));canvas.drawRoundRect(0,0,w,h,r,r,paint);paint.setShader(null); // Z9: clean grey glass (Fail in blue)
                 if(item.icon()!=null){float s=h*.56f;canvas.drawBitmap(item.icon(),null,new RectF((w-s)/2,(h-s)/2,(w+s)/2,(h+s)/2),paint);}}
             else if(item.icon()!=null)canvas.drawBitmap(item.icon(),null,new RectF(0,0,w,h),paint);
             // gloss on the top half
@@ -178,7 +181,7 @@ final class MacDock extends LinearLayout {
         }
     }
     // ---------- Desktop dock (Mockup Z3) ----------
-    private float magnifyOf(int distance){return distance==0?1.45f:distance==1?1.2f:distance==2?1.07f:1f;}
+    private float magnifyOf(int distance){return distance==0?1.25f:distance==1?1.08f:1f;} // Z9: a gentle magnify
     /** Grow the focused icon and its neighbours, spreading the others so nothing overlaps (pivot at the bottom). */
     void magnify(){
         if(!desktop)return;int at=-1;for(int i=0;i<icons.size();i++)if(icons.get(i).isFocused()){at=i;break;}
@@ -200,9 +203,9 @@ final class MacDock extends LinearLayout {
         float left=Float.MAX_VALUE,right=-Float.MAX_VALUE,bottom=0;
         for(Icon v:icons){float w=v.getWidth()*v.getScaleX();float cx=v.getLeft()+v.getWidth()/2f+v.getTranslationX();left=Math.min(left,cx-w/2);right=Math.max(right,cx+w/2);bottom=Math.max(bottom,v.getBottom());}
         float h=icons.get(0).getHeight();RectF r=new RectF(left-u(12),bottom-h-u(9),right+u(12),bottom+u(12));float rad=u(20);
-        Glass.paint(canvas,this,r,rad,0x8C141A28,0,0); // Z7: dark glass, like the Apple TV cards
-        dockPaint.setShader(new LinearGradient(0,r.top,0,r.bottom,0x1FFFFFFF,0x05FFFFFF,Shader.TileMode.CLAMP));canvas.drawRoundRect(r,rad,rad,dockPaint);dockPaint.setShader(null);
-        dockPaint.setStyle(Paint.Style.STROKE);dockPaint.setStrokeWidth(Math.max(1,u(1.5f)));dockPaint.setColor(0x40FFFFFF);canvas.drawRoundRect(r.left+.5f,r.top+.5f,r.right-.5f,r.bottom-.5f,rad,rad,dockPaint);dockPaint.setStyle(Paint.Style.FILL);
+        Glass.paint(canvas,this,r,rad,light?0x8CE4E7EE:0x8C141A28,0,0); // light frosted (Z9-E) or dark glass (Z9-F)
+        dockPaint.setShader(new LinearGradient(0,r.top,0,r.bottom,light?0x38FFFFFF:0x1FFFFFFF,light?0x0AFFFFFF:0x05FFFFFF,Shader.TileMode.CLAMP));canvas.drawRoundRect(r,rad,rad,dockPaint);dockPaint.setShader(null);
+        dockPaint.setStyle(Paint.Style.STROKE);dockPaint.setStrokeWidth(Math.max(1,u(1.5f)));dockPaint.setColor(light?0xBFFFFFFF:0x40FFFFFF);canvas.drawRoundRect(r.left+.5f,r.top+.5f,r.right-.5f,r.bottom-.5f,rad,rad,dockPaint);dockPaint.setStyle(Paint.Style.FILL);
     }
     /** A rich, dark-enough tile colour from an icon: the average of its saturated pixels. */
     static int tileColor(Bitmap icon){

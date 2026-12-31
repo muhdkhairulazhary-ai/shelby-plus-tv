@@ -786,6 +786,11 @@ class NativeSmoke:
             self.key("KEYCODE_DPAD_RIGHT", 0.5)
         time.sleep(0.8)
         self.screenshot("desktop-dock")
+        self.shell("am", "start", "-n", COMPONENT, "--es", "dockstyle", "gelap")
+        time.sleep(1.5)
+        self.screenshot("desktop-dock-gelap")
+        self.shell("am", "start", "-n", COMPONENT, "--es", "dockstyle", "cerah")
+        time.sleep(1.0)
         # Z5: the time-of-day room, the "Sedang main" widget, the files stack and the widget editor.
         self.shell("am", "start", "-W", "-n", COMPONENT, "--es", "wallpaper", "bilik-siang")
         time.sleep(2.0)
@@ -1193,7 +1198,7 @@ def main() -> int:
     parser.add_argument("--output", default="native-preview")
     parser.add_argument("--zone", default="", help="Optional real JAKIM zone through normal native UI")
     parser.add_argument("--require-live-prayer", action="store_true")
-    parser.add_argument("--version", default="0.37.0", help="Expected launcher versionName")
+    parser.add_argument("--version", default="0.38.0", help="Expected launcher versionName")
     args = parser.parse_args()
     smoke = NativeSmoke(args)
     try:

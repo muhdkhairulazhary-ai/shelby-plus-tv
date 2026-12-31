@@ -41,6 +41,9 @@ final class LauncherPreferences {
     String desktopWidgets(){return preferences.getString("desktopWidgets",DesktopWidgets.DEFAULT);}
     void desktopWidgets(String v){preferences.edit().putString("desktopWidgets",v).apply();}
     boolean desktopHome(){return "desktop".equals(homeStyle());}
+    /** Desktop dock colour: "cerah" (light frosted, default) or "gelap" (dark glass). */
+    boolean dockLight(){return !"gelap".equals(preferences.getString("dockStyle","cerah"));}
+    void dockLight(boolean on){preferences.edit().putString("dockStyle",on?"cerah":"gelap").apply();}
     boolean bootSplash(){return preferences.getBoolean("bootSplash",true);}
     void bootSplash(boolean on){preferences.edit().putBoolean("bootSplash",on).apply();}
     boolean footballRow(){return preferences.getBoolean("footballRow",false);}
